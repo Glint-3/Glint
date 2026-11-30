@@ -14,6 +14,8 @@ Glint 3.0 is being finished and tested. The first release will appear under **Re
 | Test build | ![2 Test Build](https://github.com/Glint-3/Glint/actions/workflows/2-test-build.yml/badge.svg?branch=Test) |
 | Night tests on pretend TVs | ![3 Night Tests](https://github.com/Glint-3/Glint/actions/workflows/3-night-tests.yml/badge.svg) |
 
+The night tests show their state here after their first night.
+
 ## What Glint Does
 
 - One Home for films, series and live TV, with Continue Watching.
