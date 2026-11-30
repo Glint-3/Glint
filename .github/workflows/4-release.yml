@@ -3,7 +3,7 @@ name: 4 Release
 # Makes a real release, only when started by hand on the Main branch after the owner said "release".
 # It builds the signed app and publishes it with that version's "What's New" from CHANGELOG.md.
 # The signing key is never in the project: it comes from the repository's secrets. This is the only
-# workflow that may write (the release itself). See GUIDE.md.
+# workflow that may write (the release itself). GUIDE.md explains every workflow.
 on:
   workflow_dispatch:
     inputs:

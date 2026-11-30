@@ -7,7 +7,7 @@ name: 3 Night Tests
 #   Small TV   the Screens walk again on a TV with 1.5 GB of memory, as many family TVs have
 # They run only if the Test branch changed in the last day, or when started by hand. Results are on
 # the run's Summary page; pictures and videos are kept with the run for a week. Nothing is written
-# to the repository. See GUIDE.md.
+# to the repository. GUIDE.md explains every workflow.
 on:
   schedule:
     - cron: '0 23 * * *'   # 02:00 in Riyadh
