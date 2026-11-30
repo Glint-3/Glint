@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Poster card: nothing until highlighted, then a white ring. The padding of the card leaves a
+     thin dark gap between the picture and the ring, so the ring shows on white posters too. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><solid android:color="#00000000" /><stroke android:width="2dp" android:color="#FFFFFFFF" /><corners android:radius="15dp" /></shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

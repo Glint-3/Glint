@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FocusFx: this view grows through FocusFx.grow; this scrolling area has reserved its room. -->
+    <item name="focus_fx" type="id" />
+    <item name="focus_box" type="id" />
+    <!-- FocusMap: a list of choices; entering it lands on the selected one. -->
+    <item name="focus_choices" type="id" />
+    <!-- Home rows made in code (Package 3): Picked for you and Trending this week. -->
+    <item name="row_picked_title" type="id" />
+    <item name="row_picked" type="id" />
+    <item name="row_trending_title" type="id" />
+    <item name="row_trending" type="id" />
+    <item name="row_fresh_title" type="id" />
+    <item name="row_fresh" type="id" />
+    <!-- Glint.skeleton: this view is showing a loading shape. -->
+    <item name="g_skeleton" type="id" />
+</resources>

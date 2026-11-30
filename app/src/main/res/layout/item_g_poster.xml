@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint poster card: the picture only (the hero above says what it is). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="120dp"
+    android:layout_height="wrap_content"
+    android:layout_marginLeft="2dp"
+    android:layout_marginRight="2dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_g_poster"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="4dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <com.osama.xtreamtv.CleanPosterView
+            android:id="@+id/image"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scaleType="centerCrop" />
+        <ProgressBar
+            android:id="@+id/watch_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_gravity="bottom"
+            android:layout_margin="6dp"
+            android:max="1000"
+            android:progressDrawable="@drawable/progress_g"
+            android:visibility="gone" />
+        <!-- Quiet marks (Movies and Series pages): watched steps back with a tick, a dot says new. -->
+        <View
+            android:id="@+id/mark_dim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_g_mark_dim"
+            android:visibility="gone" />
+        <ImageView
+            android:id="@+id/mark_watched"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom|right"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_g_mark_watched"
+            android:importantForAccessibility="no"
+            android:padding="4dp"
+            android:src="@drawable/ic_g_check"
+            android:tint="#FFF2F4F8"
+            android:visibility="gone" />
+        <View
+            android:id="@+id/mark_new"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:layout_gravity="top|left"
+            android:layout_margin="7dp"
+            android:background="@drawable/bg_g_mark_new"
+            android:visibility="gone" />
+        <!-- Already in Favourites (approved 28 Nov): a small heart, top left. -->
+        <TextView
+            android:id="@+id/fav"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="top|left"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_g_fav_heart"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- The list code fills these; this card never shows them. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/subtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+</FrameLayout>

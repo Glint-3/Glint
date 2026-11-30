@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add / edit playlist (Glint): the phone's QR code shows straight away on the left, the typed
+     form on the right. While the keyboard is open the form slides up and the phone panel steps aside. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <ImageView
+        android:layout_width="104dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginLeft="@dimen/g_edge"
+        android:layout_marginTop="32dp"
+        android:adjustViewBounds="true"
+        android:contentDescription="Glint"
+        android:src="@drawable/glint_wordmark" />
+
+    <!-- Approved 6-12a: 1 Your playlist - 2 Family library code - 3 Keys (optional); filled in code, adding only. -->
+    <LinearLayout
+        android:id="@+id/steps_line"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginLeft="@dimen/g_edge"
+        android:layout_marginTop="78dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
+    <com.osama.xtreamtv.FocusScrollView
+        android:id="@+id/login_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingTop="64dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:id="@+id/heading"
+                style="@style/GText.Display"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Add your playlist" />
+
+            <TextView
+                android:id="@+id/login_subtitle"
+                style="@style/GText.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="26dp"
+                android:text="Your Xtream Codes details from your provider"
+                android:textColor="?attr/appTextSecondary" />
+
+            <LinearLayout
+                android:id="@+id/login_panels"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <!-- Filled in code: the QR code, steps, time left and the TV's answer. -->
+                <LinearLayout
+                    android:id="@+id/phone_panel"
+                    android:layout_width="380dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="20dp"
+                    android:background="@drawable/bg_g_panel"
+                    android:orientation="vertical"
+                    android:padding="26dp" />
+
+                <LinearLayout
+                    android:id="@+id/form_panel"
+                    android:layout_width="440dp"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_g_panel"
+                    android:orientation="vertical"
+                    android:padding="26dp">
+
+                    <TextView
+                        android:id="@+id/form_title"
+                        style="@style/GText.Title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="14dp"
+                        android:text="Or type it here"
+                        android:textSize="20sp" />
+
+                    <com.osama.xtreamtv.KeyboardEditText
+                        android:id="@+id/name"
+                        style="@style/GlassInput"
+                        android:layout_marginBottom="12dp"
+                        android:hint="Playlist name (optional)"
+                        android:imeOptions="actionNext|flagNoExtractUi"
+                        android:inputType="textCapWords" />
+
+                    <com.osama.xtreamtv.KeyboardEditText
+                        android:id="@+id/server"
+                        style="@style/GlassInput"
+                        android:hint="Server address, or a full link"
+                        android:imeOptions="actionNext|flagNoExtractUi"
+                        android:inputType="textUri" />
+
+                    <!-- Under Server: "filled from the link" (blue) or what is wrong with the address (soft red). -->
+                    <TextView
+                        android:id="@+id/server_note"
+                        style="@style/GText.Label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginLeft="6dp"
+                        android:visibility="gone" />
+
+                    <com.osama.xtreamtv.KeyboardEditText
+                        android:id="@+id/username"
+                        style="@style/GlassInput"
+                        android:layout_marginTop="12dp"
+                        android:hint="Username"
+                        android:imeOptions="actionNext|flagNoExtractUi"
+                        android:inputType="text" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:baselineAligned="false"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.osama.xtreamtv.KeyboardEditText
+                            android:id="@+id/password"
+                            style="@style/GlassInput"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:hint="Password"
+                            android:imeOptions="actionDone|flagNoExtractUi"
+                            android:inputType="textPassword" />
+
+                        <TextView
+                            android:id="@+id/show_password"
+                            style="@style/GPill"
+                            android:layout_marginLeft="10dp"
+                            android:contentDescription="Show the password"
+                            android:text="" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/error"
+                        style="@style/GText.Label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginLeft="6dp"
+                        android:textColor="#FFFF9EA1"
+                        android:visibility="gone" />
+
+                    <!-- Next (or Save), and beside it Restore a backup when adding (approved 6-12a). -->
+                    <LinearLayout
+                        android:id="@+id/login_buttons"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="20dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/login"
+                            style="@style/GPill"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/g_pill_height"
+                            android:minWidth="150dp"
+                            android:background="@drawable/bg_g_pill_main"
+                            android:stateListAnimator="@null"
+                            android:text="Next"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFFFF" />
+
+                        <TextView
+                            android:id="@+id/restore_backup"
+                            style="@style/GPill"
+                            android:layout_marginLeft="12dp"
+                            android:text="Restore a backup"
+                            android:visibility="gone" />
+
+                        <View
+                            android:id="@+id/progress"
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </com.osama.xtreamtv.FocusScrollView>
+</FrameLayout>

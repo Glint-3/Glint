@@ -1,0 +1,73 @@
+package com.osama.xtreamtv
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.SystemClock
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+
+/**
+ * One rule for the big background jobs (30 Nov, owner's TV froze and Android closed Glint): on a weak TV with little
+ * free memory, the TV guide reading, the library's daily update, the Movies/Series pages made ahead and the fill's
+ * queue all ran at once in the first minutes, the memory filled (153 of 154 MB), and the screen waited on clean-ups
+ * for over 10 s. Now they take turns:
+ * - one at a time;
+ * - none in the first [CALM_MS] after Glint starts (Home and the first moves come first);
+ * - none while the remote is in use (they wait [QUIET_MS] after the last key);
+ * - none while the TV says it is low on memory or Glint's own memory is nearly full (they wait, at most
+ *   [MEMORY_WAIT_MAX_MS], then go on: a job that never runs is a fault too).
+ * A job already running is not stopped. What the viewer opens never waits here: only work done ahead.
+ */
+object HeavyGate {
+    private const val CALM_MS = 90_000L
+    private const val QUIET_MS = 3_000L
+    private const val MEMORY_WAIT_MAX_MS = 180_000L
+    /** Glint's own memory: at least this share must be free before a big job starts. */
+    private const val FREE_SHARE = 0.30
+
+    private val turn = Semaphore(1, true)
+    private val holder = ThreadLocal<Int>()
+
+    /** Runs [block] when it is a big job's turn (see the rules above). Safe to call inside another gated job. */
+    fun <T> run(name: String, block: () -> T): T {
+        val depth = holder.get() ?: 0
+        if (depth > 0) { holder.set(depth + 1); try { return block() } finally { holder.set(depth) } }
+        await(name)
+        holder.set(1)
+        try { return block() } finally { holder.set(0); turn.release() }
+    }
+
+    /** The same for a coroutine job (the pages made ahead): waits on an IO thread, holds the turn while [block] runs. */
+    suspend fun <T> runSuspending(name: String, block: suspend () -> T): T {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { await(name) }
+        try { return block() } finally { turn.release() }
+    }
+
+    private fun await(name: String) {
+        val asked = SystemClock.uptimeMillis()
+        var said = false
+        while (true) {
+            val now = SystemClock.uptimeMillis()
+            val calm = now - XtreamApp.startedAt >= CALM_MS
+            val quiet = now - Diag.lastKeyAt >= QUIET_MS
+            val memory = memoryOk() || now - asked >= MEMORY_WAIT_MAX_MS
+            if (calm && quiet && memory && turn.tryAcquire(1, TimeUnit.SECONDS)) {
+                if (said) log("$name: its turn after ${(SystemClock.uptimeMillis() - asked) / 1000} s")
+                return
+            }
+            if (!said && now - asked > 5_000) { said = true; log("$name waits (calm $calm, remote quiet $quiet, memory $memory)") }
+            if (!calm || !quiet || !memory) Thread.sleep(1_000)
+        }
+    }
+
+    private fun memoryOk(): Boolean = runCatching {
+        val rt = Runtime.getRuntime()
+        val used = rt.totalMemory() - rt.freeMemory()
+        val heapOk = rt.maxMemory() - used >= (rt.maxMemory() * FREE_SHARE).toLong()
+        val am = XtreamApp.context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        heapOk && !info.lowMemory
+    }.getOrDefault(true)
+
+    private fun log(text: String) { if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintHeavy", text) }
+}

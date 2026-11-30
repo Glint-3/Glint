@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Letter text: dark on the white highlight, bright white for the row you are on, else grey. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#FF0B0D12" />
+    <item android:state_activated="true" android:color="#FFFFFFFF" />
+    <item android:color="#FF8A93A6" />
+</selector>

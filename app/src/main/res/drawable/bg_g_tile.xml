@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A picture tile before its picture arrives (and the shape its picture is cut to). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FF161922" />
+    <corners android:radius="11dp" />
+</shape>

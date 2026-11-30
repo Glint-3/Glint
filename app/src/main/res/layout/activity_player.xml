@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    
+    android:keepScreenOn="true">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/player_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="true"
+        app:show_buffering="never" />
+
+    <!-- Waiting for the video: our breathing sparkle, not a round spinner (design rule b12, 29 Nov). -->
+    <com.osama.xtreamtv.GlintPulse
+        android:id="@+id/progress"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/error"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="48dp"
+        android:background="@drawable/bg_panel"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:padding="24dp"
+        android:textColor="?attr/appText"
+        android:textSize="18sp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+        <!-- Live TV's panel is drawn in here by LiveOverlay (the 2.x overlay went with the Live TV step). -->
+    </FrameLayout>
+
+    <!-- Live: channel list slides in from the left. -->
+    <LinearLayout
+        android:id="@+id/channels_panel"
+        android:layout_width="520dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@drawable/bg_g_channels_panel"
+        android:elevation="16dp"
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingTop="28dp"
+        android:paddingRight="20dp"
+        android:visibility="gone">
+
+        <!-- The list's name and its size (Live TV step, owner 27 Nov: the lines as on the Live TV page). -->
+        <TextView
+            android:id="@+id/channels_title"
+            style="@style/GText.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginBottom="14dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textAlignment="viewStart"
+            android:textColor="?attr/appText" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/channels_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="24dp" />
+    </LinearLayout>
+
+    <!-- Live: channel number being typed on the remote. -->
+    <TextView
+        android:id="@+id/number_entry"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="40dp"
+        android:background="@drawable/bg_panel"
+        android:minWidth="140dp"
+        android:gravity="center"
+        android:paddingLeft="28dp"
+        android:paddingTop="10dp"
+        android:paddingRight="28dp"
+        android:paddingBottom="10dp"
+        android:textColor="?attr/appText"
+        android:textSize="48sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Remote play/pause feedback. -->
+    <TextView
+        android:id="@+id/play_flash"
+        android:layout_width="120dp"
+        android:layout_height="120dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_play_flash"
+        android:gravity="center"
+        android:textColor="?attr/appText"
+        android:textSize="40sp"
+        android:visibility="gone" />
+
+    <!-- Seeking with the controls hidden (approved picture player-04): a dark pill at the edge
+         the video moves towards, saying how far in all ("+30 s"); the slim timeline shows with it. -->
+    <LinearLayout
+        android:id="@+id/seek_forward"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginRight="36dp"
+        android:background="@drawable/g_seek_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingTop="10dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/seek_forward_text"
+            style="@style/GText.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFFFF" />
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginLeft="8dp"
+            android:src="@drawable/ic_g_arrow_right"
+            app:tint="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/seek_forward_time"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/seek_back"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginLeft="36dp"
+        android:background="@drawable/g_seek_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="12dp"
+        android:paddingTop="10dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginRight="8dp"
+            android:src="@drawable/ic_g_arrow_left"
+            app:tint="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/seek_back_text"
+            style="@style/GText.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/seek_back_time"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Movies/episodes: the new controls (titles, clock, timeline, buttons). -->
+    <include layout="@layout/view_vod_controls" />
+
+    <!-- Settings / options menu (Settings > Player > Player menu): small pop-up or side panel. -->
+    <LinearLayout
+        android:id="@+id/player_menu"
+        android:layout_width="460dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:background="@drawable/bg_glass_dialog"
+        android:orientation="vertical"
+        android:padding="14dp"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/player_menu_grip"
+            android:layout_width="33dp"
+            android:layout_height="3dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_grip"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/player_menu_eyebrow"
+            style="@style/GlassEyebrow"
+            android:layout_marginLeft="6dp"
+            android:layout_marginBottom="2dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/player_menu_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:layout_marginBottom="10dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="?attr/appText"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <com.osama.xtreamtv.FocusScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fadeScrollbars="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/player_menu_items"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </com.osama.xtreamtv.FocusScrollView>
+    </LinearLayout>
+</FrameLayout>

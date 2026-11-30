@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A letter in the strip: filled white only when the remote is on it. The letter of the row you are on
+     is not filled (owner, 26 Nov: a filled mark looked like the remote was there); its text says it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape><solid android:color="#FFFFFFFF" /><corners android:radius="999dp" /></shape></item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

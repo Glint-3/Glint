@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A symbol inside a pill: dark on the white highlight, the text colour otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/appButtonFocusText" android:state_focused="true" />
+    <item android:color="?attr/appText" />
+</selector>

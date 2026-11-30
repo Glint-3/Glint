@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The seek pill at the screen's edge (approved picture player-04): smoky dark glass, as the pills over video. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#D90A0C12" />
+    <stroke android:width="1dp" android:color="@color/g_video_glass_edge" />
+    <corners android:radius="999dp" />
+</shape>

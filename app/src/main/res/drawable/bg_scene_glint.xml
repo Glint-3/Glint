@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint, look A: near-black with a soft navy glow at the top centre (DESIGN.md, "Backgrounds"). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#FF07080B" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:centerX="0.5" android:centerY="-0.10" android:endColor="#00141A2A" android:gradientRadius="72%" android:startColor="#FF141A2A" android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top 10 card: a big outlined place number, tucked behind the poster's left edge. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginLeft="2dp"
+    android:layout_marginRight="6dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginBottom="12dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="bottom"
+    android:orientation="horizontal">
+
+    <com.osama.xtreamtv.OutlineNumberView
+        android:id="@+id/rank"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginRight="-18dp" />
+
+    <!-- The ring goes round the poster only, not the number. -->
+    <FrameLayout
+        android:layout_width="120dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_g_poster"
+        android:duplicateParentState="true"
+        android:padding="4dp">
+        <com.osama.xtreamtv.CleanPosterView
+            android:id="@+id/image"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scaleType="centerCrop" />
+        <!-- Already in Favourites (approved 28 Nov): a small heart, top left. -->
+        <TextView
+            android:id="@+id/fav"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="top|left"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_g_fav_heart"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- The list code fills these; this card never shows them. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/subtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The favourite mark on a poster (approved 28 Nov): a white heart in a see-through dark circle, like the Top 10 tick. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#61141820" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_g_heart_fill" android:top="5dp" android:bottom="4dp" android:left="4.5dp" android:right="4.5dp" />
+</layer-list>

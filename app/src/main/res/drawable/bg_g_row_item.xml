@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A line in a Glint list (Home rows): a faint frosted line, white when highlighted. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape><solid android:color="#FFFFFFFF" /><corners android:radius="@dimen/g_corner_card" /></shape></item>
+    <item><shape><solid android:color="#0DFFFFFF" /><corners android:radius="@dimen/g_corner_card" /></shape></item>
+</selector>

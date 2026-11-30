@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV: the frame of a channel's logo (a calm dark tile, a thin edge). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FF1A1D26" />
+    <stroke android:width="1dp" android:color="#1FFFFFFF" />
+    <corners android:radius="8dp" />
+</shape>

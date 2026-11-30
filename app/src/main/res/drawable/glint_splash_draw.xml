@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make_brand.py (splash): the letters of Glint are traced and filled one after
+     another, then the sparkle falls onto the i, turning and growing, and its glow comes up. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/glint_splash_word">
+    <target android:name="l0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="0" android:duration="600" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="1" android:valueType="floatType" android:duration="600" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="600" android:duration="140" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="500" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="500" android:duration="320" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="l1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="230" android:duration="600" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="1" android:valueType="floatType" android:duration="830" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="830" android:duration="140" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="730" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="730" android:duration="320" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="l2">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="460" android:duration="600" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="1" android:valueType="floatType" android:duration="1060" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1060" android:duration="140" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="960" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="960" android:duration="320" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="l3">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="690" android:duration="600" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="1" android:valueType="floatType" android:duration="1290" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1290" android:duration="140" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="1190" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1190" android:duration="320" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="l4">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="920" android:duration="600" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="1" android:valueType="floatType" android:duration="1520" />
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1520" android:duration="140" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="1420" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1420" android:duration="320" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="star">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="-125.4" android:valueTo="-125.4" android:valueType="floatType" android:duration="1580" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="-125.4" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1580" android:duration="480" android:interpolator="@android:interpolator/decelerate_cubic" />
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.4" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1580" android:duration="480" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.4" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="1580" android:duration="480" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="rotation" android:valueFrom="-90" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="1580" android:duration="480" android:interpolator="@android:interpolator/decelerate_cubic" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sparkle">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="1580" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="1580" android:duration="240" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="glow">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:duration="1880" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="1880" android:duration="320" />
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0.35" android:valueType="floatType" android:startOffset="2200"
+                    android:duration="900" android:repeatCount="infinite" android:repeatMode="reverse" android:interpolator="@android:interpolator/accelerate_decelerate" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

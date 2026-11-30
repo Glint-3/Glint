@@ -1,0 +1,48 @@
+# Glint
+
+A calm, fast media player for Android TV. Your playlist, beautifully organised.
+
+> **Glint Is A Player.** It comes with no channels and no content. You add your own playlist from your provider.
+
+## Status
+
+Glint 3.0 is being finished and tested. The first release will appear under **Releases** when it is ready.
+
+| Check | State |
+|---|---|
+| Quick check after every change | ![1 Check](https://github.com/Glint-3/Glint/actions/workflows/1-check.yml/badge.svg?branch=Test) |
+| Test build | ![2 Test Build](https://github.com/Glint-3/Glint/actions/workflows/2-test-build.yml/badge.svg?branch=Test) |
+| Night tests on pretend TVs | ![3 Night Tests](https://github.com/Glint-3/Glint/actions/workflows/3-night-tests.yml/badge.svg) |
+
+## What Glint Does
+
+- One Home for films, series and live TV, with Continue Watching.
+- Every version of a film as one title, with scores and posters.
+- A TV guide for your channels.
+- A family library shared with one code.
+- A PIN lock for settings, playlists and adult categories.
+- Made for the remote: nothing needs a mouse or a keyboard.
+
+## Pictures
+
+Pictures of every screen will be added with the first release. They are taken with a made-up playlist, so no real film or channel appears in them.
+
+## Install On Your TV
+
+Install instructions, with a short code for the TV, will be here with the first release.
+
+## What's New
+
+Every version's notes are in [CHANGELOG.md](CHANGELOG.md).
+
+## How This Project Is Organised
+
+Two branches only: **Main** holds the clean released app, **Test** holds the work being tested. The four workflows and where to look for what are explained in [GUIDE.md](GUIDE.md).
+
+## Privacy And Credits
+
+- Your playlist details stay on your TV.
+- Film and series information comes from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- Scores come from MDBList when you add your own key.
+- Avatar drawings are from [game-icons.net](https://game-icons.net) (CC BY 3.0).
+- Other notices are in [licenses/](licenses/README.md).

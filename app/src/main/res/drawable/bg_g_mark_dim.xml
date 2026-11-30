@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over a watched title's poster: it steps back (DESIGN.md, Poster marks). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#9907080B" />
+    <corners android:radius="11dp" />
+</shape>

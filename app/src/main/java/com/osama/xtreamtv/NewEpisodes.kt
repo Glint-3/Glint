@@ -1,0 +1,159 @@
+package com.osama.xtreamtv
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * "New episodes of your series" (approved 2026-11-17): the series in My list or in Continue
+ * watching that have an episode the user has not seen, newest first. The app looks at the episode
+ * lists of those series only (a handful) in the background, at most every [EVERY_MS], and keeps
+ * the answer so the Series page shows it at once.
+ *
+ * New means: an episode that was not in the series' list at the previous look (or, the first time
+ * a series is looked at, one the provider added in the last [FIRST_DAYS] days), and that is not
+ * watched or started. It stays new for [KEEP_DAYS] days or until it is watched.
+ */
+object NewEpisodes {
+
+    class Fresh(
+        val seriesId: String,
+        val name: String,
+        val image: String?,
+        val episodeId: String,
+        val ext: String,
+        val season: Int,
+        val number: Int?,
+        val title: String,
+        val count: Int,
+        /** When the newest one first appeared (ms). */
+        val since: Long,
+        /** Every new episode, oldest first (saved with the list; empty when read back). */
+        val all: List<Ep> = emptyList(),
+    ) {
+        val label get() = "S$season · E${number ?: "?"}"
+    }
+
+    class Ep(val id: String, val ext: String, val season: Int, val number: Int?, val title: String)
+
+    private const val EVERY_MS = 2 * 3600_000L
+    private const val FIRST_DAYS = 7
+    private const val KEEP_DAYS = 14
+    private const val MAX_SERIES = 24
+
+    private fun store(context: Context) = Stores.open(context, "new_episodes")
+
+    /**
+     * Test builds: show [name]'s episode [season]x[number] as new, so the rows can be seen on a
+     * playlist where nothing is new today; [clear] puts the last real look back.
+     */
+    fun forTests(context: Context, api: XtreamApi, name: String, season: Int, number: Int, clear: Boolean) {
+        val pl = Prefs(context).activeId ?: return
+        val st = store(context)
+        if (clear) { st.edit().remove("list_$pl").remove("at_$pl").apply(); return }
+        val all = kotlinx.coroutines.runBlocking { Session.all(api, ContentType.SERIES) }
+        fun say(w: String) { android.util.Log.i("GlintData", "new episodes for tests: $w") }
+        say("${all.size} series, looking for \"$name\"")
+        val hits = all.filter { Versions.shownName(it).equals(name, ignoreCase = true) || it.name.equals(name, ignoreCase = true) }
+        val s = hits.firstOrNull { e -> runCatching { kotlinx.coroutines.runBlocking { api.seriesInfo(e.id) } }.getOrNull()?.seasons?.get(season)?.any { it.number == number } == true }
+            ?: return say("no entry of \"$name\" with S${season}E$number (${hits.size} entries)")
+        val info = runCatching { kotlinx.coroutines.runBlocking { api.seriesInfo(s.id) } }.getOrNull() ?: return say("no answer")
+        val e = info.seasons[season]?.firstOrNull { it.number == number } ?: return say("no such episode")
+        val a = JSONArray().put(JSONObject().put("sid", s.id).put("name", Versions.shownName(s)).put("image", s.image ?: "").put("ep", e.id)
+            .put("ext", e.ext ?: "mp4").put("season", season).put("num", number).put("title", e.title ?: "").put("count", 2).put("since", System.currentTimeMillis() - 86_400_000L))
+        st.edit().putString("list_$pl", a.toString()).putLong("at_$pl", System.currentTimeMillis()).apply()
+        android.util.Log.i("GlintData", "new episodes for tests: ${Versions.shownName(s)} S${season}E$number")
+    }
+
+    /** What the last look found, for the playlist in use; nothing watched since. */
+    fun cached(context: Context): List<Fresh> {
+        val pl = Prefs(context).activeId ?: return emptyList()
+        val raw = store(context).getString("list_$pl", null) ?: return emptyList()
+        val prefs = Prefs(context)
+        return runCatching {
+            val a = JSONArray(raw)
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.getJSONObject(i)
+                fun seen(id: String) = prefs.isWatched("ep_$id") || prefs.position("ep_$id") > 0
+                val all = o.optJSONArray("all")
+                if (all != null && all.length() > 0) {
+                    // The new episodes not seen yet, oldest first: the card plays the first and counts them all.
+                    val left = (0 until all.length()).map { all.getJSONObject(it) }.filter { !seen(it.getString("id")) }
+                    val e = left.firstOrNull() ?: return@mapNotNull null
+                    Fresh(o.getString("sid"), o.getString("name"), o.optString("image").ifEmpty { null }, e.getString("id"), e.optString("ext", "mp4"),
+                        e.optInt("season"), e.optInt("num", -1).takeIf { it >= 0 }, e.optString("title"), left.size, o.optLong("since"))
+                } else {
+                    val ep = o.getString("ep")
+                    if (seen(ep)) null
+                    else Fresh(o.getString("sid"), o.getString("name"), o.optString("image").ifEmpty { null }, ep, o.optString("ext", "mp4"),
+                        o.optInt("season"), o.optInt("num", -1).takeIf { it >= 0 }, o.optString("title"), o.optInt("count", 1), o.optLong("since"))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** Looks again when the last look is old enough. Off the screen's thread. */
+    suspend fun refresh(context: Context, api: XtreamApi, force: Boolean = false) {
+        val prefs = Prefs(context)
+        val pl = prefs.activeId ?: return
+        val st = store(context)
+        val now = System.currentTimeMillis()
+        if (!force && now - st.getLong("at_$pl", 0) < EVERY_MS) return
+        // The user's series: My list, and what is being watched (newest first).
+        val mine = LinkedHashMap<String, Pair<String, String?>>()
+        for (e in prefs.continueWatching(ContentType.SERIES).sortedByDescending { it.updated }) {
+            val sid = e.seriesId ?: continue
+            mine.putIfAbsent(sid, e.title to e.image)
+        }
+        for (s in prefs.favorites(ContentType.SERIES)) mine.putIfAbsent(s.id, s.name to s.image)
+        val found = ArrayList<Fresh>()
+        for ((sid, info) in mine.entries.take(MAX_SERIES)) {
+            // Background work: it waits for the screen at the provider's door (ProviderGate).
+            val series = runCatching { kotlinx.coroutines.withContext(ProviderGate.Background) { api.seriesInfo(sid) } }.getOrNull() ?: continue
+            WorkKeys.rememberEpisodes(sid, series.seasons)
+            val episodes = series.seasons.values.flatten()
+            if (episodes.isEmpty()) continue
+            val key = "${pl}_$sid"
+            val knownRaw = st.getString("known_$key", null)
+            val known = knownRaw?.split(',')?.toHashSet()
+            val first = runCatching { JSONObject(st.getString("first_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())
+            for (ep in episodes) {
+                if (first.has(ep.id)) continue
+                if (known == null) {
+                    // The first look at this series: only what the provider added lately.
+                    if (ep.added > 0 && now - ep.added * 1000 < FIRST_DAYS * 86_400_000L) first.put(ep.id, ep.added * 1000)
+                } else if (ep.id !in known) first.put(ep.id, now)
+            }
+            // Forget what is old.
+            val keys = first.keys().asSequence().toList()
+            for (k in keys) if (now - first.optLong(k) > KEEP_DAYS * 86_400_000L) first.remove(k)
+            st.edit().putString("known_$key", episodes.joinToString(",") { it.id }).putString("first_$key", first.toString()).apply()
+            val fresh = episodes.filter { first.has(it.id) && !prefs.isWatched("ep_${it.id}") && prefs.position("ep_${it.id}") <= 0 }
+            if (fresh.isEmpty()) continue
+            // OK plays the oldest new episode, and the card stays until every new one is seen (review
+            // 24 Nov, approved: "2 new episodes" played the newest and skipped the one before it).
+            val inOrder = fresh.sortedWith(compareBy<Episode>({ it.season }, { it.number ?: 0 }))
+            val oldest = inOrder.first()
+            found += Fresh(sid, info.first, series.cover ?: info.second, oldest.id, oldest.ext, oldest.season, oldest.number, oldest.title,
+                fresh.size, fresh.maxOf { first.optLong(it.id) }, inOrder.map { Ep(it.id, it.ext, it.season, it.number, it.title) })
+        }
+        found.sortByDescending { it.since }
+        val a = JSONArray()
+        for (f in found) a.put(JSONObject().put("sid", f.seriesId).put("name", f.name).put("image", f.image ?: "").put("ep", f.episodeId)
+            .put("ext", f.ext).put("season", f.season).put("num", f.number ?: -1).put("title", f.title).put("count", f.count).put("since", f.since)
+            .put("all", JSONArray().apply { f.all.forEach { e -> put(JSONObject().put("id", e.id).put("ext", e.ext).put("season", e.season).put("num", e.number ?: -1).put("title", e.title)) } }))
+        st.edit().putString("list_$pl", a.toString()).putLong("at_$pl", now).apply()
+        android.util.Log.i("GlintSpeed", "new episodes: ${found.size} of ${mine.size} series")
+    }
+
+    /** "New today", "New yesterday", "New this week", else the day. */
+    fun whenText(since: Long): String {
+        val days = ((System.currentTimeMillis() - since) / 86_400_000L).toInt()
+        return when {
+            days <= 0 -> "New today"
+            days == 1 -> "New yesterday"
+            days < 7 -> "New this week"
+            else -> "New " + java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(since))
+        }
+    }
+}

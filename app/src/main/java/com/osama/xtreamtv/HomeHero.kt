@@ -1,0 +1,920 @@
+package com.osama.xtreamtv
+
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import coil.dispose
+import coil.load
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Home's hero: the top of the screen shows the title the highlight is on. Its picture fills the
+ * top and fades into the page; beside it the reason it is there, its logo (or name), chips, two
+ * lines of story and its buttons.
+ *
+ * It follows the highlight after a short rest ([REST_MS]), so walking along a row doesn't load a
+ * picture for every poster passed. Its height never changes with what it shows (DESIGN.md: a
+ * steady hero), only between its two states: full, and compact once the highlight is deeper in
+ * the rows.
+ */
+class HomeHero(
+    private val activity: AppCompatActivity,
+    /** The main button was pressed for this title. */
+    private val onMain: (StreamItem) -> Unit,
+    private val onDetails: (StreamItem) -> Unit,
+    /** Favourite was toggled: true = added. */
+    private val onFavourite: (StreamItem) -> Boolean,
+    private val isFavourite: (StreamItem) -> Boolean,
+) {
+
+    /** What the hero shows for one title. */
+    class Content(
+        val item: StreamItem,
+        /** The small line above the name: "Continue watching", "Because you watched Dune"… */
+        val reason: String?,
+        val mainLabel: String,
+        val mainSymbol: Int = R.drawable.ic_g_play_fill,
+        val details: Boolean = true,
+        val favourite: Boolean = true,
+    )
+
+    companion object {
+        /** Copies whose quality the provider was asked for while the app runs (asked once each). */
+        private val qualityAsked: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+        /** The hero rests this long on a film before its copies' quality is asked from the provider. */
+        const val QUALITY_ASK_AFTER_MS = 700L
+        /** At most this many copies are asked about for one film. */
+        const val QUALITY_ASK_MAX = 4
+
+        /** How long the highlight rests on a poster before the hero follows it. */
+        const val REST_MS = 250L
+
+        /**
+         * Logos and wide pictures already shown or prepared, kept in memory so going back to a
+         * title shows them at once (owner, 2026-11-14: each logo loaded again every time, the
+         * name showing first). Small: logos are w500, pictures kept as 16-bit and only a few.
+         */
+        private val logos = android.util.LruCache<String, android.graphics.drawable.Drawable>(18)
+        private val pictures = android.util.LruCache<String, android.graphics.drawable.Drawable>(7)
+
+        /** The TV is short of memory: let them go (they come back from the disk cache). */
+        fun trim() { logos.evictAll(); pictures.evictAll() }
+
+        /**
+         * One fade for every change of picture (owner, 2026-11-14: a picture already in memory
+         * swapped at once, a new one came through the blurred poster, so each move felt different).
+         */
+        private const val FADE_MS = 300
+
+        /** The words leaving, and coming in. */
+        private const val TEXT_OUT_MS = 140L
+        private const val TEXT_IN_MS = FADE_MS.toLong()
+        /** Animation 1: each block of words arrives in 340 ms, 50 ms after the one above it. */
+        private const val WORDS_IN_MS = 340L
+        private const val WORDS_STEP_MS = 50L
+        /** Arrivals land softly (the curve every Glint arrival uses: cubic 0.2, 0, 0, 1). */
+        private val ARRIVE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+
+        /** The sharp picture arriving after its title is shown: a slow, quiet glide over the blurred poster. */
+        private const val GLIDE_MS = 600
+
+        /** How long the words, ready, wait for the picture so the two fade in together. */
+        private const val TOGETHER_WAIT_MS = 180L
+
+        /** How long the picture on screen waits for the new title's sharp one before its poster stands in. */
+        private const val LATE_MS = 900L
+
+        /** How long the name waits for a logo known to exist before it shows in text instead. */
+        private const val LOGO_WAIT_MS = 700L
+    }
+
+    private var prepareJob: Job? = null
+
+    /**
+     * Prepares the hero for the next titles along the row, once the highlight has rested a moment:
+     * finds their logo and wide picture (asking TMDB once per title, remembered), loads the logos
+     * into memory and the next two pictures into the disk cache. Only a few at a time, so the
+     * posters on screen always load first (2026-11-14: preparing every row at once held them back).
+     */
+    fun prepare(items: List<StreamItem>, behind: StreamItem? = null) {
+        val list = items.filter { it.type != ContentType.LIVE }.distinctBy { "${it.type}:${it.id}" }.take(6)
+        if (list.isEmpty()) return
+        prepareJob?.cancel()
+        prepareJob = activity.lifecycleScope.launch {
+            kotlinx.coroutines.delay(250)
+            val loader = coil.Coil.imageLoader(activity)
+            // The title just left first (going back is then instant too), then the ones ahead.
+            val order = listOfNotNull(behind?.takeIf { it.type != ContentType.LIVE }) + list
+            for ((n, item) in order.withIndex()) {
+                val found = TitleArt.art(activity, item) ?: continue
+                found.logoUrl?.takeIf { logos.get(it) == null }?.let { url ->
+                    loader.enqueue(coil.request.ImageRequest.Builder(activity).data(url).size(coil.size.Size.ORIGINAL)
+                        .target(onSuccess = { d ->
+                            logos.put(url, d)
+                            // The title shown waits for this very logo: in it comes.
+                            shown?.let { c -> if (c.item.id == item.id && c.item.type == item.type && logo.visibility != View.VISIBLE) showLogo(d, c) }
+                        }).build())
+                }
+                // The nearest pictures ready in memory, at the hero's own size: moving to them is
+                // then instant and the words and picture fade in together every time (owner,
+                // 2026-11-14: sometimes fast, sometimes slow, from memory or from storage).
+                if (n < 3 && art.width > 0) found.backdropUrl?.takeIf { pictures.get(it) == null }?.let { url ->
+                    loader.enqueue(coil.request.ImageRequest.Builder(activity).data(url).allowRgb565(true)
+                        // Kept at the picture's own size (1280 wide from TMDB), not blown up to the
+                        // screen's: the same look, less than half the memory for each one.
+                        .size(art.width, art.height).precision(coil.size.Precision.INEXACT)
+                        .target(onSuccess = { d -> pictures.put(url, d) }).build())
+                }
+            }
+        }
+    }
+
+    /** The hero shows its title complete: picture and logo in, or nothing more to wait for. */
+    val settled: Boolean get() = shown != null && logoSettled && pictureSettled
+
+    /** The languages chip of the title shown ("English · Arabic dubbed"), once its copies are known. */
+    private var languages: String? = null
+
+    /**
+     * The best picture quality among the title's copies ("4K", "1080p", "720p", "CAM"), once they are
+     * known. Names on cards are cleaned of quality words (owner, 2026-11-16: "I can't know if this
+     * movie is good quality or bad; if it is CAM it is not worth seeing"), so the hero says it.
+     */
+    private var quality: String? = null
+
+    private var logoSettled = false
+    private var pictureSettled = false
+
+    private val art: ImageView = activity.findViewById(R.id.hero_art)
+    private val shade: View = activity.findViewById(R.id.hero_shade)
+    private var shadeLayers: android.graphics.drawable.Drawable? = null
+    private var shadeFlat: android.graphics.drawable.Drawable? = null
+
+    /** Glint test builds: the shade as one picture (the default) or as its three layers, to compare on a TV. */
+    fun shadeAsOnePicture(one: Boolean) {
+        val to = (if (one) shadeFlat else shadeLayers) ?: return
+        if (!one) to.setBounds(0, 0, shade.width, shade.height)
+        shade.background = to
+    }
+
+    init {
+        // The shade is three gradients, each over the whole screen: drawn as they are, the TV blended
+        // the screen three times on every frame (Home whole: 22 ms a frame, 17 without the shade).
+        // Painted once into one small picture and shown stretched, it is one pass and looks the same.
+        shade.background?.let { layers ->
+            shadeLayers = layers
+            runCatching {
+                val w = 480
+                val h = 270
+                // Fine steps of colour where the TV has them (in plain 8 bits the merged layers came
+                // out one shade darker than drawn one over another: owner's TV, 2026-11-15).
+                val config = if (android.os.Build.VERSION.SDK_INT >= 26) android.graphics.Bitmap.Config.RGBA_F16 else android.graphics.Bitmap.Config.ARGB_8888
+                val flat = android.graphics.Bitmap.createBitmap(w, h, config)
+                // Premium pass pp2 (approved 18 Nov): dark on the left (behind the words) and at the bottom (behind the
+                // rows), the picture bright on the right and at the top right. Painted with exact stops (the three
+                // drawable gradients darkened the whole picture, the right side too).
+                val bg = activity.themeColor(R.attr.appBg)
+                fun c(a: Float) = android.graphics.Color.argb((a * 255).toInt(), android.graphics.Color.red(bg), android.graphics.Color.green(bg), android.graphics.Color.blue(bg))
+                val canvas = android.graphics.Canvas(flat)
+                val paint = android.graphics.Paint(android.graphics.Paint.DITHER_FLAG)
+                paint.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(c(0.96f), c(0.90f), c(0.35f), c(0f)), floatArrayOf(0f, 0.28f, 0.55f, 0.75f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                paint.shader = android.graphics.LinearGradient(0f, h.toFloat(), 0f, 0f, intArrayOf(c(1f), c(0.85f), c(0.5f), c(0f)), floatArrayOf(0f, 0.16f, 0.36f, 0.55f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(c(0.45f), c(0f)), floatArrayOf(0f, 0.2f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                shadeFlat = android.graphics.drawable.BitmapDrawable(activity.resources, flat).apply { isFilterBitmap = true }
+                shade.background = shadeFlat
+            }
+        }
+    }
+    private val reason: TextView = activity.findViewById(R.id.hero_reason)
+    private val logo: ImageView = activity.findViewById(R.id.hero_logo)
+    private val titleBox: View = activity.findViewById(R.id.hero_title_box)
+    private val titleSmall: TextView = activity.findViewById(R.id.hero_title_small)
+    private val title: TextView = activity.findViewById(R.id.hero_title)
+    private val story: TextView = activity.findViewById(R.id.hero_story)
+    private val chips = FlowRow(activity).also { activity.findViewById<ViewGroup>(R.id.hero_chips).addView(it) }
+    private val buttons: LinearLayout = activity.findViewById(R.id.hero_buttons)
+
+    private val main = Glint.pill(activity, "Play", R.drawable.ic_g_play_fill, main = true)
+    private val details = Glint.pill(activity, "Details", R.drawable.ic_g_info)
+    private val favourite = Glint.pill(activity, "Favourite", R.drawable.ic_g_heart)
+
+    private var shown: Content? = null
+    private var waiting: Content? = null
+    private var job: Job? = null
+    private var compact = false
+    private var expandedAt = 0L
+    private val follow = Runnable { waiting?.let { change(it) } }
+
+    /** The block of words: reason, name or logo, chips and story. */
+    private val info: View = activity.findViewById(R.id.hero)
+    private var pendingFill: Content? = null
+
+    /**
+     * Another title: the words fade out quickly, the new ones are put in and fade in once their
+     * story and chips are ready (owner, 2026-11-14: they changed at once, a flick, before the picture).
+     */
+    /** When the hero began moving to the title shown (for the speed check). */
+    private var changeAt = 0L
+
+    private fun change(c: Content) {
+        changeAt = android.os.SystemClock.uptimeMillis()
+        // The picture starts at once (it takes longest); the words fade beside it.
+        if (pictureFor !== c) showPicture(c)
+        if (shown == null || info.alpha < 0.05f) { info.animate().cancel(); info.alpha = 0f; fill(c); return }
+        val fading = pendingFill != null
+        pendingFill = c
+        if (fading) return
+        info.animate().cancel()
+        info.animate().alpha(0f).setDuration(TEXT_OUT_MS).withEndAction {
+            val next = pendingFill ?: return@withEndAction
+            pendingFill = null
+            fill(next)
+        }.start()
+    }
+
+    private val fadeInText = Runnable { wordsReady() }
+
+    /** A picture ready before its words: held until they are, so the two fade in together. */
+    private var heldPicture: android.graphics.drawable.Drawable? = null
+    private var heldFor: Content? = null
+    /** The title whose words are ready (or already in). */
+    private var wordsFor: Content? = null
+    private val wordsAlone = Runnable { fadeInInfo() }
+
+    /** The words of [shown] are ready: in together with a picture that waits, or after a short wait for it. */
+    private fun wordsReady() {
+        art.removeCallbacks(fadeInText)
+        val c = shown ?: return
+        if (wordsFor === c) return
+        wordsFor = c
+        val held = heldPicture?.takeIf { heldFor === c }
+        if (held != null) {
+            heldPicture = null; heldFor = null
+            if (heldSharp) sharpShown = c else blurShown = c
+            fadeTo(held, 1f)
+            fitShade(held, heldSharp)
+            fadeInInfo()
+        } else if (pictureSettled && pictureFor === c) {
+            fadeInInfo()
+        } else {
+            // The picture is still on its way: a moment for it, then the words come in alone.
+            art.removeCallbacks(wordsAlone)
+            art.postDelayed(wordsAlone, TOGETHER_WAIT_MS)
+        }
+    }
+
+    /** A picture for [c] is ready: with its words if they are ready, else held for them. */
+    private fun offerPicture(d: android.graphics.drawable.Drawable, c: Content, sharp: Boolean = true) {
+        if (pictureFor !== c) return
+        // The blurred poster never replaces the sharp picture of the same title.
+        if (!sharp && sharpShown === c) return
+        if (wordsFor === c || (shown === c && pendingFill == null && info.alpha >= 1f)) {
+            // Already shown: the sharp picture glides in over the blurred poster.
+            val glide = sharp && blurShown === c
+            if (sharp) sharpShown = c else blurShown = c
+            // The shade always lies over a picture. (Since the picture waits for the sharp one, the
+            // first title of a page came in with no shade: the picture covered the whole screen,
+            // bright behind the rows. Owner, 2026-11-17.)
+            if (c.item.type != ContentType.LIVE) shade.visibility = View.VISIBLE
+            fadeTo(d, 1f, if (glide) GLIDE_MS else FADE_MS)
+            fitShade(d, sharp)
+            if (info.alpha < 1f && pendingFill == null && shown === c) { art.removeCallbacks(wordsAlone); fadeInInfo() }
+        } else {
+            // Waiting for the words: the sharp picture beats a blurred poster waiting.
+            if (!sharp && heldFor === c && heldSharp) return
+            heldPicture = d
+            heldFor = c
+            heldSharp = sharp
+        }
+    }
+
+    private var heldSharp = false
+    /** The title whose sharp picture / blurred poster is on screen. */
+    private var sharpShown: Content? = null
+    private var blurShown: Content? = null
+
+    private fun fadeInInfo() {
+        art.removeCallbacks(fadeInText)
+        art.removeCallbacks(wordsAlone)
+        if (pendingFill != null || info.alpha >= 1f) return
+        if (changeAt > 0) android.util.Log.i("GlintSpeed", "hero ${android.os.SystemClock.uptimeMillis() - changeAt + TEXT_IN_MS} ${if (sharpShown === shown) "sharp" else if (blurShown === shown) "blurred" else "words-first"}")
+        info.animate().cancel()
+        // Approved animation 1 (2026-11-18): the words arrive one after another, the name first, the
+        // facts 50 ms later, the story 50 ms after that, each rising 18 dp onto its place. Smooth
+        // (light) TVs keep the single fade. A key that changes the hero fades them all out at once.
+        if (Look.isLightDevice(activity)) { info.animate().alpha(1f).setDuration(TEXT_IN_MS).start(); return }
+        info.alpha = 1f
+        val rise = dp(18).toFloat()
+        stagger.forEachIndexed { i, group ->
+            for (v in group) {
+                v.animate().cancel()
+                v.alpha = 0f
+                v.translationY = rise
+                v.animate().alpha(1f).translationY(0f).setStartDelay(i * WORDS_STEP_MS).setDuration(WORDS_IN_MS).setInterpolator(ARRIVE).withLayer().start()
+            }
+        }
+    }
+
+    /** The hero's words in the order they arrive: the name (with its reason line), the facts, the story. */
+    private val stagger: List<List<View>> by lazy {
+        listOf(listOf(reason, activity.findViewById<View>(R.id.hero_name)), listOf(activity.findViewById<View>(R.id.hero_chips)), listOf(story))
+    }
+
+    private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
+
+    init {
+        fun add(v: View) = buttons.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) })
+        add(main); add(details); add(favourite)
+        main.setOnClickListener { shown?.let { onMain(it.item) } }
+        details.setOnClickListener { shown?.let { onDetails(it.item) } }
+        favourite.setOnClickListener {
+            val c = shown ?: return@setOnClickListener
+            // The screen changes at once; the saving happens behind (DESIGN.md: instant actions).
+            showFavourite(onFavourite(c.item))
+        }
+        // Home's hero is information only (owner, 2026-11-14): OK on a poster opens the title, so
+        // the buttons only repeated it and cost a press. They stay built for screens that want them.
+        buttons.visibility = View.GONE
+        // Each story lines up the way its own language reads: English on the left, Arabic on the right.
+        story.textAlignment = View.TEXT_ALIGNMENT_TEXT_START
+    }
+
+    /** The first button, for the page to send the highlight to. */
+    val firstButton: View get() = main
+
+    val buttonRow: View get() = buttons
+
+    val current: StreamItem? get() = shown?.item
+
+    /** False on a title's page: its scores are written in words above the chips (approved 18 Nov). */
+    var scoreChips = true
+    /**
+     * True on a title's page (owner, 21 Nov): its facts are plain words with dots between them
+     * ("Series · 2011 · 8 seasons · Sci-Fi · English, French"), and only the quality stays a
+     * badge. Seven outlined chips above a row of buttons read as more things to press. Home keeps
+     * its chips.
+     */
+    var plainFacts = false
+    /** Chips a page adds after the kind chip ("New episode Friday", "8 seasons"), with the order they give way in (0 never). */
+    var extraChips: List<Pair<String, Int>> = emptyList()
+
+    /** Show [content], after the usual rest or [now]. Asking for what is already there does nothing. */
+    fun show(content: Content, now: Boolean = false) {
+        val same = (waiting ?: shown)?.let { it.item.type == content.item.type && it.item.id == content.item.id && it.reason == content.reason } == true
+        if (same && !now) return
+        waiting = content
+        art.removeCallbacks(follow)
+        // Just opened up again (the highlight came back to the first row): its buttons must belong
+        // to the title under the remote at once, not to the one from the row below for a moment.
+        val opened = android.os.SystemClock.uptimeMillis() - expandedAt < 150
+        if (now || opened) change(content) else art.postDelayed(follow, REST_MS)
+    }
+
+    /** Full: with the story. Compact: name and chips only, so two rows with their titles fit below. */
+    fun setCompact(value: Boolean) {
+        // The hero never changes size (owner, 2026-11-14: "no need for the hero to jump"): one
+        // steady block of reason, name and chips. Only the hand-over when the highlight comes
+        // back up to the first row is kept, so the hero is on the right title at once.
+        if (compact == value) return
+        compact = value
+        if (!value) {
+            expandedAt = android.os.SystemClock.uptimeMillis()
+            waiting?.let { art.removeCallbacks(follow); change(it) }
+        }
+    }
+
+    private fun showFavourite(on: Boolean) {
+        favourite.text = if (on) "In favourites" else "Favourite"
+        Glint.setSymbol(favourite, if (on) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart, favourite.textColors)
+    }
+
+    /** The name in text: never cut. "Name: subtitle" splits in two; a long line goes a size smaller. */
+    private fun showName(name: String) {
+        val split = name.indexOf(": ").takeIf { it in 2 until name.length - 3 }
+        val big = if (split != null) name.substring(split + 2) else name
+        titleSmall.text = if (split != null) name.substring(0, split) else ""
+        titleSmall.visibility = if (split != null) View.VISIBLE else View.GONE
+        title.text = big
+        // With no logo the name itself stands in for one: heavier, a little spaced.
+        title.typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_medium)
+        title.letterSpacing = 0.02f
+        val room = activity.findViewById<View>(R.id.hero_name).layoutParams.width.toFloat()
+        val scale = activity.resources.displayMetrics.scaledDensity
+        fun fits(sp: Float): Boolean {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, sp * scale)
+            return title.paint.measureText(big) <= room
+        }
+        // One line, a little smaller if needed; a really long name takes two lines instead of being cut.
+        title.maxLines = 1
+        val sizes = if (split != null) floatArrayOf(34f, 30f, 26f) else floatArrayOf(40f, 36f, 32f, 28f)
+        if (sizes.none { fits(it) }) {
+            title.maxLines = 2
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, (if (split != null) 20f else 23f) * scale)
+        }
+        fitNameBox()
+    }
+
+    /** Home, Movies and Series: the resume line of a title being watched (ContinueCard, one rule for the three pages). */
+    private fun showResume(item: StreamItem) {
+        val box = activity.findViewById<View?>(R.id.hero_resume) ?: return
+        val line = ContinueCard.resumeLine(activity, item)
+        box.visibility = if (line == null) View.GONE else View.VISIBLE
+        if (line == null) return
+        activity.findViewById<TextView>(R.id.hero_resume_text).text = line.first
+        activity.findViewById<android.widget.ProgressBar>(R.id.hero_resume_bar).apply {
+            visibility = if (line.second > 0f) View.VISIBLE else View.GONE
+            progress = (line.second * 1000).toInt()
+        }
+    }
+
+    /** Two lines of story when the title has one. The hero's height is fixed, so nothing moves either way. */
+    private fun showStory() {
+        story.visibility = if (story.text.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    /** The name's box keeps one height, enough for two lines, whatever the name. */
+    private fun fitNameBox() {}
+
+    private fun minutes(m: Int): String? = if (m <= 0) null else if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
+
+    private fun fill(c: Content) {
+        waiting = null
+        shown = c
+        job?.cancel()
+        val item = c.item
+        reason.text = c.reason.orEmpty()
+        showName(Versions.shownName(item))
+        logo.dispose()
+        logo.animate().cancel()
+        logo.alpha = 1f
+        // What is already known about its logo and picture decides what shows at once: a logo in
+        // memory shows straight away; a logo known to exist hides the name for a moment (no
+        // name-then-logo flash); no logo known shows the name.
+        val known = TitleArt.knownArt(activity, item)
+        logoSettled = false
+        val readyLogo = known?.logoUrl?.let { logos.get(it) }
+        when {
+            readyLogo != null -> {
+                logo.setImageDrawable(readyLogo)
+                logo.visibility = View.VISIBLE
+                titleBox.visibility = View.INVISIBLE
+                logoSettled = true
+            }
+            known?.logoUrl != null -> {
+                logo.visibility = View.GONE
+                titleBox.visibility = View.INVISIBLE
+                art.postDelayed({ if (shown === c && logo.visibility != View.VISIBLE) { titleBox.visibility = View.VISIBLE; logoSettled = true } }, LOGO_WAIT_MS)
+            }
+            else -> {
+                logo.visibility = View.GONE
+                titleBox.visibility = View.VISIBLE
+            }
+        }
+        main.text = c.mainLabel
+        Glint.setSymbol(main, c.mainSymbol, main.textColors)
+        details.visibility = if (c.details) View.VISIBLE else View.GONE
+        favourite.visibility = if (c.favourite) View.VISIBLE else View.GONE
+        if (c.favourite) showFavourite(isFavourite(item))
+        story.text = ""
+        showStory()
+        showResume(item)
+        languages = null
+        quality = null
+        showChips(item, null)
+        if (pictureFor !== c) showPicture(c)
+        wordsFor = null
+        art.postDelayed(fadeInText, 120)
+        if (item.type == ContentType.LIVE) { logoSettled = true; wordsReady(); return }
+        job = activity.lifecycleScope.launch {
+            try {
+                // What the TV already knows about the title: nothing is asked for a hero.
+                val saved = withContext(Dispatchers.IO) { runCatching { Ratings.db.saved(Ratings.keyOf(item.type, item.ratingId ?: item.id)) }.getOrNull() }
+                if (shown !== c) return@launch
+                if (saved != null) {
+                    story.text = saved.plot.orEmpty()
+                    showStory()
+                    showChips(item, saved)
+                }
+                wordsReady()
+                // Every copy of the title in the playlist: which languages it has. Beside the pictures, not
+                // before them (it reads the whole list: seconds on a cold start, 2026-11-14).
+                launch {
+                    val set = withContext(Dispatchers.IO) { runCatching { Session.api(activity)?.let { Versions.of(activity, it, item) } }.getOrNull() }
+                    if (shown === c && set != null) {
+                        languages = Versions.languagesLine(set) { cp -> CopyTracks.known(activity, cp.item)?.audio.orEmpty() }
+                        // What playing a copy has shown counts before what its name says.
+                        val best = set.copies.maxOfOrNull { cp -> Versions.height(cp, set.learned) } ?: 0
+                        quality = Versions.qualityLabel(best)
+                        if (languages != null || quality != null) showChips(item, saved)
+                        // The best quality is always worth showing (owner, 20 Nov: a CAM-only film must be
+                        // seen before it is opened). Copies whose quality nobody knows yet: the provider's
+                        // details are asked once (a list request, not a video), kept in the library.
+                        // Each copy is asked once while the app runs: one whose provider gives no size is not
+                        // asked again every time the hero rests on it (code review, 21 Nov).
+                        if (item.type == ContentType.MOVIE && set.copies.any { Versions.height(it, set.learned) == 0 && it.item.id !in qualityAsked }) {
+                            kotlinx.coroutines.delay(QUALITY_ASK_AFTER_MS)
+                            var learned = set.learned
+                            for (cp in set.copies.filter { Versions.height(it, set.learned) == 0 && it.item.id !in qualityAsked }.take(QUALITY_ASK_MAX)) {
+                                if (shown !== c) return@launch
+                                qualityAsked.add(cp.item.id)
+                                val h = withContext(Dispatchers.IO) { runCatching { Session.api(activity)?.vodInfo(cp.item.id)?.height }.getOrNull() } ?: 0
+                                if (h <= 0) continue
+                                Versions.noteHeight(activity, item.type, cp.item.id, h)
+                                learned = learned + ("${item.type.name}:${cp.item.id}" to h)
+                            }
+                            val now = set.copies.maxOfOrNull { cp -> Versions.height(cp, learned) } ?: 0
+                            if (shown === c && now != best) { quality = Versions.qualityLabel(now); showChips(item, saved) }
+                        }
+                    }
+                }
+                val found = known ?: TitleArt.art(activity, item)
+                if (shown !== c) return@launch
+                // A dubbed-only copy: its story in Arabic, kept to the left like the rest of the hero.
+                // An Arabic copy's story in Arabic; any title without a story gets TMDB's.
+                found?.story?.takeIf { Versions.hasArabic(it) || story.text.isNullOrBlank() }?.let {
+                    story.text = it
+                    showStory()
+                }
+                if (found == null) { logoSettled = true; return@launch }
+                if (found.logoUrl == null) { logoSettled = true; titleBox.visibility = View.VISIBLE }
+                // Ready in memory meanwhile (prepared just now): in it comes, also after the name was shown
+                // in text while waiting (a logo arriving late was left out, 2026-11-14: The Odyssey).
+                found.logoUrl?.let { logos.get(it) }?.let { d -> showLogo(d, c) }
+                found.logoUrl?.takeIf { logos.get(it) == null }?.let { url ->
+                    // The logo view is hidden until its picture arrives, so it can't tell the
+                    // loader its size: the picture's own size is asked for (w500, small).
+                    logo.load(url) {
+                        size(coil.size.Size.ORIGINAL)
+                        listener(
+                            onSuccess = { _, r ->
+                                logos.put(url, r.drawable)
+                                showLogo(r.drawable, c)
+                            },
+                            onError = { _, _ -> if (shown === c) { titleBox.visibility = View.VISIBLE; logoSettled = true } },
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The hero keeps the name in text and the blurred poster.
+            }
+        }
+    }
+
+    /** From the picture shown now to [next], with the one soft fade, and to [alpha]. */
+    private fun fadeTo(next: android.graphics.drawable.Drawable?, alpha: Float, ms: Int = FADE_MS) {
+        // Every picture lies under the shade, by whichever way it came in. (A picture held until
+        // its words were ready came in without it and lit the whole page: owner, 2026-11-17.)
+        if (next != null && pictureFor?.item?.type != ContentType.LIVE) shade.visibility = View.VISIBLE
+        val from = art.drawable
+        art.dispose()
+        val drawn = if (from != null && next != null) coil.drawable.CrossfadeDrawable(from, next, coil.size.Scale.FILL, ms) else next
+        art.setImageDrawable(drawn)
+        (drawn as? android.graphics.drawable.Animatable)?.start()
+        fadeAlpha(alpha)
+    }
+
+    /**
+     * The picture is always shown at full strength: the blurred poster carries its own darkening
+     * ([Darker]), so nothing changes brightness halfway through a fade (owner, 2026-11-14: the
+     * fade looked unsteady while the view's strength moved between 75% and 100%).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun fadeAlpha(alpha: Float) {
+        art.animate().cancel()
+        art.alpha = 1f
+    }
+
+    private var artRequest: coil.request.Disposable? = null
+
+    /**
+     * A deeper dark fade behind the words, shown only when the picture is bright where they sit
+     * (DESIGN.md, Pictures): the story stays readable on a bright scene.
+     */
+    private val boost: View = View(activity).also { b ->
+        b.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xB807080B.toInt(), 0x7007080B, 0x00000000),
+        )
+        b.alpha = 0f
+        b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        (shade.parent as ViewGroup).let { p -> p.addView(b, p.indexOfChild(shade) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+    }
+
+    /**
+     * A deeper dark fade at the bottom, behind the first row, shown only when the picture is bright there (the
+     * lighter bottom fade, owner 28 Nov: the picture shows softly behind the first row; its title stays readable).
+     */
+    private val boostLow: View = View(activity).also { b ->
+        b.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            intArrayOf(0x9907080B.toInt(), 0x6607080B, 0x00000000),
+        )
+        b.alpha = 0f
+        b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        (shade.parent as ViewGroup).let { p -> p.addView(b, p.indexOfChild(shade) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+    }
+
+    /** How bright [bmp] is in the box (fractions of its width and height), 0..1; null if unknown. */
+    private fun brightIn(bmp: android.graphics.Bitmap, x0: Double, x1: Double, y0: Double, y1: Double): Float? {
+        if (bmp.width < 4 || bmp.height < 4) return null
+        var sum = 0.0
+        var n = 0
+        for (gy in 0 until 10) for (gx in 0 until 12) {
+            val x = (bmp.width * (x0 + (x1 - x0) * (gx + 0.5) / 12)).toInt()
+            val y = (bmp.height * (y0 + (y1 - y0) * (gy + 0.5) / 10)).toInt()
+            val p = runCatching { bmp.getPixel(x, y) }.getOrNull() ?: continue
+            sum += (0.2126 * android.graphics.Color.red(p) + 0.7152 * android.graphics.Color.green(p) + 0.0722 * android.graphics.Color.blue(p)) / 255.0
+            n++
+        }
+        return if (n == 0) null else (sum / n).toFloat()
+    }
+
+    private var brightJob: Job? = null
+
+    private fun fitShade(d: android.graphics.drawable.Drawable?, sharp: Boolean) {
+        brightJob?.cancel()
+        val bmp = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (bmp == null || !sharp) { showBoosts(0f, 0f); return }
+        // A picture kept on the graphics chip cannot be read pixel by pixel (on the TV every hero picture is one, so
+        // the rule never acted): a small software copy is made off the screen's thread, and read there.
+        brightJob = activity.lifecycleScope.launch {
+            val (words, low) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val hw = android.os.Build.VERSION.SDK_INT >= 26 && bmp.config == android.graphics.Bitmap.Config.HARDWARE
+                    val soft = if (hw) bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bmp
+                    val small = android.graphics.Bitmap.createScaledBitmap(soft, 96, 54, true)
+                    if (hw) soft.recycle()
+                    (brightIn(small, 0.0, 0.5, 0.0, 0.7) ?: 0f) to (brightIn(small, 0.0, 1.0, 0.62, 0.95) ?: 0f)
+                }.getOrDefault(0f to 0f)
+            }
+            showBoosts(words, low)
+        }
+    }
+
+    private fun showBoosts(words: Float, low: Float) {
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintHero", "brightness words=%.2f low=%.2f".format(words, low))
+        boost.animate().cancel(); boostLow.animate().cancel()
+        boost.animate().alpha(if (words > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
+        boostLow.animate().alpha(if (low > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
+    }
+
+    /** The title whose picture is shown or on its way (it moves ahead of [shown], the words). */
+    private var pictureFor: Content? = null
+    private var pictureJob: Job? = null
+
+    /**
+     * The title's picture: from memory at once, else the one shown stays until the new one fades in
+     * (the blurred poster when no wide picture is known). Started as soon as the hero moves to the
+     * title, beside the words' fade (owner, 2026-11-14: waiting for the words made it late).
+     */
+    private fun showPicture(c: Content) {
+        pictureFor = c
+        heldPicture = null
+        heldFor = null
+        heldSharp = false
+        posterRequest?.dispose()
+        pictureSettled = false
+        pictureJob?.cancel()
+        val item = c.item
+        if (item.type == ContentType.LIVE) { showPoster(item, c); pictureSettled = true; return }
+        val known = TitleArt.knownArt(activity, item)
+        val ready = known?.backdropUrl?.let { pictures.get(it) }
+        if (ready != null) {
+            shade.visibility = View.VISIBLE
+            artRequest?.dispose()
+            offerPicture(ready, c)
+            pictureSettled = true
+            return
+        }
+        // One change of picture (owner approved, 2026-11-17): the picture on screen stays until the
+        // new title's own picture is ready, then one soft fade. (It went through the title's
+        // blurred poster first: two changes for every move.) Only when the sharp picture is late
+        // or there is none does the blurred poster, or a quiet backdrop, come in instead, so the
+        // hero is never left on the picture of the title before.
+        art.removeCallbacks(lateFallback)
+        lateFor = c
+        art.postDelayed(lateFallback, LATE_MS)
+        pictureJob = activity.lifecycleScope.launch {
+            val found = known ?: TitleArt.art(activity, item)
+            if (pictureFor !== c) return@launch
+            val url = found?.backdropUrl
+            if (url == null) {
+                pictureSettled = true
+                art.removeCallbacks(lateFallback)
+                showPoster(item, c)
+                return@launch
+            }
+            pictures.get(url)?.let { d -> artRequest?.dispose(); pictureSettled = true; offerPicture(d, c); return@launch }
+            loadArt(url, c, small = false) { d ->
+                if (d != null) pictures.put(url, d)
+                if (pictureFor === c) pictureSettled = true
+                // The wide picture would not load: the title's poster, blurred, or the quiet backdrop.
+                if (d == null && pictureFor === c && blurShown !== c) { art.removeCallbacks(lateFallback); showPoster(item, c) }
+            }
+        }
+    }
+
+    /**
+     * Loads a hero picture and always fades to it: the picture loader skips its own fade when a
+     * picture comes from memory, so going back to a title sometimes faded and sometimes swapped at
+     * once (owner, 2026-11-14). [small]: the blurred poster (tiny, darker).
+     */
+    private var posterRequest: coil.request.Disposable? = null
+
+    private fun loadArt(url: String, c: Content, small: Boolean, done: ((android.graphics.drawable.Drawable?) -> Unit)? = null) {
+        if (small) posterRequest?.dispose() else artRequest?.dispose()
+        val request = coil.request.ImageRequest.Builder(activity).data(url).allowRgb565(true)
+            .apply { if (small) { size(48, 72); transformations(Darker()) } else { size(coil.size.ViewSizeResolver(art)); precision(coil.size.Precision.INEXACT) } }
+            .target(
+                onSuccess = { d -> offerPicture(d, c, sharp = !small); done?.invoke(d) },
+                onError = { _ -> done?.invoke(null) },
+            )
+            .build()
+        val running = coil.Coil.imageLoader(activity).enqueue(request)
+        if (small) posterRequest = running else artRequest = running
+    }
+
+    /** The title's logo in place of its name; faded in when the words are already showing. */
+    private fun showLogo(d: android.graphics.drawable.Drawable, c: Content) {
+        if (shown !== c) return
+        logoSettled = true
+        if (logo.visibility == View.VISIBLE && logo.drawable === d) return
+        logo.setImageDrawable(d)
+        val wordsIn = info.alpha > 0.05f
+        logo.animate().cancel()
+        logo.alpha = if (wordsIn) 0f else 1f
+        logo.visibility = View.VISIBLE
+        titleBox.visibility = View.INVISIBLE
+        if (wordsIn) logo.animate().alpha(1f).setDuration(TEXT_IN_MS).start()
+    }
+
+    /** The blurred poster a quarter darker, inside the picture itself. */
+    private class Darker : coil.transform.Transformation {
+        override val cacheKey = "glint-darker-25"
+        override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+            val out = input.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+            android.graphics.Canvas(out).drawColor(0x40000000)
+            return out
+        }
+    }
+
+    /** Until (or instead of) a backdrop: the poster, tiny and stretched wide, which blurs it, and dimmed. */
+    private var lateFor: Content? = null
+    private val lateFallback = Runnable {
+        val c = lateFor ?: return@Runnable
+        if (pictureFor === c && sharpShown !== c && blurShown !== c) showPoster(c.item, c)
+    }
+
+    /** The backdrop of a title that has no picture: the page's dark, a little lifted towards one corner. */
+    private fun quiet(c: Content) {
+        if (pictureFor !== c || sharpShown === c) return
+        val d = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TR_BL,
+            intArrayOf(NamePoster.tone(Versions.shownName(c.item), 0.30f), 0xFF0B0C10.toInt(), 0xFF07080B.toInt()))
+        offerPicture(d, c, sharp = false)
+    }
+
+    private fun showPoster(item: StreamItem, c: Content) {
+        // The provider's poster, else TMDB's (a title whose own picture won't load kept an empty,
+        // dark hero: "قوة الحب", 2026-11-14).
+        val tmdbPoster = TitleArt.knownArt(activity, item)?.posterUrl
+        val image = item.image?.takeIf { it.isNotBlank() } ?: tmdbPoster
+        if (item.type == ContentType.LIVE) {
+            artRequest?.dispose()
+            art.dispose()
+            art.setImageDrawable(null)
+            shade.visibility = View.INVISIBLE
+            return
+        }
+        shade.visibility = View.VISIBLE
+        // No picture of any kind: a quiet backdrop of its own (the hero stayed on the picture of
+        // the title the highlight was on before: owner, 2026-11-17).
+        if (image.isNullOrBlank()) { quiet(c); return }
+        loadArt(image, c, small = true) { d ->
+            if (d == null && pictureFor === c) {
+                if (tmdbPoster != null && tmdbPoster != image) loadArt(tmdbPoster, c, small = true) { d2 -> if (d2 == null && pictureFor === c) quiet(c) }
+                else quiet(c)
+            }
+        }
+    }
+
+    private fun showChips(item: StreamItem, saved: RatingsDb.Saved?) {
+        chips.removeAllViews()
+        fun add(v: View) = chips.addView(v, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6); bottomMargin = dp(4) })
+        if (item.type == ContentType.LIVE) {
+            add(Glint.chip(activity, "Live TV", bright = true))
+            return
+        }
+        if (plainFacts) { showFacts(item, saved); return }
+        // Each chip with the order it gives way in when the line is full: one line of chips only
+        // (owner, 21 Nov: a second line of chips moves everything under it). 0 never gives way.
+        val list = ArrayList<Pair<View, Int>>()
+        val scores = Ratings.known(item.type, item.ratingId ?: item.id)
+        if (scoreChips) {
+            scores?.imdb?.let { list += Glint.imdbChip(activity, it) to 0 }
+            scores?.tomatoes?.let { list += Glint.tomatoChip(activity, it) to 4 }
+        }
+        list += Glint.chip(activity, if (item.type == ContentType.SERIES) "Series" else "Movie", bright = true) to 0
+        for ((words, gives) in extraChips) list += Glint.chip(activity, words) to gives
+        // Its languages: "Arabic dubbed" when that is all there is, every one when there are several.
+        languages?.let { list += Glint.chip(activity, it) to 0 }
+        // A cinema recording is said in amber: the one quality worth a warning.
+        quality?.let { list += (if (it == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, it, bright = it == "4K")) to 0 }
+        // In English like the other chips, whatever language the provider wrote it in ("دراما": Drama).
+        saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g ->
+            list += Glint.chip(activity, runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g) to 2
+        }
+        (saved?.year?.takeIf { it > 0 }?.toString() ?: item.year)?.let { list += Glint.chip(activity, it) to 3 }
+        minutes(saved?.minutes ?: 0)?.let { list += Glint.chip(activity, it) to 1 }
+        // The line's room: the chips' place on this page (620 dp on Home).
+        val room = (chips.parent as? View)?.layoutParams?.width?.takeIf { it > 0 } ?: (chips.parent as? View)?.width?.takeIf { it > 0 } ?: dp(620)
+        fun widthOf(v: View): Int { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); return v.measuredWidth + dp(6) }
+        val widths = list.map { widthOf(it.first) }.toMutableList()
+        val keep = list.indices.toMutableList()
+        // Length gives way first, then the genre, the year, the critics score.
+        while (keep.sumOf { widths[it] } > room) {
+            val out = keep.filter { list[it].second > 0 }.minByOrNull { list[it].second } ?: break
+            keep.remove(out)
+        }
+        for (i in keep) add(list[i].first)
+    }
+
+    /**
+     * A title page's facts as one line of plain words, the quality as its one badge ([plainFacts]).
+     * One line only, as with the chips: the length gives way first, then the genre, the year.
+     */
+    private fun showFacts(item: StreamItem, saved: RatingsDb.Saved?) {
+        val ink = 0xFFC9CFDB.toInt()
+        fun word(t: String, color: Int = ink) = TextView(activity).apply {
+            text = t
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label) * 1.1f)
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
+            includeFontPadding = false
+            maxLines = 1
+            setTextColor(color)
+            // The badge's own height, so words and badge sit on one line.
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val list = ArrayList<Pair<String, Int>>()
+        list += (if (item.type == ContentType.SERIES) "Series" else "Movie") to 0
+        (saved?.year?.takeIf { it > 0 }?.toString() ?: item.year)?.let { list += it to 3 }
+        for ((words, gives) in extraChips) list += words to gives
+        saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g ->
+            list += (runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g) to 2
+        }
+        // Several languages read as a list inside the line: "English, French".
+        languages?.let { list += it.replace("  \u00b7  ", ", ").replace(" \u00b7 ", ", ") to 0 }
+        minutes(saved?.minutes ?: 0)?.let { list += it to 1 }
+        val badge = quality?.let { if (it == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, it, bright = it == "4K") }
+        val gap = dp(10)
+        fun widthOf(v: View): Int { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); return v.measuredWidth }
+        val dot = widthOf(word("\u00b7")) + gap * 2
+        val room = ((chips.parent as? View)?.layoutParams?.width?.takeIf { it > 0 } ?: (chips.parent as? View)?.width?.takeIf { it > 0 } ?: dp(620)) -
+            (badge?.let { widthOf(it) + dp(14) } ?: 0)
+        val views = list.map { word(it.first) }
+        val widths = views.map { widthOf(it) + dot }
+        val keep = list.indices.toMutableList()
+        while (keep.sumOf { widths[it] } - dot > room) {
+            val out = keep.filter { list[it].second > 0 }.minByOrNull { list[it].second } ?: break
+            keep.remove(out)
+        }
+        fun add(v: View, left: Int) = chips.addView(v, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = left; bottomMargin = dp(4) })
+        for ((n, i) in keep.withIndex()) {
+            if (n > 0) { add(word("\u00b7", 0xFF6F788A.toInt()), gap); add(views[i], gap) } else add(views[i], 0)
+        }
+        badge?.let { add(it, dp(14)) }
+    }
+
+    /** The title it showed is gone (removed from Continue watching): the page gives it another. */
+    fun forget() {
+        art.removeCallbacks(follow)
+        job?.cancel()
+        pictureJob?.cancel()
+        waiting = null
+        shown = null
+        pictureFor = null
+        pendingFill = null
+    }
+
+    /** The screen left the front: nothing is loaded for it any more. */
+    fun stop() {
+        art.removeCallbacks(follow)
+        job?.cancel()
+        pictureJob?.cancel()
+        // A picture still on its way is asked for again next time.
+        if (!pictureSettled) pictureFor = null
+    }
+}

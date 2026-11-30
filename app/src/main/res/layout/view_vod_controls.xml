@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Film / episode controls in Glint's look (approved pictures player-01 to 03, owner 23 Nov):
+     the title's logo or name, its episode line and three chips at the top left, the clock at the top
+     right; at the bottom the times, a thin white timeline, then one row: "Audio and subtitles" on the
+     left, back 10 / pause / forward 10 in the middle, "Next episode" and settings on the right. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/vod_controls"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:alpha="0"
+    android:clipChildren="false"
+    android:visibility="gone">
+
+    <View
+        android:id="@+id/vc_shade_top"
+        android:layout_width="match_parent"
+        android:layout_height="170dp"
+        android:layout_gravity="top"
+        android:background="@drawable/shade_top" />
+
+    <View
+        android:id="@+id/vc_shade_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="280dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/shade_bottom" />
+
+    <LinearLayout
+        android:id="@+id/vc_top"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginLeft="@dimen/g_edge"
+        android:layout_marginTop="28dp"
+        android:layout_marginRight="200dp"
+        android:orientation="vertical">
+
+        <!-- The title's logo when the library has one; its name in words otherwise. -->
+        <ImageView
+            android:id="@+id/vc_logo"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:adjustViewBounds="true"
+            android:maxWidth="240dp"
+            android:scaleType="fitStart"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/vc_title"
+            style="@style/GText.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textColor="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/vc_episode"
+            style="@style/GText.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textColor="#FFFFFFFF" />
+
+        <!-- Quality, sound, subtitles: what is really playing (filled by VodControls). -->
+        <LinearLayout
+            android:id="@+id/vc_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:id="@+id/vc_quality"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- The time now and, small under it, the time this video ends (owner, 23 Nov: both are times of day; the timeline keeps only the length). -->
+    <LinearLayout
+        android:id="@+id/vc_clock_box"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="32dp"
+        android:layout_marginRight="@dimen/g_edge"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/vc_clock"
+            android:fontFeatureSettings="tnum"
+            style="@style/GText.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="6"
+            android:textColor="#FFFFFFFF" />
+
+        <TextView
+            android:id="@+id/vc_ends"
+            android:fontFeatureSettings="tnum"
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="6"
+            android:textColor="#C7FFFFFF" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/vc_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingLeft="@dimen/g_edge"
+        android:paddingRight="@dimen/g_edge"
+        android:paddingBottom="12dp">
+
+        <!-- The times: where the video is on the left; its length and when it ends on the right. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/vc_position"
+                android:fontFeatureSettings="tnum"
+                style="@style/GText.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFFFF" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/vc_meta"
+                style="@style/GText.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#D9FFFFFF" />
+
+            <LinearLayout
+                android:id="@+id/vc_upnext"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/vc_upnext_title"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Timeline: thin and white with a dark edge so it reads on snow; focusable. Left and Right
+             seek with a time bubble above the dot (the bubble's room overlaps the times above). -->
+        <FrameLayout
+            android:id="@+id/vc_timeline"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="-30dp"
+            android:clipChildren="false"
+            android:focusable="true">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="8dp"
+                android:background="#59000000" />
+
+            <View
+                android:id="@+id/vc_track"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="9dp"
+                android:background="#40FFFFFF" />
+
+            <View
+                android:id="@+id/vc_buffered"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="9dp"
+                android:background="#59FFFFFF" />
+
+            <View
+                android:id="@+id/vc_played"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="9dp"
+                android:background="#FFFFFFFF" />
+
+            <View
+                android:id="@+id/vc_ahead"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="9dp"
+                android:background="#A6FFFFFF"
+                android:visibility="invisible" />
+
+            <View
+                android:id="@+id/vc_ghost"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="6dp"
+                android:alpha="0.55"
+                android:background="@drawable/g_vc_dot"
+                android:visibility="invisible" />
+
+            <View
+                android:id="@+id/vc_thumb"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/g_vc_dot" />
+
+            <TextView
+                android:id="@+id/vc_bubble"
+                android:fontFeatureSettings="tnum"
+                style="@style/GText.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:background="@drawable/g_vc_bubble"
+                android:paddingLeft="10dp"
+                android:paddingTop="3dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="3dp"
+                android:textColor="@color/g_on_white"
+                android:visibility="invisible" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/vc_remaining"
+            android:fontFeatureSettings="tnum"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
+        <!-- The one row of buttons. -->
+        <FrameLayout
+            android:id="@+id/vc_row_wrap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:clipChildren="false">
+
+            <FrameLayout
+                android:id="@+id/vc_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/vc_tracks"
+                        style="@style/GVideoPill"
+                        android:contentDescription="Audio and subtitles"
+                        android:text="Audio and subtitles" />
+
+                    <!-- Kept for the code that still names them; never shown (one panel, Down opens the shelf). -->
+                    <View
+                        android:id="@+id/vc_prev"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
+
+                    <View
+                        android:id="@+id/vc_episodes"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
+
+                    <View
+                        android:id="@+id/vc_versions"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
+
+                    <View
+                        android:id="@+id/vc_sep"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:clipChildren="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/vc_back"
+                        style="@style/GVideoCircle"
+                        android:contentDescription="Back 10 seconds"
+                        android:src="@drawable/ic_g_back10" />
+
+                    <ImageView
+                        android:id="@+id/vc_play"
+                        style="@style/GVideoCircle"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginLeft="12dp"
+                        android:layout_marginRight="12dp"
+                        android:background="@drawable/bg_g_pill_main"
+                        android:contentDescription="Pause"
+                        android:padding="17dp"
+                        android:src="@drawable/ic_g_pause"
+                        app:tint="#FFFFFFFF" />
+
+                    <ImageView
+                        android:id="@+id/vc_forward"
+                        style="@style/GVideoCircle"
+                        android:contentDescription="Forward 10 seconds"
+                        android:src="@drawable/ic_g_forward10" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end|center_vertical"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/vc_next"
+                        style="@style/GVideoPill"
+                        android:layout_marginRight="8dp"
+                        android:contentDescription="Next episode"
+                        android:text="Next episode" />
+
+                    <ImageView
+                        android:id="@+id/vc_settings"
+                        style="@style/GVideoCircle"
+                        android:contentDescription="Settings"
+                        android:src="@drawable/ic_g_settings" />
+                </LinearLayout>
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- What Down opens: "Episodes" for a series. Words only, not a button. -->
+        <TextView
+            android:id="@+id/vc_hint"
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="2dp"
+            android:textColor="#B3FFFFFF"
+            android:visibility="invisible" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make_brand.py (splash): the finished Glint word fades away as Home shows. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/glint_splash_word">
+    <target android:name="l0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="l1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="l2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="l3">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="l4">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="sparkle">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+    <target android:name="glow">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType"
+                android:duration="800" android:interpolator="@android:interpolator/accelerate_quad" />
+        </aapt:attr>
+    </target>
+</animated-vector>

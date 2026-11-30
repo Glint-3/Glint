@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings (approved 27 Nov, suggestion 5): a dim Royal glow from the top right, over the dim film picture,
+     so the page belongs to the app rather than looking like a system screen. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.72"
+        android:centerY="0.0"
+        android:gradientRadius="75%p"
+        android:startColor="#9916203C"
+        android:centerColor="#40101830"
+        android:endColor="#0007080B" />
+</shape>

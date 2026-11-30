@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV (Glint 3.0, approved 26 Nov): the top bar, then three columns: the categories, the
+     channels with what is on now and next, and the preview of the highlighted channel. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/home_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <!-- Glint's soft navy glow behind the top (still; approved 26 Nov). -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="560dp"
+        android:background="@drawable/bg_g_live_glow"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_g_top_bar" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingTop="28dp"
+            android:paddingRight="@dimen/g_edge">
+
+            <!-- 1. Categories -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/live_categories"
+                android:layout_width="170dp"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingTop="34dp"
+                android:paddingBottom="24dp" />
+
+            <!-- 2. Channels -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="24dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/live_list_title"
+                    style="@style/GText.Title"
+                    android:textSize="18sp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:singleLine="true" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/live_channels"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingBottom="24dp" />
+            </LinearLayout>
+
+            <!-- 3. The preview -->
+            <LinearLayout
+                android:id="@+id/live_preview"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="24dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:id="@+id/live_video"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_g_live_video">
+
+                    <ImageView
+                        android:id="@+id/live_video_logo"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:padding="48dp"
+                        android:scaleType="fitCenter" />
+
+                    <!-- No logo: the channel's letters on a small tile in the middle (not the whole frame). -->
+                    <TextView
+                        android:id="@+id/live_video_letter"
+                        style="@style/GText.Title"
+                        android:layout_width="120dp"
+                        android:layout_height="68dp"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:textSize="26sp"
+                        android:visibility="gone" />
+
+                    <!-- The red Live sign (approved mock-up lt-live-first). -->
+                    <TextView
+                        android:id="@+id/live_video_badge"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|start"
+                        android:layout_margin="10dp"
+                        android:background="@drawable/bg_g_live_badge"
+                        android:paddingLeft="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingRight="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="● LIVE"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/live_video_note"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="12dp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/live_p_name"
+                        style="@style/GText.Label"
+                        android:textColor="?attr/appTextSecondary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:singleLine="true" />
+
+                    <TextView
+                        android:id="@+id/live_p_copies"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/live_p_title"
+                    style="@style/GText.Title"
+                    android:textSize="20sp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="2" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/live_p_time"
+                        style="@style/GText.Label"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:singleLine="true" />
+
+                    <TextView
+                        android:id="@+id/live_p_left"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <!-- No guide: the channel's facts (category, quality, language, copies). -->
+                <FrameLayout
+                    android:id="@+id/live_p_facts"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone" />
+
+                <FrameLayout
+                    android:id="@+id/live_p_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="8dp"
+                    android:background="#38FFFFFF">
+
+                    <View
+                        android:id="@+id/live_p_bar_fill"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:background="#FFF2F4F8" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/live_p_story"
+                    style="@style/GText.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/appTextSecondary"
+                    android:textSize="13sp" />
+
+                <FrameLayout
+                    android:id="@+id/live_p_buttons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" />
+
+                <TextView
+                    android:id="@+id/live_p_coming_title"
+                    style="@style/GText.Body"
+                    android:textSize="14sp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Next" />
+
+                <LinearLayout
+                    android:id="@+id/live_p_coming"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
+                <!-- No programmes to come: the channels watched lately fill the space (look change 5). -->
+                <TextView
+                    android:id="@+id/live_p_recent_title"
+                    style="@style/GText.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Recently watched"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/live_p_recent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Glint</string>
+    <!-- Family library: the dashboard's match counts (owner + main, 27 Nov) -->
+    <string name="library_share_counts">Share match counts with the family library</string>
+    <string name="library_share_counts_info">Only numbers: how many films and series this TV matched</string>
+    <string name="library_nickname">TV nickname</string>
+    <string name="library_nickname_info">Shown on the family dashboard instead of TV 1, TV 2</string>
+    <string name="library_nickname_save">Save</string>
+</resources>

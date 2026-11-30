@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One category as a chip above the grid: its name and how many it holds. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginRight="8dp"
+    android:background="@drawable/bg_g_cat_chip"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="34dp"
+    android:orientation="horizontal"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp">
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/GText.Label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:ellipsize="end"
+        android:maxWidth="240dp"
+        android:singleLine="true"
+        android:textColor="@color/g_seg_text" />
+
+    <TextView
+        android:id="@+id/subtitle"
+        style="@style/GText.Label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="8dp"
+        android:alpha="0.7"
+        android:duplicateParentState="true"
+        android:singleLine="true"
+        android:textColor="@color/g_seg_text" />
+</LinearLayout>

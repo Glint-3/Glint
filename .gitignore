@@ -1,0 +1,27 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.kotlin/
+.uitest/
+__pycache__/
+qa/server/media/live_long.ts
+
+# Cloudflare Wrangler cache (keeper/host.py)
+.wrangler/
+
+# The keeper test Worker: bit lists made from raw.db (keeper/worker, rebuilt before a deploy)
+keeper/worker/src/*.bin
+keeper/worker/.wrangler/
+keeper/daily/src/*.bin
+keeper/daily/.wrangler/
+
+# Signing keys are never in the project (public): this computer only, and GitHub secrets for a release
+*.keystore
+*.jks
+
+# The family library server (keeper) is private infrastructure: it stays on this computer, never in the public project
+keeper/

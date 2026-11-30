@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row's title, for pages that build their rows in code (Movies and Series). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/GRowTitle" />

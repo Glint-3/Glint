@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint Sans = Outfit (Latin) + Tajawal (Arabic) in one file per weight (licenses/README.md).
+     Normal text is Regular; "bold" is Medium, never a thick bold. Light and ExtraLight are used
+     by name for large text only (see DESIGN.md). -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:fontStyle="normal" app:fontWeight="400" app:font="@font/glint_sans_regular" />
+    <font app:fontStyle="normal" app:fontWeight="700" app:font="@font/glint_sans_medium" />
+</font-family>

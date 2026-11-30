@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: the same as backup_rules.xml (the family library code stays on this TV). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <include domain="file" path="." />
+        <exclude domain="sharedpref" path="library.xml" />
+        <exclude domain="file" path="library-files/" />
+        <exclude domain="file" path="library-undo.db" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <include domain="file" path="." />
+        <exclude domain="sharedpref" path="library.xml" />
+        <exclude domain="file" path="library-files/" />
+        <exclude domain="file" path="library-undo.db" />
+    </device-transfer>
+</data-extraction-rules>
