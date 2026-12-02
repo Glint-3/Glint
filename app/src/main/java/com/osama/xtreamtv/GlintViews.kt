@@ -97,32 +97,24 @@ class SkeletonRowDrawable(
     private val topDp: Float, private val radiusDp: Float,
 ) : android.graphics.drawable.Drawable() {
     private val base = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFFFFFF }
-    private val band = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val light = LoadingLight()
     private val rect = android.graphics.RectF()
-    private val shift = android.graphics.Matrix()
-    private var shaderWidth = -1f
+    private val again = Runnable { invalidateSelf() }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
-        val w = b.width().toFloat()
-        if (w != shaderWidth) {
-            shaderWidth = w
-            band.shader = android.graphics.LinearGradient(0f, 0f, w * 0.5f, 0f, intArrayOf(0x00FFFFFF, 0x24FFFFFF, 0x00FFFFFF), null, android.graphics.Shader.TileMode.CLAMP)
-        }
-        val phase = (android.os.SystemClock.uptimeMillis() % 2400L) / 2400f
-        shift.setTranslate(b.left - w * 0.5f + phase * w * 1.5f, 0f)
-        band.shader?.setLocalMatrix(shift)
+        val over = light.over(callback as? android.view.View)
         val r = radiusDp * density
         var x = b.left + firstDp * density
         val top = b.top + topDp * density
         while (x < b.right) {
             rect.set(x, top, x + widthDp * density, top + heightDp * density)
             canvas.drawRoundRect(rect, r, r, base)
-            canvas.drawRoundRect(rect, r, r, band)
+            if (over != null) canvas.drawRoundRect(rect, r, r, over)
             x += stepDp * density
         }
-        scheduleSelf({ invalidateSelf() }, android.os.SystemClock.uptimeMillis() + 40)
+        if (over != null) scheduleSelf(again, android.os.SystemClock.uptimeMillis() + LoadingLight.STEP_MS)
     }
 
     override fun setAlpha(alpha: Int) {}

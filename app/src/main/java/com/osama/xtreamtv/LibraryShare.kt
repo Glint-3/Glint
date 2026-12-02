@@ -77,7 +77,7 @@ class LibraryShare : ContentProvider() {
                 Library.writePacked(ctx, out)
             } catch (e: Exception) {
                 out.delete()
-                throw FileNotFoundException(e.message ?: "The library could not be made")
+                throw FileNotFoundException(e.message ?: "The library couldn't be made")
             }
         }
         Diag.log("library", "library handed to the other app")

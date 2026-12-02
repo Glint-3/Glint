@@ -265,7 +265,7 @@ class PlaylistsActivity : AppCompatActivity() {
 
     /** "Active · Jun 2027", "9 days left", or what is wrong with the account. */
     private fun statusLine(info: UserInfo?): Pair<String, Boolean> {
-        if (info == null) return "Can't reach server" to true
+        if (info == null) return "Can't reach the provider" to true
         accountProblem(info)?.let { return it to true }
         val exp = info.expDate ?: return "Active" to false
         val daysLeft = ((exp * 1000 - System.currentTimeMillis()) / 86_400_000L).toInt()
@@ -358,7 +358,7 @@ class PlaylistsActivity : AppCompatActivity() {
             (if (PinLock.isLocked(this, p.id)) "Unlock" else "Lock with the PIN") to { lockOrUnlock(p) },
             "Edit" to { PinLock.guardPlaylists(this) { startActivity(LoginActivity.editIntent(this, p.id)) } },
             "Edit on phone" to { PinLock.guardPlaylists(this) { startActivity(LoginActivity.editIntent(this, p.id, phone = true)) } },
-            "Delete" to { PinLock.guardPlaylists(this) { confirmDelete(p) } },
+            "Remove" to { PinLock.guardPlaylists(this) { confirmDelete(p) } },
         ), dangerLast = true)
     }
 
@@ -377,7 +377,7 @@ class PlaylistsActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(p: Playlist) {
-        GlintWindow.confirm(this, "Delete ${p.name}?", "Its favourites and Continue watching go with it. Your other playlists stay as they are.", "Delete", danger = true) {
+        GlintWindow.confirm(this, "Remove ${p.name}?", "Its My list, favourites and Continue watching go with it. Your other playlists stay as they are.", "Remove", danger = true) {
             prefs.deletePlaylist(p.id)
             showList(prefs.playlists())
         }
@@ -505,7 +505,7 @@ class PlaylistsActivity : AppCompatActivity() {
     private fun showOffline(p: Playlist, resumeKey: String?) {
         busy = false
         progress.visibility = View.GONE
-        message.text = "No internet. Check the TV's connection, then press OK on ${p.name} to try again.\nIt also opens by itself when the connection is back."
+        message.text = "No internet on this TV. Check the Wi-Fi, then press OK on ${p.name} to try again.\nIt also opens by itself when the connection is back."
         message.visibility = View.VISIBLE
         stopNetWatch?.invoke()
         stopNetWatch = Net.watch(this) { online ->
@@ -525,7 +525,7 @@ class PlaylistsActivity : AppCompatActivity() {
     private fun showError(text: String) {
         busy = false
         progress.visibility = View.GONE
-        message.text = "$text\nLong-press OK on it to edit."
+        message.text = "$text\nHold OK on it to edit."
         message.visibility = View.VISIBLE
     }
 }

@@ -174,7 +174,7 @@ class GuideSettingsActivity : AppCompatActivity() {
         val linked = GuideSources.linkedIds(this, url).size
         val (dot, count, line) = when {
             st == null -> Triple(GREY, "not read yet", if (GuideSources.isRunning) "reading now…" else "it is read at the next update")
-            !st.ok -> Triple(RED, "0 channels", "could not be read (${st.note.ifEmpty { "no guide in it" }})  ·  will try again at the next update")
+            !st.ok -> Triple(RED, "0 channels", "couldn't be read (${st.note.ifEmpty { "no guide in it" }})  ·  will try again at the next update")
             else -> Triple(GREEN, "$linked channels", "updated ${whenText(st.at)}${if (st.note.isNotEmpty()) "  ·  ${st.note}" else ""}")
         }
         val family = GuideSources.isFamily(this, url)

@@ -87,6 +87,9 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
     private val numberPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = resources.getDimension(R.dimen.g_text_label); color = 0xFF9AA3B5.toInt() }
     private val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = resources.getDimension(R.dimen.g_text_label); color = 0xFF9AA3B5.toInt() }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val light = LoadingLight()
+    private val LOADING = arrayOf(floatArrayOf(.24f, .35f, .18f, .23f), floatArrayOf(.41f, .19f, .40f), floatArrayOf(.18f, .18f, .29f, .35f),
+        floatArrayOf(.51f, .49f), floatArrayOf(.22f, .38f, .40f), floatArrayOf(.31f, .28f, .41f), floatArrayOf(.18f, .44f, .38f))
     private val rect = RectF()
     private val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -244,10 +247,18 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         val progs = row.programmes
         val left = leftCol; val right = width.toFloat()
         if (progs == null) {
-            // Loading shapes while the row is read.
+            // Loading shapes while the row is read: lengths like programmes', different row by row (approved 2 Dec).
             fill.color = 0xFF14171F.toInt()
-            rect.set(left, top, left + (right - left) * 0.45f - gap, top + rowH); canvas.drawRoundRect(rect, radius, radius, fill)
-            rect.set(left + (right - left) * 0.45f, top, right, top + rowH); canvas.drawRoundRect(rect, radius, radius, fill)
+            val over = light.over(this)
+            var l = left
+            for (share in LOADING[i % LOADING.size]) {
+                val w = (right - left) * share
+                rect.set(l, top, l + w - gap, top + rowH)
+                canvas.drawRoundRect(rect, radius, radius, fill)
+                if (over != null) canvas.drawRoundRect(rect, radius, radius, over)
+                l += w
+            }
+            if (over != null) postInvalidateDelayed(LoadingLight.STEP_MS)
             return
         }
         val shown = progs.filter { it.end > windowStart && it.start < we }

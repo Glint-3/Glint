@@ -261,10 +261,10 @@ object DiagUi {
     fun shareFlow(activity: Activity) {
         card(activity) { c ->
             c.title("Share the report", R.drawable.ic_glass_share, c.color(R.attr.appAccent))
-            c.line("Send Claude how the app has been working · $version", 13f)
+            c.line("Send the report to the person who helps with Glint · $version", 13f)
             c.step(1, "Make sure the TV and the computer are on the same Wi-Fi.")
             c.step(2, "Choose how to share below. The next screen shows an address and a code.")
-            c.step(3, "Tell Claude the address and the code, and keep that screen open until it says Sent.")
+            c.step(3, "Give them the address and the code, and keep that screen open until it says Sent.")
             c.note("No addresses, logins or passwords are in the report. Sharing stops by itself after 15 minutes.", GREEN, R.drawable.ic_glass_lock)
             val choices = c.row(c.dp(16))
             val keep = c.choice(choices, "Share and keep", "The report stays on the TV. Recording goes on.") {
@@ -360,7 +360,7 @@ object DiagUi {
         c.clear()
         c.title("Sent", R.drawable.ic_glass_check, GREEN)
         c.line("${name.substringBefore(" ·")} · ${stats.entries} entries · ${stats.kb} KB", 13f)
-        c.line("Claude has the report. Recording goes on as before.", 15f, top = 12, tint = c.color(R.attr.appText))
+        c.line("The report arrived. Recording goes on as before.", 15f, top = 12, tint = c.color(R.attr.appText))
         val row = c.row(c.dp(18))
         val done = c.pill(row, "Done") { c.dialog.dismiss() }
         done.post { done.requestFocus() }

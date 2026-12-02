@@ -203,7 +203,7 @@
             <TextView
                 android:id="@+id/row_favorites_title"
                 style="@style/GRowTitle"
-                android:text="Favourites" />
+                android:text="My list" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/row_favorites"

@@ -207,7 +207,7 @@ class GlintLibraryActivity : AppCompatActivity() {
         val p = panel()
         right.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(48) })
         text(p, "What the library brings", R.style.GText_Body, 15f)
-        for (line in listOf("Posters and logos in your language", "IMDb and critics scores", "Every version of a film as one title",
+        for (line in listOf("Posters and logos in your language", "IMDb and critics scores", "Every version of a movie as one title",
             "Trailers, cast and stories", "Episodes of the best known series", "Updated every day")) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             p.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(9) })
@@ -669,8 +669,8 @@ class GlintLibraryActivity : AppCompatActivity() {
             LibraryFetch.Problem.Kind.NOT_FOUND -> "This code isn't known" to "Check the letters with the person who gave it to you. Codes never use 0, O, 1 or I."
             LibraryFetch.Problem.Kind.NO_ROOM -> "Not enough room" to "The library needs about ${mb(LibraryJob.firstBytes * 2 + LibraryFetch.ROOM_KEPT)}; this TV has ${mb(filesDir.usableSpace)} free. Free up space in the TV's storage settings, or go on without the library."
             LibraryFetch.Problem.Kind.UNKNOWN_FORMAT -> "This app is too old for the library" to "Update Glint, then try again."
-            LibraryFetch.Problem.Kind.BROKEN -> "The library didn't arrive whole" to "Your titles and scores on this TV are safe. Try again in a while."
-            LibraryFetch.Problem.Kind.NO_INTERNET -> "No internet" to "Check the Wi-Fi, then Try again: what already arrived is kept. You can go to Home meanwhile."
+            LibraryFetch.Problem.Kind.BROKEN -> "The library didn't arrive whole" to "Your titles and scores on this TV are safe. Try again in a moment."
+            LibraryFetch.Problem.Kind.NO_INTERNET -> "No internet on this TV" to "Check the Wi-Fi, then Try again: what already arrived is kept. You can go to Home meanwhile."
         }
         header("Have a library code?", "A family library fills posters, scores and every version of your titles in the first minute. No keys needed.")
         val card = panel()

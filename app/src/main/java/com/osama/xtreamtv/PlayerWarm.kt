@@ -74,7 +74,29 @@ object PlayerWarm {
             .setMediaSourceFactory(sources)
             .setLoadControl(load)
             .build()
+        focus(p)
         return p to load
+    }
+
+    /**
+     * Glint's sound asks the TV for its turn (2 Dec): another app that starts playing pauses Glint, and
+     * Glint's video quiets the app that played before. Asked only when the video really plays (a film
+     * opened ahead waits without it). The muted previews never ask.
+     */
+    private fun focus(p: ExoPlayer) {
+        val attributes = androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        p.setAudioAttributes(attributes, true)
+        p.addListener(object : androidx.media3.common.Player.Listener {
+            private var played = false
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) played = true }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady || reason != androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) return
+                Diag.log("play", if (played) "paused: another app took the sound" else "the TV refused the sound's turn: playing without it")
+                // A TV that refuses the turn before anything played (odd boxes do): never a video that does not start.
+                if (!played) main.post { if (p.playbackState != androidx.media3.common.Player.STATE_IDLE || p.mediaItemCount > 0) { p.setAudioAttributes(attributes, false); p.playWhenReady = true } }
+            }
+        })
     }
 
     fun item(url: String, mime: String?, title: String): MediaItem =

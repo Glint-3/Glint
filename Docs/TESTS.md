@@ -33,8 +33,10 @@ every screen has its new check.
 
 | When | What | Report |
 |---|---|---|
-| After every push to `glint` | **Glint screens**: Home, Movies and Series with the remote keys on an Android TV emulator (`qa/glint-on-emulator.sh screens`), then the **data check** (`glint_data_check.py`, its table on the Summary page); warns only; about 45 min | the run's Summary page |
-| After every push to `glint`, at the same time | **Glint speed**: start, first rows, page switch, scrolling frame by frame, memory (`qa/glint-on-emulator.sh perf`); red only on a crash or memory over 400 MB; about 30 min | the run's Summary page |
+| Every night, if `Test` changed that day (`3 Night Tests`) | **Screens** and **Small TV** (1.5 GB of memory): Home, Movies and Series with the remote keys, then the **data check** (`qa/glint-on-emulator.sh screens`); about 25 min each | the run's Summary page |
+| The same night | **Speed**: start, first rows, page switch, memory read all through with the screen it peaked on (`qa/glint-on-emulator.sh perf`); red on memory over 400 MB; frames are written down, never judged; about 12 min | the run's Summary page |
+| The same night, last | **Long Run** (`glint_long_run.py`, 150 min, 2 GB of memory): the same round over and over; memory at rest, Movies' opening time and storage, last quarter against the first; trends are told, not red, until enough nights are known; nightly until one week after the first release | the run's Summary page |
+| All four | Red on: a failed check, a check that did not run to its end, a crash, a freeze (not responding: the stall gate), or the TV closing the app while it is on screen | "Red: what needs fixing", first on the Summary page |
 | After every push to `main` | Short list: data, Live TV, new features (T11, T12), Settings, old themes moving to Default, bad network, biggest sizes (`qa/shards.py`, `PUSH_SHARDS`) | branch `qa-report-push` |
 | Wednesdays 02:00 Riyadh | Full suite T01–T13 (`app/src/androidTest/.../qa`) | branch `qa-report` |
 | `[full qa]` in a push's commit message | The full suite right after the short list | branch `qa-report` |

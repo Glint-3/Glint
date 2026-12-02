@@ -399,7 +399,7 @@ object Library {
                 // The matching clues (one library for all playlists): every poster and name the file
                 // knows a film by. A surer name replaces a less sure one; nothing sure is lowered.
                 if (hasTable(db, "b", "poster_clue") && hasTable(db, "main", "poster_clue")) {
-                    step(95, "Adding what films look like and are called")
+                    step(95, "Adding what movies look like and are called")
                     db.execSQL("INSERT OR REPLACE INTO poster_clue (file, ref, sure) SELECT bp.file, bp.ref, bp.sure FROM b.poster_clue bp JOIN poster_clue p ON p.file = bp.file WHERE bp.sure > p.sure")
                     db.execSQL("INSERT OR IGNORE INTO poster_clue (file, ref, sure) SELECT file, ref, sure FROM b.poster_clue")
                     val nc = shared(db, "name_clue")

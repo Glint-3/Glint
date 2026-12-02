@@ -396,9 +396,9 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 val banners = (series.take(3) + daily(series.drop(3), 0)).map { list ->
                     val inOrder = list.sortedBy { fact(it)?.year?.takeIf { y -> y > 0 } ?: 9999 }
                     val first = inOrder.first()
-                    Tile(seriesName(inOrder.map { Versions.shownName(it) }), "${list.size} films", first, "more:series:${extra[fact(first)!!.ref]?.second ?: 0}")
+                    Tile(seriesName(inOrder.map { Versions.shownName(it) }), "${list.size} movies", first, "more:series:${extra[fact(first)!!.ref]?.second ?: 0}")
                 }
-                if (banners.size >= 2) rows += Row("Collections", 0, null, emptyList(), kind = BANNERS, tiles = banners, note = "film series, in story order", key = "collections")
+                if (banners.size >= 2) rows += Row("Collections", 0, null, emptyList(), kind = BANNERS, tiles = banners, note = "movie series, in story order", key = "collections")
             }
 
             val awards = titles.filter { fact(it)?.award != null }.sortedWith(best)
@@ -723,6 +723,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             onFavourite = { item -> prefs.toggleFavorite(item).also { refreshStars() } },
             isFavourite = { item -> prefs.isFavorite(item) },
         )
+        hero.kindSaid = true
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> follow(now) }
         // The page moved: a moment later the rows now far away let their cards go, the near ones take them back.
         scroll.viewTreeObserver.addOnScrollChangedListener { column.removeCallbacks(tidy); column.postDelayed(tidy, 250); updatePinned() }
@@ -970,7 +971,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     throw e
                 } catch (e: Exception) {
                     clearRows()
-                    showMessage("Couldn't load the list.\n${e.message ?: ""}")
+                    showProblem(e)
                 }
             }
             return
@@ -1057,7 +1058,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 throw e
             } catch (e: Exception) {
                 clearRows()
-                showMessage("Couldn't load the list.\n${e.message ?: ""}")
+                showProblem(e)
             }
         }
     }
@@ -1752,6 +1753,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     /** Two rows of loading shapes where the first rows will be (DESIGN.md: shapes, never a spinner). */
     private fun showSkeleton() {
         clearRows()
+        if (::hero.isInitialized && hero.current == null) hero.loading(true)
         val d = resources.displayMetrics.density
         val inflater = LayoutInflater.from(this)
         repeat(2) {
@@ -2759,7 +2761,19 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         }
     }
 
+    /** The list could not be had: plain words and Try again (never the raw error, it held the provider's address). */
+    private fun showProblem(e: Throwable) {
+        Diag.log("error", "${type.name.lowercase()} list: ${e.javaClass.simpleName} ${e.message ?: ""}")
+        // The highlight goes to Try again only when the page was still waiting with it (never taken from the top bar).
+        val waits = currentFocus == null || currentFocus === lander || currentFocus === nameButton
+        showMessage("Couldn't load the list.\n${Problem.words(this, e)}")
+        val again = Glint.pill(this, "Try again", R.drawable.ic_g_refresh).apply { setOnClickListener { load() } }
+        column.addView(again, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        if (waits) again.post { again.requestFocus() }
+    }
+
     private fun showMessage(text: String) {
+        if (::hero.isInitialized) hero.loading(false)
         // Nothing to land on: the highlight shows on the page's button.
         if (currentFocus === lander) nameButton?.requestFocus()
         column.addView(TextView(this, null, 0, R.style.GText_Body).apply { this.text = text; setPadding(0, (24 * resources.displayMetrics.density).toInt(), 0, 0) })

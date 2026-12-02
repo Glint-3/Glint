@@ -91,7 +91,7 @@ object Updates {
             when {
                 release == null -> {
                     Diag.log("update", "check failed")
-                    showToast(activity, "Couldn't check for updates. Try again later.", Toast.LENGTH_LONG)
+                    showToast(activity, "Couldn't check for updates. Try again in a moment.", Toast.LENGTH_LONG)
                 }
                 release.build > currentBuild -> {
                     Diag.log("update", "build ${release.build} available (this is build $currentBuild)")
@@ -114,7 +114,7 @@ object Updates {
 
     private fun offer(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
         // Glint's window (step 6); it opens on Later (plan y16), so a stray OK never starts a download.
-        GlintWindow.confirm(activity, "Update available", offerText(release) + " Your playlists, favourites and progress are kept.", "Install", keep = "Later") { download(activity, scope, release) }
+        GlintWindow.confirm(activity, "Update available", offerText(release) + " Your playlists, My list, favourites and progress are kept.", "Install", keep = "Later") { download(activity, scope, release) }
     }
 
     private fun download(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
@@ -137,7 +137,7 @@ object Updates {
             } catch (e: Exception) {
                 dialog.dismiss()
                 Diag.log("update", "download of build ${release.build} failed: ${e.message ?: "network error"}")
-                showToast(activity, "Download failed: ${e.message ?: "network error"}", Toast.LENGTH_LONG)
+                showToast(activity, "The update couldn't be downloaded. Check the internet, then try again.", Toast.LENGTH_LONG)
             }
         }
     }

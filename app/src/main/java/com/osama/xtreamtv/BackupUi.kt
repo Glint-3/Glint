@@ -226,7 +226,7 @@ object BackupUi {
             val out = outFile(a)
             val made = runCatching { withContext(Dispatchers.IO) { Backup.write(a, out, library, ids, lock, secret) } }
             w.dialog.dismiss()
-            made.getOrElse { out.delete(); failed(a, "Backup failed", it.message ?: it.javaClass.simpleName); return@launch }
+            made.getOrElse { out.delete(); failed(a, "Backup failed", Problem.own(it, "Try again in a moment.")); return@launch }
             saver.save(out) { where ->
                 out.delete()
                 if (where == null) failed(a, "Backup failed", "The file couldn't be saved there.")
@@ -290,7 +290,7 @@ object BackupUi {
                         say("No TV is showing this code on this Wi-Fi. Check the code, and that both TVs are on the same Wi-Fi.", DiagUi.RED)
                         return@launch
                     }
-                    say("Found “${found.second}” · sending…", c.color(R.attr.appText))
+                    say("Found \"${found.second}\" · sending…", c.color(R.attr.appText))
                     val answer = runCatching {
                         withContext(Dispatchers.IO) {
                             val out = outFile(a)
@@ -389,7 +389,7 @@ object BackupUi {
             val out = outFile(a)
             val made = runCatching { withContext(Dispatchers.IO) { Backup.write(a, out, library, ids, lock, secret) } }
             w.dialog.dismiss()
-            made.getOrElse { out.delete(); failed(a, "Backup failed", it.message ?: ""); return@launch }
+            made.getOrElse { out.delete(); failed(a, "Backup failed", Problem.own(it, "Try again in a moment.")); return@launch }
             val summary = runCatching { Backup.current(a).only(ids).describe() + if (library) " · library data" else "" }.getOrDefault("")
             val name = Backup.fileName()
             val locked = when (lock) {
@@ -481,7 +481,7 @@ object BackupUi {
                 """async function go(){const file=f.files[0];if(!file){s.innerHTML=`${PhonePage.result(false, "Choose the file first.")}`;return}
 s.innerHTML="<div class='res wait'>${PhonePage.icon("phone")}<span>Sending…</span></div>";
 try{const r=await fetch(location.pathname.replace(/[/]?$/,'/send'),{method:'POST',headers:{'X-Xtv-Secret':encodeURIComponent(k.value)},body:file});const t=await r.text();
-s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${PhonePage.result(false, "")}`.replace('</span>',t+'</span>')}catch(e){s.innerHTML=`${PhonePage.result(false, "Can’t reach the TV. Is it on the same Wi-Fi?")}`}}""",
+s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${PhonePage.result(false, "")}`.replace('</span>',t+'</span>')}catch(e){s.innerHTML=`${PhonePage.result(false, "Can't reach the TV. Is it on the same Wi-Fi?")}`}}""",
                 symbol = "phone", heading = title), "text/html; charset=utf-8")
         }
         val url = PhonePage.localAddress()?.let { "http://$it:${Transfer.PHONE_PORT}/p/$token/" }
@@ -524,7 +524,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
                     val out = File(a.cacheDir, "library-out.xtlib")
                     val made = runCatching { withContext(Dispatchers.IO) { Library.writePacked(a, out) } }
                     w.dialog.dismiss()
-                    made.getOrElse { out.delete(); failed(a, "Back up failed", it.message ?: ""); return@launch }
+                    made.getOrElse { out.delete(); failed(a, "Backup failed", Problem.own(it, "Try again in a moment.")); return@launch }
                     val (titles, works) = runCatching { Library.sizes() }.getOrDefault(0 to 0)
                     phoneDownload(a, out, Library.fileName(), "Library data · ${"%,d".format(titles)} titles · ${"%,d".format(works)} movies and series",
                         "No logins, addresses or keys are in this file.") {
@@ -569,7 +569,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         a.lifecycleScope.launch {
             val got = runCatching { withContext(Dispatchers.IO) { LibraryShare.bring(a) } }
             w.dialog.dismiss()
-            val f = got.getOrElse { failed(a, "Can't bring the library", it.message ?: "Glint test didn't answer. Open it once, then try again."); return@launch }
+            val f = got.getOrElse { failed(a, "Can't bring the library", Problem.own(it, "Glint test didn't answer. Open it once, then try again.")); return@launch }
             restore(f)
         }
     }
@@ -591,20 +591,20 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             stacked(c, "From my phone", "Scan a code and send the file from your phone") {
                 c.dialog.dismiss()
                 phoneUpload(a, "Send a backup", askSecret = true, nextStep = "The TV has it. Choose Merge or Replace there.",
-                    accept = { f -> runCatching { Backup.lockOf(f); null }.getOrElse { it.message ?: "That isn't a Glint backup file." } }) { f, secret -> continueRestore(a, f, secret, done) }
+                    accept = { f -> runCatching { Backup.lockOf(f); null }.getOrElse { Problem.own(it, "That isn't a Glint backup file.") } }) { f, secret -> continueRestore(a, f, secret, done) }
             }
         }
     }
 
     /** A backup file: opened (asking for the code or password when needed), then Merge or Replace. */
     fun continueRestore(a: AppCompatActivity, file: File, secret: String?, done: () -> Unit) {
-        val lock = try { Backup.lockOf(file) } catch (e: Exception) { failed(a, "Can't restore", e.message ?: "This isn't a Glint backup file."); return }
+        val lock = try { Backup.lockOf(file) } catch (e: Exception) { failed(a, "Can't restore", Problem.own(e, "This isn't a Glint backup file.")); return }
         a.lifecycleScope.launch {
             if (lock == null || lock == Backup.Lock.NONE) {
                 val w = working(a, "Opening the backup")
                 val inc = runCatching { withContext(Dispatchers.IO) { Backup.openFile(a, file, null) } }
                 w.dialog.dismiss()
-                chooseMode(a, inc.getOrElse { failed(a, "Can't restore", it.message ?: ""); return@launch }, old = lock == null, done = done)
+                chooseMode(a, inc.getOrElse { failed(a, "Can't restore", Problem.own(it, "Try again in a moment.")); return@launch }, old = lock == null, done = done)
                 return@launch
             }
             val first = secret?.let { s -> withContext(Dispatchers.IO) { runCatching { Backup.openFile(a, file, s) }.getOrNull() } }
@@ -631,7 +631,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
                     trying = false
                     val inc = opened.getOrNull()
                     val why = opened.exceptionOrNull()
-                    if (why != null && why !is BackupFormat.WrongSecret) { c.dialog.dismiss(); failed(a, "Can't restore", why.message ?: ""); return@launch }
+                    if (why != null && why !is BackupFormat.WrongSecret) { c.dialog.dismiss(); failed(a, "Can't restore", Problem.own(why, "Try again in a moment.")); return@launch }
                     if (inc == null) {
                         problem.text = if (code) "Wrong code · nothing changed. Try again." else "Wrong password · nothing changed. Try again."
                         problem.visibility = View.VISIBLE
@@ -663,7 +663,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
     private fun confirmReplace(a: AppCompatActivity, inc: Backup.Incoming, old: Boolean, done: () -> Unit) {
         DiagUi.card(a, 600) { c ->
             c.title("Replace everything?", R.drawable.ic_glass_flag, DiagUi.RED)
-            c.line("This TV's playlists, favourites, Continue watching and settings are replaced by the backup's. You can undo this with Undo restore.", 15f, top = 10)
+            c.line("This TV's playlists, My list, favourites, Continue watching and settings are replaced by the backup's. You can undo this with Undo restore.", 15f, top = 10)
             val row = c.row(c.dp(18))
             focusLater(c.pill(row, "Cancel") { c.dialog.dismiss() })
             c.pill(row, "Replace") { c.dialog.dismiss(); apply(a, inc, old, done) { Backup.replace(a, inc) } }.setTextColor(0xFFF2A7A7.toInt())
@@ -678,7 +678,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             if (i >= q.loginConflicts.size) { apply(a, inc, old, done) { Backup.merge(a, inc, useSettings, useLogin) }; return }
             val (tv, bk) = q.loginConflicts[i]
             DiagUi.card(a, 600) { c ->
-                c.title("“${tv.name}” has a different login", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
+                c.title("\"${tv.name}\" has a different login", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
                 c.line("This TV and the backup have different login details for this playlist.", 13f)
                 focusLater(stacked(c, "Keep this TV's login", "Nothing changes for this playlist's login", 14) { c.dialog.dismiss(); logins(i + 1, useSettings) })
                 stacked(c, "Use the backup's login", "The backup's server, username and password") { c.dialog.dismiss(); useLogin.add(bk.id); logins(i + 1, useSettings) }
@@ -698,7 +698,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         a.lifecycleScope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { work() } }
             w.dialog.dismiss()
-            val r = result.getOrElse { failed(a, "Restore failed", it.message ?: it.javaClass.simpleName); return@launch }
+            val r = result.getOrElse { failed(a, "Restore failed", Problem.own(it, "Try again in a moment.")); return@launch }
             Diag.log("backup", if (r.replaced) "restored (replace)" else "restored (merge) · +${r.playlistsAdded} playlists · +${r.favouritesAdded} favourites · ${r.placesUpdated} places")
             done()
             summary(a, inc, r, old, done)
@@ -712,7 +712,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             if (!r.replaced) c.line("Nothing on this TV was removed.", 13f, top = 10)
             val lib = if (inc.hasLibrary) c.line("Adding library data…", 13f, top = 10) else null
             if (old) c.note("This was an old unprotected backup file. Make a new protected one with Backup.", DiagUi.YELLOW, R.drawable.ic_glass_key)
-            c.note("On a friend's TV? Remove your playlist when you leave: Playlists → hold OK → Delete.", c.color(R.attr.appAccent), R.drawable.ic_glass_user)
+            c.note("On a friend's TV? Remove your playlist when you leave: Playlists → hold OK → Remove.", c.color(R.attr.appAccent), R.drawable.ic_glass_user)
             val row = c.row(c.dp(16))
             focusLater(c.pill(row, "Done") { c.dialog.dismiss() })
             c.pill(row, "Undo restore") {
@@ -726,7 +726,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
                         try { Library.import(a, data, { _, _ -> }, { false }) } finally { data.delete() }
                     }
                     "Library data added"
-                }.getOrElse { "Library data couldn't be added: ${it.message ?: ""}" }
+                }.getOrElse { "Library data couldn't be added. ${Problem.own(it, "Try again in a moment.")}" }
                 lib.text = text
             }
         }

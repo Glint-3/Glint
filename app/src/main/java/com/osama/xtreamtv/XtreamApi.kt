@@ -778,8 +778,9 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
      * whole list that is older than [LIST_CACHE_MS]. Nothing on screen waits for this.
      */
     fun refreshOldLists() {
-        val dir = listCacheDir() ?: return
         backgroundScope.launch {
+            // (Looked for here, off the screen's thread: StrictMode, 2 Dec.)
+            val dir = listCacheDir() ?: return@launch
             for (action in listOf("get_series", "get_vod_streams", "get_live_streams", "get_series_categories", "get_vod_categories", "get_live_categories")) {
                 val file = File(dir, md5("action=$action") + ".json")
                 if (!file.exists() || System.currentTimeMillis() - file.lastModified() < LIST_CACHE_MS) continue

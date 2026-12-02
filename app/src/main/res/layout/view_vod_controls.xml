@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Film / episode controls in Glint's look (approved pictures player-01 to 03, owner 23 Nov):
      the title's logo or name, its episode line and three chips at the top left, the clock at the top
-     right; at the bottom the times, a thin white timeline, then one row: "Audio and subtitles" on the
+     right; at the bottom the times, a thin white timeline, then one row: "Sound and subtitles" on the
      left, back 10 / pause / forward 10 in the middle, "Next episode" and settings on the right. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -283,8 +283,8 @@
                     <TextView
                         android:id="@+id/vc_tracks"
                         style="@style/GVideoPill"
-                        android:contentDescription="Audio and subtitles"
-                        android:text="Audio and subtitles" />
+                        android:contentDescription="Sound and subtitles"
+                        android:text="Sound and subtitles" />
 
                     <!-- Kept for the code that still names them; never shown (one panel, Down opens the shelf). -->
                     <View

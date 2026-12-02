@@ -45,6 +45,8 @@ os.makedirs(OUT, exist_ok=True)
 SLOW = g.SLOW
 results = []
 looks_failed = []
+# The section's Sort button says the order alone (owner, 25 Nov: a calmer line).
+ORDERS = ["A to Z", "Recently added", "Release date", "Best rated"]
 SECTIONS = ["Watched", "Genre", "Year", "IMDb", "Tomatoes", "Awards", "Length"]
 
 
@@ -172,12 +174,13 @@ def in_rows(s):
     return None if f is not None and s.inside(f, "home_rows") and row_of(s, f) is not None else "the highlight is not on a poster (on: %s)" % (s.focus_text() if f is not None else None)
 
 
-def has_prefix(s, prefix):
-    return any((t or "").startswith(prefix) for t in s.texts())
+def has_order(s):
+    """The section's own Sort button is on screen (it says the order alone)."""
+    return any(t in ORDERS for t in s.texts())
 
 
 def menu_has_sort(s):
-    # The menu's line says just "Sort"; the section's own pill always says "Sort  ·  <order>".
+    # The menu's line says "Sort"; the section's own button says the order alone.
     return any(t == "Sort" for t in s.texts())
 
 
@@ -267,12 +270,12 @@ def main():
 
     # ---- down ----
     reached = False
-    for i in range(30):
+    for i in range(60):
         s = step("down %d: row by row" % (i + 1), g.DOWN, 1.4, in_rows)
-        if in_section(s) and has_prefix(s, "Sort  "):
+        if in_section(s) and has_order(s):
             reached = True
             break
-    report(reached, "down: the %s section is reached with Down (its line with Sort is on screen)" % ALL)
+    report(reached, "down: the %s section is reached with Down (its line with the order is on screen)" % ALL)
     if not reached:
         note("the rest of the walk needs the section: it stops here")
         return finish(started)
@@ -343,14 +346,14 @@ def main():
     on = lambda prefix: (lambda s: None if (s.focus_text() or "").startswith(prefix) else "the highlight is on %r, not %s" % (s.focus_text(), prefix))
     for _ in range(4):  # up to the section's own line
         s = g.Screen()
-        if (s.focus_text() or "").startswith("Sort"):
+        if (s.focus_text() or "") in ORDERS:
             break
         g.key(g.UP, 1.5)
-    s = look("sort: Up reaches Sort on the section's line", on("Sort  ·  A to Z"))
-    step("sort: OK takes the next order", g.OK, 4.0, on("Sort  ·  Recently added"))
-    step("sort: OK again", g.OK, 4.0, on("Sort  ·  Release date"))
-    step("sort: OK again", g.OK, 4.0, on("Sort  ·  Best rated"))
-    step("sort: and back to A to Z", g.OK, 4.0, on("Sort  ·  A to Z"))
+    s = look("sort: Up reaches Sort on the section's line", on("A to Z"))
+    step("sort: OK takes the next order", g.OK, 4.0, on("Recently added"))
+    step("sort: OK again", g.OK, 4.0, on("Release date"))
+    step("sort: OK again", g.OK, 4.0, on("Best rated"))
+    step("sort: and back to A to Z", g.OK, 4.0, on("A to Z"))
     step("sort: Right reaches Filter", g.RIGHT, 1.2, on("Filter"))
 
     # ---- filter ----

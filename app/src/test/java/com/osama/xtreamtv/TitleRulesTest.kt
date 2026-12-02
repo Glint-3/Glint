@@ -30,6 +30,12 @@ class TitleRulesTest {
         assertEquals("Won 3 Oscars", TitleRows.awardsLine("Won 3 Oscars. Another 12 wins"))
         assertNull(TitleRows.awardsLine("Nominated: Outstanding Single-Camera Picture"))
         assertNull(TitleRows.awardsLine(null))
+        // The award pill (2 Dec).
+        assertEquals("Oscar  \u00b7  Best Visual Effects", TitleRows.awardPill("Won: Best Achievement in Visual Effects (Oscars, 2015)"))
+        assertEquals("Golden Globe  \u00b7  Best Drama Series", TitleRows.awardPill("Won: Best Television Series - Drama (Golden Globes, 2014)"))
+        assertEquals("BAFTA winner", TitleRows.awardPill("Won: BAFTA, 2013"))
+        assertEquals("Winner of 3 Oscars", TitleRows.awardPill("Won 3 Oscars. Another 12 wins"))
+        assertNull(TitleRows.awardPill("Nominated: Outstanding Single-Camera Picture"))
     }
 
     @Test fun `a character said short`() {

@@ -112,6 +112,9 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.tvprovider:tvprovider:1.0.0")
 
+    // Debug builds only (GitHub's pretend TVs): finds screens kept in memory after they closed (DebugChecks).
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+
     // Weekly QA tests only (never inside the APK the TV installs).
     testImplementation("junit:junit:4.13.2")
     // The golden set of title names (qa/golden) is read as JSON; Android's own org.json is not there on a computer.

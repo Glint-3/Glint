@@ -45,7 +45,7 @@
                     android:drawablePadding="14dp"
                     android:drawableTint="?attr/appTextSecondary"
                     android:fontFamily="@font/glint_sans_regular"
-                    android:hint="Films, series, channels, programmes, people"
+                    android:hint="Movies, series, channels, programmes, people"
                     android:imeOptions="actionSearch|flagNoExtractUi"
                     android:inputType="text"
                     android:minHeight="58dp"

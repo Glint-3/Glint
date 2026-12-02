@@ -108,7 +108,7 @@ g.key(g.OK, 5.0)
 if g.front() != "TitleActivity":
     sys.exit("The page did not open (in front: %s)" % g.front())
 texts = [t for t in g.Screen().texts() if t]
-print("above the buttons:", [t for t in texts if t.startswith(("Audio", "Quality", "Version", "Subtitles"))])
+print("above the buttons:", [t for t in texts if t.startswith(("Sound", "Quality", "Version", "Subtitles"))])
 print("buttons:", [t for t in texts if t in ("Play", "Trailer", "My list", "In my list", "More") or t.startswith("Continue")])
 shot = os.path.join(D, "title_%s.png" % "".join(c for c in name.lower() if c.isalnum())[:20])
 g.adb("shell", "screencap", "-p", "/sdcard/x.png")

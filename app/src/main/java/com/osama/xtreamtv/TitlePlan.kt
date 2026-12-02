@@ -56,7 +56,7 @@ object TitlePlan {
         RowKind.EPISODES -> "Episodes" to null
         RowKind.TRAILERS -> "Trailers & extras" to (if (count == 1) "1 video" else "$count videos")
         RowKind.CAST -> "Cast & crew" to (if (count == 1) "1 person" else "$count people")
-        RowKind.COLLECTION -> "Collection" to "$count films, in story order"
+        RowKind.COLLECTION -> "Collection" to "$count movies, in story order"
         RowKind.MORE_LIKE_THIS -> "More like this" to (if (count == 1) "1 title" else "$count titles")
         RowKind.SIMILAR_IN_PLAYLIST -> "Similar, in your playlist now" to (if (count == 1) "1 title" else "$count titles")
     }

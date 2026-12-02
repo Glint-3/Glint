@@ -4,7 +4,7 @@
 
 Film (default Interstellar): Play starts it with no error; Right with the controls hidden jumps and
 lands on the second asked (exact seeking, within 1 s); Up shows the controls on Pause; Left reaches
-"Audio and subtitles" and OK opens the Sound panel, Back closes it; Settings opens its list with
+"Sound and subtitles" and OK opens the Sound panel, Back closes it; Settings opens its list with
 Subtitle style and Sound in step; the paused screen (test key F4) comes and Back leaves it; the end
 screen (test key F11) comes and Back returns to the full video; Back leaves the player for the title
 page and the player closes cleanly.
@@ -212,16 +212,16 @@ def film():
     key(UP, 1.2)
     w, _ = where()
     report(w == "Pause", f"film: Up shows the controls with the highlight on Pause ({w!r})")
-    if move_to("Audio and subtitles", LEFT):
-        if ok_on("Audio and subtitles", 1.5):
+    if move_to("Sound and subtitles", LEFT):
+        if ok_on("Sound and subtitles", 1.5):
             _, panel = where()
-            report(panel, "film: OK on Audio and subtitles opens the Sound panel")
+            report(panel, "film: OK on Sound and subtitles opens the Sound panel")
             shot("film_sound_panel")
             key(BACK, 1.0)
             _, panel = where()
             report(not panel and in_player(), "film: Back closes the Sound panel and stays in the player")
     else:
-        note("film: this copy has nothing to choose (no Audio and subtitles button): the Sound panel is skipped")
+        note("film: this copy has nothing to choose (no Sound and subtitles button): the Sound panel is skipped")
     # Settings.
     if not g.ours_in_front() or not in_player():
         return

@@ -119,13 +119,30 @@
             </LinearLayout>
 
             <!-- The scores in words and the awards (tp-movie-first): "8.7 IMDb   73% critics   Won 1 Oscar". -->
-            <TextView
-                android:id="@+id/title_scores"
+            <LinearLayout
+                android:id="@+id/title_scores_row"
+                android:baselineAligned="false"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:singleLine="true"
-                android:visibility="gone" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp">
+
+                <TextView
+                    android:id="@+id/title_scores"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="22dp"
+                    android:singleLine="true"
+                    android:visibility="gone" />
+
+                <!-- The award pill (approved 2 Dec, award_3_B): the biggest prize, on the scores' own line. -->
+                <FrameLayout
+                    android:id="@+id/title_award"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <FrameLayout
                 android:id="@+id/hero_chips"

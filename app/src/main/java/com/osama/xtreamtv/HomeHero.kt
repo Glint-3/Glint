@@ -360,15 +360,24 @@ class HomeHero(
 
     /** False on a title's page: its scores are written in words above the chips (approved 18 Nov). */
     var scoreChips = true
-    /**
-     * True on a title's page (owner, 21 Nov): its facts are plain words with dots between them
-     * ("Series · 2011 · 8 seasons · Sci-Fi · English, French"), and only the quality stays a
-     * badge. Seven outlined chips above a row of buttons read as more things to press. Home keeps
-     * its chips.
-     */
+    /** True on a title's page: every quality is said (elsewhere only 4K and CAM). The facts are words on every page (2 Dec). */
     var plainFacts = false
+    /** True where the page itself says Movies or Series: the line does not say it again. */
+    var kindSaid = false
     /** Chips a page adds after the kind chip ("New episode Friday", "8 seasons"), with the order they give way in (0 never). */
     var extraChips: List<Pair<String, Int>> = emptyList()
+
+    private val notLoading = Runnable { loading(false) }
+
+    /** The hero's own loading shapes, until its first title comes (or 20 s: nothing may be coming). */
+    fun loading(on: Boolean) {
+        val box = activity.findViewById<View>(R.id.hero) ?: return
+        box.removeCallbacks(notLoading)
+        if (on) {
+            if (box.background !is SkeletonShapes) box.background = SkeletonShapes.hero(box.resources.displayMetrics.density)
+            box.postDelayed(notLoading, 20_000)
+        } else if (box.background is SkeletonShapes) box.background = null
+    }
 
     /** Show [content], after the usual rest or [now]. Asking for what is already there does nothing. */
     fun show(content: Content, now: Boolean = false) {
@@ -396,7 +405,7 @@ class HomeHero(
     }
 
     private fun showFavourite(on: Boolean) {
-        favourite.text = if (on) "In favourites" else "Favourite"
+        favourite.text = if (on) "In my list" else "My list"
         Glint.setSymbol(favourite, if (on) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart, favourite.textColors)
     }
 
@@ -450,6 +459,7 @@ class HomeHero(
     private fun minutes(m: Int): String? = if (m <= 0) null else if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
 
     private fun fill(c: Content) {
+        loading(false)
         waiting = null
         shown = c
         job?.cancel()
@@ -813,54 +823,14 @@ class HomeHero(
 
     private fun showChips(item: StreamItem, saved: RatingsDb.Saved?) {
         chips.removeAllViews()
-        fun add(v: View) = chips.addView(v, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6); bottomMargin = dp(4) })
         if (item.type == ContentType.LIVE) {
-            add(Glint.chip(activity, "Live TV", bright = true))
+            chips.addView(Glint.chip(activity, "Live TV", bright = true), ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
             return
         }
-        if (plainFacts) { showFacts(item, saved); return }
-        // Each chip with the order it gives way in when the line is full: one line of chips only
-        // (owner, 21 Nov: a second line of chips moves everything under it). 0 never gives way.
-        val list = ArrayList<Pair<View, Int>>()
-        val scores = Ratings.known(item.type, item.ratingId ?: item.id)
-        if (scoreChips) {
-            scores?.imdb?.let { list += Glint.imdbChip(activity, it) to 0 }
-            scores?.tomatoes?.let { list += Glint.tomatoChip(activity, it) to 4 }
-        }
-        list += Glint.chip(activity, if (item.type == ContentType.SERIES) "Series" else "Movie", bright = true) to 0
-        for ((words, gives) in extraChips) list += Glint.chip(activity, words) to gives
-        // Its languages: "Arabic dubbed" when that is all there is, every one when there are several.
-        languages?.let { list += Glint.chip(activity, it) to 0 }
-        // A cinema recording is said in amber: the one quality worth a warning.
-        quality?.let { list += (if (it == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, it, bright = it == "4K")) to 0 }
-        // In English like the other chips, whatever language the provider wrote it in ("دراما": Drama).
-        saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g ->
-            list += Glint.chip(activity, runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g) to 2
-        }
-        (saved?.year?.takeIf { it > 0 }?.toString() ?: item.year)?.let { list += Glint.chip(activity, it) to 3 }
-        minutes(saved?.minutes ?: 0)?.let { list += Glint.chip(activity, it) to 1 }
-        // The line's room: the chips' place on this page (620 dp on Home).
-        val room = (chips.parent as? View)?.layoutParams?.width?.takeIf { it > 0 } ?: (chips.parent as? View)?.width?.takeIf { it > 0 } ?: dp(620)
-        fun widthOf(v: View): Int { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); return v.measuredWidth + dp(6) }
-        val widths = list.map { widthOf(it.first) }.toMutableList()
-        val keep = list.indices.toMutableList()
-        // Length gives way first, then the genre, the year, the critics score.
-        while (keep.sumOf { widths[it] } > room) {
-            val out = keep.filter { list[it].second > 0 }.minByOrNull { list[it].second } ?: break
-            keep.remove(out)
-        }
-        for (i in keep) add(list[i].first)
-    }
-
-    /**
-     * A title page's facts as one line of plain words, the quality as its one badge ([plainFacts]).
-     * One line only, as with the chips: the length gives way first, then the genre, the year.
-     */
-    private fun showFacts(item: StreamItem, saved: RatingsDb.Saved?) {
-        val ink = 0xFFC9CFDB.toInt()
-        fun word(t: String, color: Int = ink) = TextView(activity).apply {
-            text = t
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label) * 1.1f)
+        val label = activity.resources.getDimension(R.dimen.g_text_label)
+        fun word(s: String, color: Int = 0xFFC9CFDB.toInt(), size: Float = label * 1.1f) = TextView(activity).apply {
+            text = s
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
             typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
             includeFontPadding = false
             maxLines = 1
@@ -868,34 +838,42 @@ class HomeHero(
             // The badge's own height, so words and badge sit on one line.
             setPadding(0, dp(4), 0, dp(4))
         }
-        val list = ArrayList<Pair<String, Int>>()
-        list += (if (item.type == ContentType.SERIES) "Series" else "Movie") to 0
-        (saved?.year?.takeIf { it > 0 }?.toString() ?: item.year)?.let { list += it to 3 }
-        for ((words, gives) in extraChips) list += words to gives
-        saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g ->
-            list += (runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g) to 2
-        }
-        // Several languages read as a list inside the line: "English, French".
-        languages?.let { list += it.replace("  \u00b7  ", ", ").replace(" \u00b7 ", ", ") to 0 }
-        minutes(saved?.minutes ?: 0)?.let { list += it to 1 }
-        val badge = quality?.let { if (it == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, it, bright = it == "4K") }
-        val gap = dp(10)
         fun widthOf(v: View): Int { v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); return v.measuredWidth }
+        val line = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; isBaselineAligned = false }
+        fun put(v: View, left: Int) = line.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = left })
+        fun badgeOf(q: String) = if (q == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, q, bright = q == "4K")
+
+        // The scores first, in their colours (a title's page writes them larger, on their own line).
+        val scores = if (scoreChips) Ratings.known(item.type, item.ratingId ?: item.id) else null
+        class Score(val number: TextView, val name: TextView, val width: Int)
+        fun score(n: String, color: Int, name: String): Score {
+            val a = word(n, color, label * 1.45f); val b = word(name, 0xFF9AA3B5.toInt(), label)
+            return Score(a, b, widthOf(a) + dp(4) + widthOf(b) + dp(17))
+        }
+        val imdb = scores?.imdb?.let { score(it, androidx.core.content.ContextCompat.getColor(activity, R.color.g_imdb), "IMDb") }
+        val critics = scores?.tomatoes?.let { score("$it%", androidx.core.content.ContextCompat.getColor(activity, R.color.g_fresh), "critics") }
+
+        // In English like the rest of the line, whatever language the provider wrote it in ("دراما": Drama).
+        val genre = saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g -> runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g }
+        val facts = HeroFacts.line(item.type == ContentType.SERIES, kindSaid, saved?.year?.takeIf { it > 0 }?.toString() ?: item.year, genre, languages, extraChips, minutes(saved?.minutes ?: 0))
+        val badge = HeroFacts.badge(quality, plainFacts)?.let { badgeOf(it) }
+        val gap = dp(10)
         val dot = widthOf(word("\u00b7")) + gap * 2
+        val views = facts.map { word(it.text) }
+        // The line's room: its place on this page (620 dp on Home). The critics' score gives way after the year.
         val room = ((chips.parent as? View)?.layoutParams?.width?.takeIf { it > 0 } ?: (chips.parent as? View)?.width?.takeIf { it > 0 } ?: dp(620)) -
-            (badge?.let { widthOf(it) + dp(14) } ?: 0)
-        val views = list.map { word(it.first) }
-        val widths = views.map { widthOf(it) + dot }
-        val keep = list.indices.toMutableList()
-        while (keep.sumOf { widths[it] } - dot > room) {
-            val out = keep.filter { list[it].second > 0 }.minByOrNull { list[it].second } ?: break
-            keep.remove(out)
+            (badge?.let { widthOf(it) + dp(14) } ?: 0) - (imdb?.width ?: 0) + dot
+        val keep = HeroFacts.keep(facts.map { it.gives } + listOfNotNull(critics?.let { HeroFacts.CRITICS }), views.map { widthOf(it) + dot } + listOfNotNull(critics?.width), room)
+        fun add(s: Score) { put(s.number, 0); put(s.name, dp(4)); (s.name.layoutParams as LinearLayout.LayoutParams).rightMargin = dp(17) }
+        imdb?.let { add(it) }
+        if (critics != null && facts.size in keep) add(critics)
+        var first = true
+        for (k in keep) if (k < facts.size) {
+            if (!first) { put(word("\u00b7", 0xFF6F788A.toInt()), gap); put(views[k], gap) } else put(views[k], 0)
+            first = false
         }
-        fun add(v: View, left: Int) = chips.addView(v, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = left; bottomMargin = dp(4) })
-        for ((n, i) in keep.withIndex()) {
-            if (n > 0) { add(word("\u00b7", 0xFF6F788A.toInt()), gap); add(views[i], gap) } else add(views[i], 0)
-        }
-        badge?.let { add(it, dp(14)) }
+        badge?.let { put(it, if (first) 0 else dp(14)) }
+        chips.addView(line, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
     }
 
     /** The title it showed is gone (removed from Continue watching): the page gives it another. */

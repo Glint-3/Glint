@@ -986,6 +986,50 @@ class HomeActivity : AppCompatActivity() {
         view.postDelayed(::checkLoaded, 300)
     }
 
+    // ---- Nothing to show (2 Dec: a first start with the provider away left Home empty, with no word) ----
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private var emptyNote: View? = null
+    private var emptyAgain: View? = null
+
+    /** Home is shown: with no row at all, it says why and offers Try again; gone by itself when a row comes. */
+    private fun checkEmpty() {
+        if (isFinishing || isDestroyed) return
+        val rows = shownRows().isNotEmpty()
+        if (rows) { emptyNote?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); emptyNote = null; firstHero() }; return }
+        if (emptyNote == null && loadsInFlight == 0 && cover == null) showEmpty()
+        window.decorView.postDelayed(::checkEmpty, 1_000)
+    }
+
+    private fun showEmpty() {
+        hero.loading(false)
+        val have = ContentType.values().all { Session.streamCache.containsKey("${it.name}:__all__") }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun line(words: String, style: Int, top: Int) = box.addView(TextView(this, null, 0, style).apply { text = words }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) })
+        line(if (have) "This playlist is empty." else "Couldn't load your lists.", R.style.GText_Title, 0)
+        line(if (have) "Your provider sends no channels, movies or series." else if (Net.online(this)) "The provider isn't answering. Try again in a moment." else "No internet on this TV. Check the Wi-Fi.", R.style.GText_Body, 10)
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val again = Glint.pill(this, "Try again", R.drawable.ic_g_refresh, main = true).apply {
+            setOnClickListener {
+                // A fresh start of Home, with its steps on screen again.
+                prefs.activeId?.let { id -> HomeSnapshot.forget(this@HomeActivity, id) }
+                startActivity(android.content.Intent(this@HomeActivity, HomeActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                finish()
+            }
+        }
+        buttons.addView(again, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
+        buttons.addView(Glint.pill(this, "Choose another playlist", R.drawable.ic_g_user).apply { setOnClickListener { startActivity(PlaylistsActivity.manageIntent(this@HomeActivity)) } })
+        box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(22) })
+        findViewById<android.widget.FrameLayout>(R.id.home_root).addView(box, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL).apply { leftMargin = resources.getDimensionPixelSize(R.dimen.g_edge) })
+        emptyNote = box
+        emptyAgain = again
+        Diag.log("start", "Home empty: ${if (have) "an empty playlist" else "lists not loaded"}")
+        // The highlight lands on Try again unless it is on the top bar (nobody's place is taken).
+        val f = currentFocus
+        if (f == null || generateSequence(f) { it.parent as? View }.any { it.id == R.id.home_rows || it.id == R.id.home_scroll || it.id == R.id.hero }) again.post { again.requestFocus() }
+    }
+
     private var firstTimeMark: ((String, String, String?) -> Unit)? = null
 
     /** Row loaders still working (New episodes, Recently added, Top rated, the suggestion rows). */
@@ -1055,6 +1099,7 @@ class HomeActivity : AppCompatActivity() {
                 val waiting = afterHomeShown.toList()
                 afterHomeShown.clear()
                 if (!isFinishing) waiting.forEach { it() }
+                checkEmpty()
             }, 1500)
             if (glide == null) glide = FocusGlide(this)
             android.util.Log.i("GlintSpeed", "home ${waited} $why (first posters $postersAt, hero $heroAt, rows built $builtAt, last row change ${lastRowChangeAt - coverShownAt}, first frame $firstFrameAt)")
@@ -1297,6 +1342,11 @@ class HomeActivity : AppCompatActivity() {
         lastKeyAt = android.os.SystemClock.uptimeMillis()
         prefillJob?.cancel()
         if (::idle.isInitialized && idle.onKey(event)) return true
+        // Nothing on Home but the message: Down from the top bar goes to Try again.
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && emptyNote != null && !quickMenu.isOpen) {
+            val inNote = currentFocus?.let { f -> generateSequence(f) { it.parent as? View }.any { it === emptyNote } } == true
+            if (!inNote) { if (event.action == android.view.KeyEvent.ACTION_DOWN) emptyAgain?.requestFocus(); return true }
+        }
         if (handleDrawerKey(event)) return true
         // Back deep in the rows: to the top row first (the usual TV way); from there Back leaves.
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && backToTop(event)) return true
@@ -1435,6 +1485,7 @@ class HomeActivity : AppCompatActivity() {
         else SkeletonRowDrawable(d, 6f, 112f, 168f, 124f, 16f, 12f)
         row.minimumHeight = (200 * d).toInt()
         row.visibility = View.VISIBLE
+        if (::hero.isInitialized && hero.current == null) hero.loading(true)
         titleHolder(titleId).visibility = View.VISIBLE
     }
 
@@ -1604,7 +1655,7 @@ class HomeActivity : AppCompatActivity() {
             visibility = title.visibility
         }
         parent.removeView(title)
-        title.text = "Favourites"
+        title.text = "My list"
         title.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         title.visibility = View.VISIBLE
         box.addView(title)
@@ -1909,7 +1960,7 @@ class HomeActivity : AppCompatActivity() {
         val reason = when (rowId) {
             R.id.row_continue -> "Continue watching"
             R.id.row_new -> "New episodes"
-            R.id.row_favorites -> "From your favourites"
+            R.id.row_favorites -> "From My list"
             R.id.row_channels -> "Favourite channel"
             R.id.row_top_rated, R.id.row_top_series -> "Top rated"
             R.id.row_recent, R.id.row_recent_series -> "Recently added"
@@ -2693,7 +2744,7 @@ class HomeActivity : AppCompatActivity() {
         Session.streamCache.clear()
         Session.categoryCache.clear()
         allLists.clear()
-        showToast(this, "Lists will reload from the server", Toast.LENGTH_SHORT)
+        showToast(this, "Lists will reload from the provider", Toast.LENGTH_SHORT)
         loadCounts()
         loadRecentlyAdded()
     }

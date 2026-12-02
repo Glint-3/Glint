@@ -81,7 +81,7 @@ class SettingsActivity : AppCompatActivity() {
             val tmp = java.io.File(cacheDir, "library-export.xtlib")
             try {
                 Library.writePacked(this, tmp)
-                contentResolver.openOutputStream(uri)?.use { out -> tmp.inputStream().use { it.copyTo(out) } } ?: throw java.io.IOException("The file could not be written")
+                contentResolver.openOutputStream(uri)?.use { out -> tmp.inputStream().use { it.copyTo(out) } } ?: throw java.io.IOException("The file couldn't be written")
             } finally {
                 tmp.delete()
             }
@@ -89,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
     private val openLibrary = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) restoreLibrary { tmp -> contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: throw java.io.IOException("The file could not be read") }
+        if (uri != null) restoreLibrary { tmp -> contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: throw java.io.IOException("The file couldn't be read") }
     }
     private var pendingSave: Pair<java.io.File, (String?) -> Unit>? = null
     private var pendingOpen: ((java.io.File?) -> Unit)? = null
@@ -641,7 +641,7 @@ class SettingsActivity : AppCompatActivity() {
             default?.let { d -> options.indexOfFirst { it.first == d }.takeIf { it >= 0 } }, help, rebuild, notes)
 
     private fun reset(g: () -> Group) = Open("reset_${g().id}", "Reset this section", "Puts every ${g().name} setting back as it came", { null },
-        Help("Every setting in this group goes back to how it came. Your playlists, favourites, keys and library are not touched."), arrow = false) { _ ->
+        Help("Every setting in this group goes back to how it came. Your playlists, My list, favourites, keys and library are not touched."), arrow = false) { _ ->
         confirm("Reset ${g().name}?", "Every setting in this group goes back to how it came.", "Reset") {
             var rebuild = false
             for (it in flat(g().items())) when (it) {
@@ -720,7 +720,7 @@ class SettingsActivity : AppCompatActivity() {
         lateinit var live: Group
         look = Group("look", "Look", R.drawable.ic_g_sparkle, "How Glint looks and sounds") { lookItems { look } }
         home = Group("home", "Home and browsing", R.drawable.ic_g_home, "How Home, Movies and Series look and behave") { homeItems { home } }
-        player = Group("player", "Player", R.drawable.ic_g_play, "How films, episodes and channels play") { playerItems { player } }
+        player = Group("player", "Player", R.drawable.ic_g_play, "How movies, episodes and channels play") { playerItems { player } }
         live = Group("live", "Live TV and guide", R.drawable.ic_g_guide, "Channels, the TV guide and reminders") { liveItems { live } }
         return listOf(
             look, home, player, live,
@@ -851,25 +851,25 @@ class SettingsActivity : AppCompatActivity() {
             Help("Choose which lines the quick menu shows (the menu button on the remote) and their order. Settings always stays last.")) { _ -> startActivity(android.content.Intent(this@SettingsActivity, QuickMenuRowsActivity::class.java)) })
         add(Head(R.drawable.ic_g_home, "Rows"))
         add(choice("picked_kind", "Picked for you", null, listOf(1 to "Movies / Series switch", 0 to "One mixed row"), { prefs.suggestRowsKind }, { prefs.suggestRowsKind = it }, 0,
-            Help("With the switch, each row shows films or series and you flip between them. Mixed shows both in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.suggestRowsKind == 0) },
-            notes = listOf("The row keeps its switch", "Films and series together")))
+            Help("With the switch, each row shows movies or series and you flip between them. Mixed shows both in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.suggestRowsKind == 0) },
+            notes = listOf("The row keeps its switch", "Movies and series together")))
         add(choice("trending_mixed", "Top 10 row", null, listOf(false to "Movies / Series switch", true to "Mixed"), { prefs.trendingMixed }, { prefs.trendingMixed = it }, false,
-            Help("With the switch, the Top 10 shows films or series and you flip between them. Mixed shows the ten most watched of both in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.trendingMixed) },
-            notes = listOf("The row keeps its switch", "One row of films and series")))
-        add(choice("favorites_mixed", "Favourites row", null, listOf(false to "Movies / Series switch", true to "Mixed"), { prefs.favoritesMixed }, { prefs.favoritesMixed = it }, false,
-            Help("With the switch, Favourites shows your films or your series. Mixed shows them all in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.favoritesMixed) },
-            notes = listOf("The row keeps its switch", "Films and series together")))
+            Help("With the switch, the Top 10 shows movies or series and you flip between them. Mixed shows the ten most watched of both in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.trendingMixed) },
+            notes = listOf("The row keeps its switch", "One row of movies and series")))
+        add(choice("favorites_mixed", "My list row", null, listOf(false to "Movies / Series switch", true to "Mixed"), { prefs.favoritesMixed }, { prefs.favoritesMixed = it }, false,
+            Help("With the switch, My list shows your movies or your series. Mixed shows them all in one row.") { SettingsUi.rowsPicture(this@SettingsActivity, prefs.favoritesMixed) },
+            notes = listOf("The row keeps its switch", "Movies and series together")))
         add(Toggle("picked_why", "Say why a title was picked", "\"Because you watched…\" under Picked for you", { prefs.pickedWhy }, { prefs.pickedWhy = it }, true,
             Help("A short reason under a picked title, like \"Because you watched Dark\".")))
         add(choice("posters", "Posters", null, listOf(true to "Official (TMDB) when known", false to "From the provider"), { prefs.officialPosters }, { prefs.officialPosters = it }, true,
-            Help("Official posters are sharper and in the film's own language. Your provider's posters sometimes carry their own logo.")))
+            Help("Official posters are sharper and in the movie's own language. Your provider's posters sometimes carry their own logo.")))
         add(Head(R.drawable.ic_g_trailer, "Trailers and resting"))
         add(Toggle("trailers", "Trailer previews", "A muted trailer after a rest on a title", { prefs.trailerPreviews }, { prefs.trailerPreviews = it }, true,
             Help("After a short rest on a title, its trailer plays muted behind the page. Any key stops it.")))
         add(choice("preview_delay", "Start after", null, listOf(10 to "10 s", 20 to "20 s", 30 to "30 s", 60 to "1 min", 120 to "2 min"), { prefs.previewDelay }, { prefs.previewDelay = it }, 30,
             Help("How long to rest on a title before its trailer starts.")))
-        add(Toggle("ambient", "Picture frame when idle", "Film pictures after two quiet minutes", { prefs.ambientMode }, { prefs.ambientMode = it }, true,
-            Help("After two minutes without a key, the screen shows pictures from films in your playlist. Any key brings you back.")))
+        add(Toggle("ambient", "Picture frame when idle", "Movie pictures after two quiet minutes", { prefs.ambientMode }, { prefs.ambientMode = it }, true,
+            Help("After two minutes without a key, the screen shows pictures from movies in your playlist. Any key brings you back.")))
         add(choice("sleep", "Sleep after", null, listOf(1 to "1 hour", 2 to "2 hours", 4 to "4 hours"), { prefs.sleepHours }, { prefs.sleepHours = it }, 2,
             Help("Hours without a key before the screen fades to black and the TV may sleep.")))
         add(Head(R.drawable.ic_g_settings, "Remote"))
@@ -881,7 +881,7 @@ class SettingsActivity : AppCompatActivity() {
     // Player
 
     private fun playerItems(g: () -> Group): List<Item> {
-        val languages = listOf(null to "The film's own", "ar" to "Arabic", "en" to "English", "fr" to "French", "tr" to "Turkish")
+        val languages = listOf(null to "The movie's own", "ar" to "Arabic", "en" to "English", "fr" to "French", "tr" to "Turkish")
         val subtitleLanguages = listOf(PlayerActivity.SUBTITLES_OFF to "Off", "ar" to "Arabic", "en" to "English", "fr" to "French", "tr" to "Turkish")
         val subPicture = { SettingsUi.subtitlePicture(this, prefs.subtitleSize, prefs.subtitleBackground, prefs.subtitleColour == 1, prefs.subtitlePosition == 1) }
         return buildList {
@@ -891,18 +891,18 @@ class SettingsActivity : AppCompatActivity() {
             add(choice("auto_next", "Next episode", null, listOf(true to "Play by itself", false to "Stop at the end"), { prefs.autoNext }, { prefs.autoNext = it }, true,
                 Help("At the end of an episode, the next one starts by itself, or the player stops.")))
             add(choice("next_card", "When the Next episode card comes", null, listOf(30 to "30 s", 60 to "1 min", 90 to "1.5 min", 120 to "2 min"), { prefs.nextCountdownSeconds }, { prefs.nextCountdownSeconds = it }, 60,
-                Help("How long before the end the Next episode card shows. The end screen of a film comes at the same moment.") { SettingsUi.nextCardPicture(this@SettingsActivity, prefs.nextCountdownSeconds) }))
+                Help("How long before the end the Next episode card shows. The end screen of a movie comes at the same moment.") { SettingsUi.nextCardPicture(this@SettingsActivity, prefs.nextCountdownSeconds) }))
             add(choice("controls_hide", "Hide the controls after", null, listOf(3 to "3 s", 5 to "5 s", 8 to "8 s", 15 to "15 s"), { prefs.controlsHideSeconds }, { prefs.controlsHideSeconds = it }, 5,
                 Help("Seconds without a key before the player's controls hide.")))
             add(choice("mini", "Home button during a video", null, listOf(true to "Keep playing in a corner", false to "Stop"), { prefs.miniPlayer }, { prefs.miniPlayer = it }, true,
                 Help("The remote's Home button keeps the video playing in a small corner, or stops it.")))
             add(Toggle("pause_saver", "Screensaver when paused", "The poster, title and clock after a minute paused", { prefs.pauseScreensaver }, { prefs.pauseScreensaver = it }, true,
                 Help("After a minute paused, the screen shows the poster, the title and the clock instead of a still picture.")))
-            add(choice("vod_player", "Play films and series in", null, ExternalPlayer.PLAYERS.mapIndexed { i, p -> i to (p.first + if (i > 0 && ExternalPlayer.installedPackage(this@SettingsActivity, i) == null) "  (not installed)" else "") },
-                { prefs.vodPlayer }, { prefs.vodPlayer = it }, 0, Help("Glint plays everything itself. Another player app on this TV can play films and episodes instead; live channels stay in Glint.")))
+            add(choice("vod_player", "Play movies and series in", null, ExternalPlayer.PLAYERS.mapIndexed { i, p -> i to (p.first + if (i > 0 && ExternalPlayer.installedPackage(this@SettingsActivity, i) == null) "  (not installed)" else "") },
+                { prefs.vodPlayer }, { prefs.vodPlayer = it }, 0, Help("Glint plays everything itself. Another player app on this TV can play movies and episodes instead; live channels stay in Glint.")))
             add(Head(R.drawable.ic_g_subtitles, "Sound and subtitles"))
             add(choice("audio_lang", "Sound language", null, languages, { prefs.audioLanguage }, { prefs.audioLanguage = it }, null,
-                Help("The sound a title starts in when it has several. The film's own language is the default.")))
+                Help("The sound a title starts in when it has several. The movie's own language is the default.")))
             add(choice("sub_lang", "Subtitles language", null, subtitleLanguages, { prefs.subtitleLanguage ?: PlayerActivity.SUBTITLES_OFF }, { prefs.subtitleLanguage = it }, null,
                 Help("The subtitles a title starts with when it has them.")))
             add(Toggle("auto_subs", "Subtitles on by themselves", "Arabic subtitles when the sound is not Arabic", { prefs.autoSubtitles }, { prefs.autoSubtitles = it }, false,
@@ -917,7 +917,7 @@ class SettingsActivity : AppCompatActivity() {
             add(choice("sub_colour", "Subtitle colour", null, listOf(0 to "White", 1 to "Yellow"), { prefs.subtitleColour }, { prefs.subtitleColour = it }, 0,
                 Help("White, or yellow for words that stand out from white text in the picture.", subPicture)))
             add(choice("sub_pos", "Subtitle position", null, listOf(0 to "Normal", 1 to "Higher"), { prefs.subtitlePosition }, { prefs.subtitlePosition = it }, 0,
-                Help("Higher keeps them above words some copies print at the foot of the picture.", subPicture)))
+                Help("Higher keeps them above words some versions print at the foot of the picture.", subPicture)))
             } })
             add(choice("sound_step", "Sound in step", "Moves the sound earlier or later to match lips",
                 (-SoundStep.MAX_MS..SoundStep.MAX_MS step 50).map { it to SoundStep.words(it) }, { prefs.soundOffsetMs }, { prefs.soundOffsetMs = it }, 0,
@@ -926,7 +926,7 @@ class SettingsActivity : AppCompatActivity() {
             add(choice("picture_size", "Picture size", null, PlayerActivity.PICTURE_SIZES.mapIndexed { i, s -> i to s.first }, { prefs.pictureSize }, { prefs.pictureSize = it }, 0,
                 Help("How the picture fills the screen when its shape is not the TV's.")))
             add(Toggle("frame_rate", "Match frame rate", "The TV switches to the video's rate", { prefs.matchFrameRate }, { prefs.matchFrameRate = it }, false,
-                Help("Smoother motion for films made at 24 frames a second. Some TVs show a black screen for a moment when they switch.")))
+                Help("Smoother motion for movies made at 24 frames a second. Some TVs show a black screen for a moment when they switch.")))
             add(Head(R.drawable.ic_g_settings, "If videos stop or stutter"))
             add(choice("decoder", "Decoder", null, listOf(0 to "Automatic", 1 to "Software"), { prefs.decoderMode }, { prefs.decoderMode = it }, 0,
                 Help("Change only if a video shows a black picture or stutters. Automatic uses the TV's own chip first."), notes = listOf("the TV's own chip first", "if a picture stays black")))
@@ -1025,7 +1025,7 @@ class SettingsActivity : AppCompatActivity() {
         add(Toggle("r_fill", "Fill the whole playlist", null, { Ratings.fillWhole }, { Ratings.fillWhole = it; RatingsFill.rebuild() }, true, Help("Scores, cast and details for every title in your playlists, a little at a time.")))
         add(Toggle("r_fill_fast", "Fill at full speed", null, { Ratings.fillFast }, { Ratings.fillFast = it }, false, Help("Uses today's lookups faster. The app can feel slower while it fills.")))
         add(Toggle("r_fill_play", "Fill during playback", null, { Ratings.fillDuringPlayback }, { Ratings.fillDuringPlayback = it }, true, Help("Keeps filling while something plays. Off keeps the connection for the video.")))
-        add(Toggle("r_fill_provider", "Ask the provider for missing IDs", "One film every 5 seconds. Off: TMDB only", { Ratings.askProvider }, { Ratings.askProvider = it; RatingsFill.rebuild() }, true,
+        add(Toggle("r_fill_provider", "Ask the provider for missing IDs", "One movie every 5 seconds. Off: TMDB only", { Ratings.askProvider }, { Ratings.askProvider = it; RatingsFill.rebuild() }, true,
             Help("Your provider is asked for the IDs of titles that came without one, slowly, so it is never busy.")))
         add(Toggle("r_fill_idle", "Keep filling when the TV is idle", "Under the screensaver and with the screen off", { Ratings.fillWhenIdle }, { Ratings.fillWhenIdle = it }, true,
             Help("The fill goes on under the screensaver and with the screen off. It stops when another app opens.")))
@@ -1046,8 +1046,8 @@ class SettingsActivity : AppCompatActivity() {
                 libraryWork("Putting the library data back", false) { _, _ -> if (Library.undo(this@SettingsActivity)) "Last change undone" else "Nothing to undo" }
             }
         })
-        add(Open("lib_clear", "Clear library data", "Every saved score on this TV; the fill looks them up again", { null }, Help("Deletes every saved score and detail on this TV. Playlists, favourites, settings and keys are not touched."), danger = true, arrow = false) { _ ->
-            confirm("Clear library data?", "Every saved score and detail on this TV is deleted. The fill will look them up again. Playlists, favourites, settings and keys are not touched.", "Clear") {
+        add(Open("lib_clear", "Clear library data", "Every saved score on this TV; the fill looks them up again", { null }, Help("Deletes every saved score and detail on this TV. Playlists, My list, favourites, settings and keys are not touched."), danger = true, arrow = false) { _ ->
+            confirm("Clear library data?", "Every saved score and detail on this TV is deleted. The fill will look them up again. Playlists, My list, favourites, settings and keys are not touched.", "Clear") {
                 libraryWork("Clearing library data", false) { _, _ -> Library.clear(this@SettingsActivity); "Library data cleared" }
             }
         })
@@ -1153,7 +1153,7 @@ class SettingsActivity : AppCompatActivity() {
             RatingsFill.State.OFFLINE -> "Waiting · no internet" to SettingsUi.AMBER
             RatingsFill.State.DONE -> "Done · ${n(p.ready)} titles filled" to SettingsUi.GREEN
             RatingsFill.State.BAD_KEY -> "Stopped · key not accepted" to SettingsUi.RED
-            RatingsFill.State.STOPPED -> "Stopped · could not connect" to SettingsUi.RED
+            RatingsFill.State.STOPPED -> "Stopped · couldn't connect" to SettingsUi.RED
         }
     }
 
@@ -1282,7 +1282,7 @@ class SettingsActivity : AppCompatActivity() {
                 val e = result.exceptionOrNull()
                 val message = when {
                     e is Library.Cancelled -> "Cancelled. Nothing was changed."
-                    e != null -> "It didn't work: ${e.message ?: e.javaClass.simpleName}"
+                    e != null -> "It didn't work. ${Problem.own(e, "Try again in a moment.")}"
                     else -> result.getOrNull() ?: ""
                 }
                 if (e != null && e !is Library.Cancelled) Diag.log("ratings", "library data: ${e.javaClass.simpleName}")
@@ -1313,7 +1313,7 @@ class SettingsActivity : AppCompatActivity() {
             Help("The small circle that stands for this playlist at the top of every page.")) { _ -> AvatarPicker.show(this@SettingsActivity, p) { refreshAll() } } } })
         add(lockItem())
         add(Head(R.drawable.ic_g_backup, "Backup"))
-        add(Open("backup_all", "Back up or move to another TV", "Playlists, favourites, settings and the library", { null },
+        add(Open("backup_all", "Back up or move to another TV", "Playlists, My list, favourites, settings and the library", { null },
             Help("A copy of everything to this TV or a USB stick, straight to another TV on the same Wi-Fi, or to your phone; locked with a code.")) { _ -> backUpAll() })
         add(Open("restore_all", "Restore", "From a backup on the TV, a USB stick or a 2.5 backup", { null },
             Help("Brings everything back from a backup. You choose which playlists to bring.")) { _ -> restoreAll() })
@@ -1448,12 +1448,12 @@ class SettingsActivity : AppCompatActivity() {
         add(Head(R.drawable.ic_g_info, "About"))
         // The avatar drawings' licence (CC BY 3.0) asks for this line (step 6, 29 Nov).
         add(Open("credits", "Credits", "Pictures and data Glint uses", { null },
-            Help("Film and series details and pictures: TMDB (not endorsed by TMDB). Scores: MDBList. Avatar drawings: game-icons.net by Lorc and Delapouite, CC BY 3.0. Symbols: Glint's own and Microsoft Fluent (MIT).")) { v -> showHelp(drawn["credits"]!!.first); v.requestFocus() })
+            Help("Movie and series details and pictures: TMDB (not endorsed by TMDB). Scores: MDBList. Avatar drawings: game-icons.net by Lorc and Delapouite, CC BY 3.0. Symbols: Glint's own and Microsoft Fluent (MIT).")) { v -> showHelp(drawn["credits"]!!.first); v.requestFocus() })
         add(Open("updates", "Updates", "Check for updates", { "Glint ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})" },
             Help("Looks for a newer Glint and offers to install it.")) { _ -> Updates.checkNow(this@SettingsActivity, lifecycleScope) })
         add(Head(R.drawable.ic_g_wifi, "When something is wrong"))
-        add(Open("connection", "Connection check", "Your account, the server and your internet speed", { if (checking) "Checking…" else if (checkLines.isEmpty()) null else "Done" },
-            Help("Tests your account, how fast the server answers, and your internet speed with 5 seconds of a film.") { if (checkLines.isEmpty()) null else SettingsUi.dotsPicture(this@SettingsActivity, checkLines, if (checking) "Checking… about 10 seconds" else null) }) { v -> connectionCheck(v) })
+        add(Open("connection", "Connection check", "Your account, the provider and your internet speed", { if (checking) "Checking…" else if (checkLines.isEmpty()) null else "Done" },
+            Help("Tests your account, how fast the provider answers, and your internet speed with 5 seconds of a movie.") { if (checkLines.isEmpty()) null else SettingsUi.dotsPicture(this@SettingsActivity, checkLines, if (checking) "Checking… about 10 seconds" else null) }) { v -> connectionCheck(v) })
         add(Page("diag", "Problem report", "Keeps a record to share when something goes wrong", { if (Diag.enabled) "On" else "Off" },
             Help("A record of how the app behaves, to share when something goes wrong. No addresses, logins or passwords.")) { buildList {
         add(Toggle("diag_on", "Keep a report", "Records how the app behaves", { Diag.enabled }, { Diag.enabled = it }, null,
@@ -1511,7 +1511,7 @@ class SettingsActivity : AppCompatActivity() {
         fun redraw() { if ((currentFocus?.tag as? String) == "connection") drawn["connection"]?.first?.let { showHelp(it) } }
         val api = Session.api(this) ?: run { checkLines = listOf("Open a playlist first" to SettingsUi.RED); redraw(); return }
         checking = true
-        val steps = listOf("Server", "Account", "Connections in use", "Download speed")
+        val steps = listOf("Provider", "Account", "Connections in use", "Download speed")
         checkLines = steps.map { "$it …" to SettingsUi.DIM }
         refreshAll()
         val out = ArrayList<Pair<String, Int>>()
@@ -1527,8 +1527,8 @@ class SettingsActivity : AppCompatActivity() {
                 val t0 = System.currentTimeMillis()
                 val info = try { api.userInfo() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 val ms = System.currentTimeMillis() - t0
-                if (info == null) { add("Server not reachable", false); return@launch }
-                add("Server answers in $ms ms", ms < 1500)
+                if (info == null) { add("Provider not reachable", false); return@launch }
+                add("Provider answers in $ms ms", ms < 1500)
                 add("Account: " + (info.status ?: "Unknown") + (info.expDate?.let { " · until " + formatDate(it) } ?: ""), accountProblem(info) == null)
                 val used = info.activeCons?.toIntOrNull()
                 val max = info.maxConnections?.toIntOrNull()
@@ -1548,10 +1548,10 @@ class SettingsActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                add("Could not finish: ${e.javaClass.simpleName}", false)
+                add("Couldn't finish. Try again in a moment.", false)
             } finally {
                 checking = false
-                checkLines = out.toList().ifEmpty { listOf("Could not check" to SettingsUi.RED) }
+                checkLines = out.toList().ifEmpty { listOf("Couldn't check" to SettingsUi.RED) }
                 refreshAll()
                 redraw()
             }

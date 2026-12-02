@@ -191,28 +191,18 @@ object Look {
 /** Loading posters: a soft light band moving across instead of a flat grey box. */
 class ShimmerDrawable(private val radius: Float = 0f) : Drawable() {
     private val base = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF }
-    private val band = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val light = LoadingLight()
     private val rect = RectF()
-    private val shift = android.graphics.Matrix()
-    private var shaderWidth = -1f
+    private val again = Runnable { invalidateSelf() }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
         rect.set(b)
         canvas.drawRoundRect(rect, radius, radius, base)
-        val w = b.width().toFloat()
-        // Built once per size and slid along: no new objects per frame while lists scroll.
-        if (w != shaderWidth) {
-            shaderWidth = w
-            band.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, 0x1FFFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
-        }
-        val phase = (SystemClock.uptimeMillis() % 2200L) / 2200f
-        shift.setTranslate(b.left - w + phase * 2 * w, 0f)
-        band.shader.setLocalMatrix(shift)
-        canvas.drawRoundRect(rect, radius, radius, band)
-        // About 30 frames a second is plenty for a soft light band.
-        scheduleSelf({ invalidateSelf() }, SystemClock.uptimeMillis() + 33)
+        val over = light.over(callback as? View) ?: return
+        canvas.drawRoundRect(rect, radius, radius, over)
+        scheduleSelf(again, SystemClock.uptimeMillis() + LoadingLight.STEP_MS)
     }
 
     override fun setAlpha(alpha: Int) {}

@@ -48,9 +48,9 @@ object MissingTitle {
      */
     fun chips(isSeries: Boolean, language: String?, genres: String?, year: Int, seasons: Int, minutes: Int): List<String> = listOfNotNull(
         if (isSeries) "Series" else "Movie",
-        language?.takeIf { it.isNotBlank() },
-        genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
         year.takeIf { it > 0 }?.toString(),
+        genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+        HeroFacts.language(language),
         if (isSeries) seasons.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" }
         else minutes.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m" },
     )

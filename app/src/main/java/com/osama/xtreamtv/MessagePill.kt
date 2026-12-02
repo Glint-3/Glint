@@ -45,9 +45,9 @@ object MessagePill {
         val plain = text.toString()
         val label: CharSequence = when {
             // Our heart (full when added, outline when removed), not ★ / ☆ (design rule b9, 29 Nov).
-            plain.startsWith("Added ") && plain.contains(" to Favourites", ignoreCase = true) ->
+            plain.startsWith("Added ") && (plain.contains(" to My list", ignoreCase = true) || plain.contains(" to Favourites", ignoreCase = true)) ->
                 Glint.symbolText(activity, R.drawable.ic_g_heart_fill, "  $plain", (15f * activity.resources.displayMetrics.scaledDensity).toInt(), accent)
-            plain.startsWith("Removed ") && plain.contains(" from Favourites", ignoreCase = true) ->
+            plain.startsWith("Removed ") && (plain.contains(" from My list", ignoreCase = true) || plain.contains(" from Favourites", ignoreCase = true)) ->
                 Glint.symbolText(activity, R.drawable.ic_g_heart, "  $plain", (15f * activity.resources.displayMetrics.scaledDensity).toInt(), activity.themeColor(R.attr.appText))
             else -> text
         }

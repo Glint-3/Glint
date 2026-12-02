@@ -393,7 +393,7 @@ class SearchActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 body.removeAllViews()
-                body.addView(SearchUi.text(this@SearchActivity, "Your lists could not be read right now. Try again in a moment.", R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(24), 0, 0) })
+                body.addView(SearchUi.text(this@SearchActivity, "Your lists couldn't be read right now. Try again in a moment.", R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(24), 0, 0) })
             }
         }
     }
@@ -657,7 +657,7 @@ class SearchActivity : AppCompatActivity() {
             repeat(9) { tiles.addView(View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(0x0FFFFFFF) } },
                 ViewGroup.MarginLayoutParams(tileW, dp(150)).apply { rightMargin = dp(14); bottomMargin = dp(14) }) }
         } else genres.forEachIndexed { i, t ->
-            val note = listOfNotNull(t.films.takeIf { it > 0 }?.let { "%,d films".format(it) }, t.series.takeIf { it > 0 }?.let { "%,d series".format(it) }).joinToString("\n")
+            val note = listOfNotNull(t.films.takeIf { it > 0 }?.let { "%,d movies".format(it) }, t.series.takeIf { it > 0 }?.let { "%,d series".format(it) }).joinToString("\n")
             tiles.addView(SearchUi.tile(this, t.name, note, tones[i % tones.size], t.posters, width = tileW) {}.apply { tag = "genre:${t.name}"; setOnClickListener { v -> openGenre(v, t.name, t.films, t.series) } })
         }
         // On TV now (approved B): the page opened on programmes.
@@ -749,15 +749,34 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun showSkeleton() {
+        val d = resources.displayMetrics.density
         body.removeAllViews()
-        filters.visibility = View.GONE
-        body.addView(SearchUi.rowTitle(this, "Looking…"))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
-        repeat(6) {
-            row.addView(View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(0x14FFFFFF) } },
-                LinearLayout.LayoutParams(dp(120), dp(180)).apply { rightMargin = dp(14) })
+        // The filter pills, dim, where they will be (approved 2 Dec).
+        val pills = FlowRow(this)
+        for (f in Filter.values()) pills.addView(Glint.pill(this, if (f == Filter.ALL) "All" else f.label).apply { alpha = 0.45f; isFocusable = false }, gap())
+        filters.removeAllViews()
+        filters.addView(pills, matchWrap().apply { topMargin = dp(14) })
+        filters.visibility = View.VISIBLE
+        // The top result's card from three letters on: fewer rarely have one, and it would vanish again.
+        if (query.text.toString().trim().length >= 3) body.addView(FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xFF11141C.toInt()); setStroke(dp(1), 0x1AFFFFFF) }
+            val right = resources.displayMetrics.widthPixels / d - 48 * 2 - 28 - 110
+            addView(View(this@SearchActivity).apply {
+                background = SkeletonShapes(d, listOf(floatArrayOf(28f, 26f, 130f, 13f, 6f), floatArrayOf(28f, 50f, 380f, 34f, 10f),
+                    floatArrayOf(28f, 98f, 72f, 25f, 12f), floatArrayOf(108f, 98f, 52f, 25f, 12f), floatArrayOf(168f, 98f, 64f, 25f, 12f),
+                    floatArrayOf(28f, 144f, 100f, 40f, 20f), floatArrayOf(140f, 144f, 92f, 40f, 20f), floatArrayOf(right, 22f, 110f, 165f, 10f)))
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }, matchWrap().apply { height = dp(209); topMargin = dp(14) })
+        // A film row and a series row: each poster with its name and its year.
+        for (name in listOf("Movies", "Series")) {
+            body.addView(SearchUi.rowTitle(this, name))
+            body.addView(View(this).apply {
+                background = SkeletonShapes(d, (0..8).flatMap { i ->
+                    val x = 6f + i * 136f
+                    listOf(floatArrayOf(x, 14f, 120f, 180f, 10f), floatArrayOf(x, 206f, 100f, 12f, 6f), floatArrayOf(x, 226f, 60f, 11f, 5f))
+                })
+            }, matchWrap().apply { height = dp(246) })
         }
-        body.addView(row)
     }
 
     // ---- The results ----
@@ -876,7 +895,7 @@ class SearchActivity : AppCompatActivity() {
         val name = runCatching { Versions.shownName(item) }.getOrDefault(item.name)
         vh.title.text = SearchUi.marked(name, text, SearchUi.TEXT)
         val year = facts["${item.type.name}:${item.id}"]?.year?.takeIf { it > 0 }
-        vh.subtitle.text = listOfNotNull(year?.toString(), if (item.type == ContentType.SERIES) "Series" else "Film").joinToString("  ·  ")
+        vh.subtitle.text = listOfNotNull(year?.toString(), if (item.type == ContentType.SERIES) "Series" else "Movie").joinToString("  ·  ")
         val v = vh.itemView
         val watched = item.type == ContentType.MOVIE && WorkKeys.watched(marksWatched, "movie_${item.id}")
         val started = if (!watched) marksStarted[item.id] else null
@@ -1032,7 +1051,8 @@ class SearchActivity : AppCompatActivity() {
 
     private fun toggleFavourite(item: StreamItem) {
         val added = prefs.toggleFavorite(item)
-        showToast(this, if (added) "Added ${Versions.shownName(item)} to Favourites" else "Removed ${Versions.shownName(item)} from Favourites", Toast.LENGTH_SHORT)
+        val list = if (item.type == ContentType.LIVE) "Favourites" else "My list"
+        showToast(this, if (added) "Added ${Versions.shownName(item)} to $list" else "Removed ${Versions.shownName(item)} from $list", Toast.LENGTH_SHORT)
     }
 
     private fun open(item: StreamItem, play: Boolean = false) {
@@ -1174,7 +1194,7 @@ class SearchActivity : AppCompatActivity() {
         micPill?.text = if (on) "Listening" else "Speak"
         micPill?.post { if (currentFocus == null || currentFocus === window.decorView) micPill?.requestFocus() }
         findViewById<View>(R.id.voice_bars).visibility = if (on) View.VISIBLE else View.GONE
-        query.hint = if (on) "Listening… speak in Arabic or English" else if (fromGuide) "Programmes on TV" else "Films, series, channels, programmes, people"
+        query.hint = if (on) "Listening… speak in Arabic or English" else if (fromGuide) "Programmes on TV" else "Movies, series, channels, programmes, people"
         if (on) showLevel(0f)
     }
 

@@ -53,7 +53,8 @@ object PhonePanel {
             override fun onActivityDestroyed(a: Activity) {}
         })
         // Phones already joined can connect as long as the app runs.
-        if (phones().isNotEmpty()) ensureRunning()
+        // (Read off the screen's thread: StrictMode, 2 Dec.)
+        Thread({ if (runCatching { phones().isNotEmpty() }.getOrDefault(false)) main.post { ensureRunning() } }, "phone-init").apply { isDaemon = true }.start()
     }
 
     /** The panel's fixed address part (so remembered phones keep working). */
@@ -261,7 +262,7 @@ object PhonePanel {
         val type = runCatching { ContentType.valueOf(typeName) }.getOrNull() ?: return false
         val item = Session.streamCache["${type.name}:__all__"]?.firstOrNull { it.id == id } ?: return false
         if (current?.get() == null) return false
-        savePhone(phoneId, did = "${if (now) "played" else "opened"} “${Versions.shownName(item).take(40)}”")
+        savePhone(phoneId, did = "${if (now) "played" else "opened"} \"${Versions.shownName(item).take(40)}\"")
         main.post {
             val ctx = current?.get() ?: return@post
             val api = Session.api(ctx) ?: return@post

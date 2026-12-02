@@ -3,8 +3,10 @@ name: 3 Night Tests
 # The long tests, once a night, on pretend Android TVs, against a made-up playlist (20,500 films and
 # 7,200 series, none of them real: qa/server/big_playlist.py). One pretend TV at a time:
 #   Screens    Home, Movies and Series walked with the remote keys, then the data check
-#   Speed      start time, smoothness frame by frame, memory (red on a crash or memory over the limit)
+#   Speed      start time, smoothness frame by frame, memory (red on memory over the limit)
+#   Long Run   hours of use, last in the night: memory, speed and storage at the end against the start
 #   Small TV   the Screens walk again on a TV with 1.5 GB of memory, as many family TVs have
+# Every run is red on a failed check, a crash, a freeze (not responding) or the TV closing the app.
 # They run only if the Test branch changed in the last day, or when started by hand. Results are on
 # the run's Summary page; pictures and videos are kept with the run for a week. Nothing is written
 # to the repository. GUIDE.md explains every workflow.
@@ -16,7 +18,7 @@ on:
       tests:
         description: 'Which tests'
         type: choice
-        options: [All, Screens, Speed, Small TV]
+        options: [All, Screens, Speed, Small TV, Long Run]
         default: All
 
 permissions:
@@ -33,7 +35,7 @@ jobs:
     outputs:
       run: ${{ steps.look.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: Test
       - id: look
@@ -49,15 +51,16 @@ jobs:
     needs: changed
     if: needs.changed.outputs.run == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
         include:
-          - { name: Screens, mode: screens, ram: 4096M, pick: Screens }
-          - { name: Speed, mode: perf, ram: 4096M, pick: Speed }
-          - { name: Small TV, mode: screens, ram: 1536M, pick: Small TV }
+          - { name: Screens, mode: screens, ram: 4096M, pick: Screens, minutes: 90 }
+          - { name: Speed, mode: perf, ram: 4096M, pick: Speed, minutes: 90 }
+          - { name: Small TV, mode: screens, ram: 1536M, pick: Small TV, minutes: 90 }
+          - { name: Long Run, mode: long, ram: 2048M, pick: Long Run, minutes: 240 }
     steps:
       - name: Wanted Tonight
         id: want
@@ -65,18 +68,18 @@ jobs:
           pick="${{ inputs.tests }}"
           if [ -z "$pick" ] || [ "$pick" = "All" ] || [ "$pick" = "${{ matrix.pick }}" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.want.outputs.go == 'yes'
         with:
           ref: Test
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         if: steps.want.outputs.go == 'yes'
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         if: steps.want.outputs.go == 'yes'
 
       - name: Build The Test App
@@ -126,18 +129,18 @@ jobs:
             if command -v convert >/dev/null 2>&1; then convert "$f" -resize 1280x -quality 82 "pictures/$b.jpg"; else cp "$f" pictures/; fi
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.want.outputs.go == 'yes'
         with:
-          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick }}-Pictures
+          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick == 'Long Run' && 'Long-Run' || matrix.pick }}-Pictures
           path: pictures
           retention-days: 7
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.want.outputs.go == 'yes'
         with:
-          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick }}-Everything
+          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick == 'Long Run' && 'Long-Run' || matrix.pick }}-Everything
           path: |
             qa-out
             qa-server.log

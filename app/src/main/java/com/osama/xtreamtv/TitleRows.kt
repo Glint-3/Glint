@@ -164,6 +164,18 @@ object TitleRows {
         return null
     }
 
+    /** The award pill's words: "Winner of 2 Oscars", "Oscar · Best Visual Effects", "BAFTA winner"; null without a win. */
+    fun awardPill(awards: String?): String? {
+        val line = awardsLine(awards) ?: return null
+        val m = Regex("^Won (\\d+) (.+?)(?:  \u00b7  (.+))?$").find(line) ?: return null
+        val (n, prize, what) = m.destructured
+        return when {
+            n != "1" -> "Winner of $n $prize"
+            what.isEmpty() -> "$prize winner"
+            else -> "$prize  \u00b7  " + (if (Regex("(?i)\\bbest\\b").containsMatchIn(awards.orEmpty()) && !what.startsWith("Best", true)) "Best " else "") + what
+        }
+    }
+
     /** The character under an actor, said short: "Tyrion 'The Halfman' Lannister / ..." -> "Tyrion Lannister". */
     fun characterShort(character: String?): String {
         val c = character?.substringBefore(" / ")?.trim().orEmpty()

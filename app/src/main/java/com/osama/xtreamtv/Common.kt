@@ -71,7 +71,7 @@ class Prefs(context: Context) {
             "continue" to "Continue watching",
             "picked" to "Picked for you",
             "trending" to "Top 10 this week",
-            "favorites" to "Favourites",
+            "favorites" to "My list",
             "top_movies" to "Top rated movies",
             "top_series" to "Top rated series",
             "channels" to "Favourite channels",
@@ -1189,9 +1189,9 @@ fun confirmRemoveProgress(activity: Activity, prefs: Prefs, item: StreamItem, on
 
 /** Home's Favorites row: long-press asks before removing a title from favorites. */
 fun confirmRemoveFavorite(activity: Activity, prefs: Prefs, item: StreamItem, onRemoved: () -> Unit) {
-    GlintWindow.confirm(activity, "Remove from Favourites?", item.name, "Remove", danger = true, keep = "Keep") {
+    GlintWindow.confirm(activity, "Remove from My list?", item.name, "Remove", danger = true, keep = "Keep") {
         if (prefs.isFavorite(item)) prefs.toggleFavorite(item)
-        showToast(activity, "Removed ${item.name} from Favourites", android.widget.Toast.LENGTH_SHORT)
+        showToast(activity, "Removed ${item.name} from My list", android.widget.Toast.LENGTH_SHORT)
         onRemoved()
     }
 }
@@ -1896,5 +1896,5 @@ object FavouriteHold {
 
     /** The words after a hold: added, or removed with the way back. */
     fun said(name: String, added: Boolean): String =
-        if (added) "Added $name to Favourites" else "Removed $name from Favourites  ·  hold OK again to put it back"
+        if (added) "Added $name to My list" else "Removed $name from My list  ·  hold OK again to put it back"
 }

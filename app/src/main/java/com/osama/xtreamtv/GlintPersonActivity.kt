@@ -185,7 +185,7 @@ class GlintPersonActivity : AppCompatActivity() {
             val person = person()
             if (person == null) {
                 showChips(null, null)
-                showNote(if (Tmdb.hasKey) "TMDB can't be asked now. Try again later." else "Add a TMDB key in Settings to see their titles.")
+                showNote(if (Tmdb.hasKey) "TMDB can't be asked now. Try again in a moment." else "Add a TMDB key in Settings to see their titles.")
                 return@launch
             }
             if (cardPhoto == null) showPhoto(Tmdb.photoUrl(person.photo))

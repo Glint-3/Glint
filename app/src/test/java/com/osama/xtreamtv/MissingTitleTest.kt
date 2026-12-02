@@ -21,7 +21,7 @@ class MissingTitleTest {
     }
 
     @Test fun chipsAsDrawn() {
-        assertEquals(listOf("Series", "English", "Action & Adventure", "2022", "2 seasons"),
+        assertEquals(listOf("Series", "2022", "Action & Adventure", "2 seasons"),
             MissingTitle.chips(true, "English", "Action & Adventure, Drama", 2022, 2, 0))
         assertEquals(listOf("Movie", "1972", "2h 55m"), MissingTitle.chips(false, null, null, 1972, 0, 175))
         assertEquals(listOf("Series", "1 season"), MissingTitle.chips(true, "", " ", 0, 1, 50))

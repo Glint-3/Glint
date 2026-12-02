@@ -19,7 +19,7 @@ They are numbered so they always appear in the same order.
 |---|---|---|---|
 | **1 Check** | After every push | Looks for anything private, checks every screen works with the remote, runs the unit tests | About 5 minutes |
 | **2 Test Build** | After every push to Test | Builds the test app, to prove it still builds | About 5 minutes |
-| **3 Night Tests** | Once a night, only if Test changed that day | Walks the app on pretend TVs: screens, speed, and a small TV with little memory | 1 to 2 hours |
+| **3 Night Tests** | Once a night, only if Test changed that day | Walks the app on pretend TVs: screens, speed, a small TV with little memory, and a long run of hours | 4 to 5 hours |
 | **4 Release** | Only by hand, at a release | Builds the signed app and publishes the release | About 10 minutes |
 
 ## Where To Look

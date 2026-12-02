@@ -14,6 +14,12 @@ What it measures (Glint test app only; it moves around, it changes nothing):
                 took longer than 100 ms; 16.7 ms is a smooth frame, 34 ms one skipped)
   memory        dumpsys meminfo TOTAL after each part, the highest is the one that counts
 
+  --night       GitHub's pretend TV draws without a graphics chip, so there the frames are only
+                written down, never warned about (smoothness is judged on the real TV)
+
+Memory is read all through the run (every few seconds, except while a start or a page opening is
+being timed) and the highest is told with the screen and the step it happened on.
+
 Only gross problems FAIL (exit code 1): the app crashed or closed, or memory over 400 MB.
 The rest are WARN lines (an emulator on a shared machine without a graphics card is slow and
 uneven: its numbers are for comparing runs, not for judging the TV).
@@ -25,6 +31,7 @@ import re
 import statistics
 import subprocess
 import sys
+import threading
 import time
 
 PKG = "com.osama.xtreamtv.glinttest"
@@ -34,6 +41,7 @@ OUT = os.environ.get("GLINT_OUT") or os.path.join(os.path.dirname(os.path.abspat
 os.makedirs(OUT, exist_ok=True)
 args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.isdigit()]
 serial = args[0] if args else None
+NIGHT = "--night" in sys.argv
 STARTS = int(sys.argv[sys.argv.index("--starts") + 1]) if "--starts" in sys.argv else 3
 
 # Gross limits (FAIL) and the warning lines (WARN). Emulator numbers: generous on purpose.
@@ -101,10 +109,46 @@ def crashed():
     return [l for l in out.splitlines() if PKG in l or "FATAL EXCEPTION" in l]
 
 
-def memory(where):
+PARTS = ("Java Heap", "Native Heap", "Code", "Stack", "Graphics", "Private Other", "System")
+timing = threading.Event()   # set while a start or a page opening is timed: memory is not read then
+sampling = threading.Event()
+reading = threading.Lock()
+step_now = ["the start"]
+samples = []
+
+
+def read_memory():
+    """(MB, the parts in MB) of the app now, or (None, {})."""
     out = adb("shell", "dumpsys", "meminfo", PKG)
-    m = re.search(r"TOTAL PSS:\s+(\d+)", out) or re.search(r"^\s*TOTAL\s+(\d+)", out, re.M)
-    mb = round(int(m.group(1)) / 1024) if m else None
+    m = re.search(r"TOTAL PSS:\s+(\d+)", out) or re.search(r"^\s*TOTAL:?\s+(\d+)", out, re.M)
+    parts = {}
+    for name in PARTS:
+        p = re.search(r"^\s*%s:\s+(\d+)" % name, out, re.M)
+        if p:
+            parts[name] = round(int(p.group(1)) / 1024)
+    return (round(int(m.group(1)) / 1024) if m else None), parts
+
+
+def sample():
+    with reading:
+        mb, parts = read_memory()
+        if mb:
+            samples.append({"mb": mb, "step": step_now[0], "screen": g.front() or "?", "parts": parts})
+        return mb
+
+
+def sampler():
+    while sampling.is_set():
+        if not timing.is_set():
+            try:
+                sample()
+            except Exception:  # a reading that fails is only a missing reading
+                pass
+        time.sleep(5)
+
+
+def memory(where):
+    mb = sample()
     data["memory"][where] = mb
     say("   memory %-22s %s MB" % (where, mb if mb is not None else "?"))
     return mb
@@ -150,7 +194,7 @@ def frames_read(where):
         where, r["frames"], r["over34_pct"], r["over50_pct"], r["over100"], r["p50_ms"], r["p90_ms"], r["p99_ms"], r["worst_recent_ms"]))
     if total == 0:
         warn("%s: no frames were counted (gfxinfo said nothing)" % where)
-    else:
+    elif not NIGHT:
         if r["over34_pct"] > WARN["over34"]:
             warn("%s: %.1f%% of frames slower than 34 ms (warns above %s%%)" % (where, r["over34_pct"], WARN["over34"]))
         if r["over50_pct"] > WARN["over50"]:
@@ -180,6 +224,10 @@ def launch_component():
 
 def start(label, timeout):
     """Closes the app, opens it, waits for Home shown whole. (launch ms, home ms, wall ms)."""
+    step_now[0] = label
+    timing.set()
+    with reading:  # a memory reading under way ends first
+        pass
     adb("shell", "am", "force-stop", PKG)
     time.sleep(1.5)
     adb("logcat", "-c")
@@ -191,6 +239,7 @@ def start(label, timeout):
     m = re.search(r"TotalTime:\s*(\d+)", out)
     launch = int(m.group(1)) if m else None
     home = speed(r"GlintSpeed[^:]*: home (\d+)", timeout)
+    timing.clear()
     wall = int((time.time() - t0) * 1000) if home is not None else None
     say("   %-14s launch %s ms, Home shown whole %s ms after it started (about %s ms on the clock)" % (label, launch, home, wall))
     return launch, home, wall
@@ -223,10 +272,15 @@ def open_page(kind, label):
     if not to_tile("tile_" + kind):
         warn("%s: the %s tile on Home was not reached" % (label, kind))
         return None
+    step_now[0] = label
+    timing.set()
+    with reading:
+        pass
     adb("logcat", "-c")
     frames_reset()
     key(OK, 0.2)
     ms = speed(r"catalog %s highlight on the first row (\d+) ms" % want, 90)
+    timing.clear()
     say("   %-22s the highlight on the first row %s ms after the page opened" % (label, ms))
     time.sleep(3 * SLOW)
     return ms
@@ -241,12 +295,14 @@ def back_home():
 
 
 def scroll(kind):
+    step_now[0] = "%s, 20 rows down" % kind
     frames_reset()
     keys(DOWN, 20)
     time.sleep(2)
     frames_read("%s, 20 rows down" % kind)
     keys(UP, 3)
     time.sleep(1.5)
+    step_now[0] = "%s, along a row" % kind
     frames_reset()
     keys(RIGHT, 20)
     time.sleep(2)
@@ -267,6 +323,8 @@ def main():
         print("FAIL Glint test is not installed on this device")
         return 1
     adb("logcat", "-b", "crash", "-c")
+    sampling.set()
+    threading.Thread(target=sampler, daemon=True).start()
     say("## Glint speed and smoothness")
 
     if "--first" in sys.argv:
@@ -328,13 +386,22 @@ def main():
 
 
 def finish():
-    mem = [v for v in data["memory"].values() if v]
-    top = max(mem) if mem else None
-    data["memory_max_mb"] = top
-    if top is not None and top > MEMORY_FAIL_MB:
-        fail("memory reached %d MB (the limit is %d MB)" % (top, MEMORY_FAIL_MB))
-    elif top is not None and top > WARN["memory_mb"]:
-        warn("memory reached %d MB (warns above %d MB)" % (top, WARN["memory_mb"]))
+    sampling.clear()
+    with reading:
+        peak = max(samples, key=lambda x: x["mb"]) if samples else None
+    top = peak["mb"] if peak else None
+    data["memory_max_mb"], data["memory_peak"], data["memory_samples"] = top, peak, samples
+    where = ""
+    if peak:
+        where = " on %s, during: %s" % (peak["screen"], peak["step"])
+        say("   memory, highest of %d readings: %d MB%s (%s)" % (
+            len(samples), top, where, ", ".join("%s %d" % (k, v) for k, v in sorted(peak["parts"].items(), key=lambda x: -x[1]))))
+    if top is None:
+        fail("memory could not be read at all")
+    elif top > MEMORY_FAIL_MB:
+        fail("memory reached %d MB%s (the limit is %d MB)" % (top, where, MEMORY_FAIL_MB))
+    elif top > WARN["memory_mb"]:
+        warn("memory reached %d MB%s (warns above %d MB)" % (top, where, WARN["memory_mb"]))
     c = crashed()
     if c and not any("crash" in x for x in gross):
         fail("a crash was logged: %s" % c[0][:200])
@@ -365,6 +432,13 @@ def perf_table():
     rows.append("| Series: highlight on the first row | %s |" % v(data.get("series_first_rows_ms")))
     rows.append("| Page switch Home to Movies (second time) | %s |" % v(data.get("switch_ms")))
     rows.append("| Memory, highest | %s |" % v(data.get("memory_max_mb"), " MB"))
+    peak = data.get("memory_peak")
+    if peak:
+        rows.append("| ...on this screen | %s |" % peak["screen"])
+        rows.append("| ...during | %s |" % peak["step"])
+        rows.append("| ...made of | %s |" % ", ".join("%s %d MB" % (k, v) for k, v in sorted(peak["parts"].items(), key=lambda x: -x[1])))
+    if NIGHT:
+        rows += ["", "Frames (a pretend TV draws without a graphics chip: written down for later, never a warning; smoothness is judged on the real TV):"]
     rows += ["", "| Frames | Frames drawn | Slower than 34 ms | Slower than 50 ms | Over 100 ms | Middle | 9 in 10 under |", "|---|---|---|---|---|---|---|"]
     for where, r in data["scroll"].items():
         rows.append("| %s | %d | %.1f%% | %.1f%% | %d | %s | %s |" % (where, r["frames"], r["over34_pct"], r["over50_pct"], r["over100"], v(r["p50_ms"]), v(r["p90_ms"])))

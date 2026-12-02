@@ -1194,7 +1194,7 @@ class DetailsActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showMessage("Couldn't load episodes.\n${e.message ?: ""}")
+                showMessage("Couldn't load episodes.\n${Problem.words(this@DetailsActivity, e)}")
             }
             progress.visibility = View.GONE
         }

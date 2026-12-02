@@ -653,7 +653,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
                 throw e
             } catch (e: Exception) {
                 showLoading(false)
-                showMessage("Couldn't load categories.\n${e.message ?: ""}")
+                showMessage("Couldn't load categories.\n${Problem.words(this@BrowseActivity, e)}")
             }
         }
     }
@@ -820,7 +820,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
             } catch (e: Exception) {
                 showLoading(false)
                 allItems = emptyList()
-                showMessage("Couldn't load this category.\n${e.message ?: ""}")
+                showMessage("Couldn't load this category.\n${Problem.words(this@BrowseActivity, e)}")
             }
         }
     }

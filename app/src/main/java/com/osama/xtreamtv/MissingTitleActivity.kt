@@ -250,10 +250,20 @@ class MissingTitleActivity : AppCompatActivity() {
     private fun drawChips() {
         val list = chips ?: return
         val row = findViewById<ViewGroup>(R.id.hero_chips).getChildAt(0) as? ViewGroup ?: return
-        if (row.childCount == list.size && (0 until row.childCount).all { row.getChildAt(it).tag == CHIP_TAG }) return
+        // The same words with dots as every hero (2 Dec), in one view.
+        val words = list.joinToString("   \u00b7   ")
+        if (row.childCount == 1 && row.getChildAt(0).tag == CHIP_TAG && (row.getChildAt(0) as? TextView)?.text?.toString() == words) return
         row.removeAllViews()
-        for ((i, c) in list.withIndex()) row.addView(Glint.chip(this, c, bright = i == 0).apply { tag = CHIP_TAG },
-            ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6); bottomMargin = dp(4) })
+        row.addView(TextView(this).apply {
+            tag = CHIP_TAG
+            text = words
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label) * 1.1f)
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(this@MissingTitleActivity, R.font.glint_sans_regular)
+            includeFontPadding = false
+            maxLines = 1
+            setTextColor(0xFFC9CFDB.toInt())
+            setPadding(0, dp(4), 0, dp(4))
+        }, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
     }
 
     private fun showChips() {

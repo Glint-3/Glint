@@ -655,7 +655,7 @@ class TitleActivity : AppCompatActivity() {
         if (other != null) {
             // Said only when the viewer's own pick could not be given: a problem the page solved by
             // itself as it opened is not announced (owner, 22 Nov: nothing was pressed, nothing is wrong).
-            if (viewerPicked) showToast(this, "That copy is not answering. Showing another copy.", android.widget.Toast.LENGTH_SHORT)
+            if (viewerPicked) showToast(this, "That version isn't answering. Showing another version.", android.widget.Toast.LENGTH_SHORT)
             if (::quick.isInitialized && copyList == null) showQuick(keepFocus = true)
         }
         viewerPicked = false
@@ -685,7 +685,7 @@ class TitleActivity : AppCompatActivity() {
     // read as both at once): "Audio: English (original)", "Subtitles: Arabic". The list under it
     // holds everything there is.
 
-    private enum class Axis(val word: String) { AUDIO("Audio"), EDITION("Version"), QUALITY("Quality"), SUBTITLES("Subtitles") }
+    private enum class Axis(val word: String) { AUDIO("Sound"), EDITION("Version"), QUALITY("Quality"), SUBTITLES("Subtitles") }
 
     /** The film's own language ([ChoiceSource.own]). */
     private fun ownLanguage(set: Versions.CopySet): String? = ChoiceSource.own(this, set)
@@ -850,7 +850,7 @@ class TitleActivity : AppCompatActivity() {
             down?.setTintList(pill.textColors)
             pill.compoundDrawablesRelative.let { d -> pill.setCompoundDrawablesRelative(d[0], null, down, null) }
             pill.tag = Axis.AUDIO
-            pill.contentDescription = "Audio and subtitles: $text"
+            pill.contentDescription = "Sound and subtitles: $text"
             pill.setOnClickListener { openChoice(Axis.AUDIO, pill) }
             quick.addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -927,7 +927,7 @@ class TitleActivity : AppCompatActivity() {
             return
         }
         pill.text = text
-        pill.contentDescription = "Audio and subtitles: $text"
+        pill.contentDescription = "Sound and subtitles: $text"
         refilling = true
         soundPanel.refill(column + value)
         refilling = false
@@ -988,10 +988,15 @@ class TitleActivity : AppCompatActivity() {
     // ---- Scores in words (tp-movie-first): "8.7 IMDb   73% critics   Won 1 Oscar" ----
 
     private var scoresText: CharSequence? = null
+    private var hasScores = false
 
     private fun showScores() {
         lifecycleScope.launch {
-            val awards = withContext(Dispatchers.IO) { runCatching { RatingsExtras.forTitle(item.type, item.ratingId ?: item.id)?.awards }.getOrNull() }
+            // Debug builds only: "8.1|93|Won 2 Oscars" from the computer (adb shell setprop debug.glint.scores ...), for looking at the line.
+            val told = if (!BuildConfig.DEBUG) null else withContext(Dispatchers.IO) {
+                runCatching { Runtime.getRuntime().exec(arrayOf("getprop", "debug.glint.scores")).inputStream.bufferedReader().readText().trim().split('|').takeIf { it.size == 3 } }.getOrNull()
+            }
+            val awards = told?.get(2) ?: withContext(Dispatchers.IO) { runCatching { RatingsExtras.forTitle(item.type, item.ratingId ?: item.id)?.awards }.getOrNull() }
             val s = Ratings.known(item.type, item.ratingId ?: item.id)
             val line = android.text.SpannableStringBuilder()
             fun number(text: String, color: Int) {
@@ -1006,17 +1011,20 @@ class TitleActivity : AppCompatActivity() {
                 line.setSpan(android.text.style.ForegroundColorSpan(color), at, line.length, 0)
                 line.setSpan(android.text.style.AbsoluteSizeSpan(16, true), at, line.length, 0)
             }
-            s?.imdb?.let { number(it, 0xFFF5C518.toInt()); word(" IMDb") }
-            s?.tomatoes?.let { if (line.isNotEmpty()) word("      "); number("$it%", 0xFFFA5B4B.toInt()); word(" critics") }
-            // The awards in quiet champagne words, only when there are some ("Won 1 Oscar").
-            TitleRows.awardsLine(awards)?.let {
-                if (line.isNotEmpty()) word("      ")
-                word(it, 0xFFE8D3A2.toInt())
-            }
+            (told?.get(0)?.ifEmpty { null } ?: s?.imdb)?.let { number(it, 0xFFF5C518.toInt()); word(" IMDb") }
+            (told?.get(1)?.ifEmpty { null } ?: s?.tomatoes)?.let { if (line.isNotEmpty()) word("      "); number("$it%", 0xFFFA5B4B.toInt()); word(" critics") }
+            // The biggest prize in its champagne pill, only when there is one (approved 2 Dec).
+            val prize = TitleRows.awardPill(awards)
+            val box = findViewById<android.widget.FrameLayout>(R.id.title_award)
+            box.removeAllViews()
+            if (prize != null) box.addView(Glint.awardChip(this@TitleActivity, prize))
+            box.visibility = if (prize != null) View.VISIBLE else View.GONE
             val view = findViewById<TextView>(R.id.title_scores)
             scoresText = line.takeIf { it.isNotEmpty() }
+            hasScores = scoresText != null || prize != null
             view.text = line
-            view.visibility = if (scoresText != null && !folded) View.VISIBLE else View.GONE
+            view.visibility = if (scoresText != null) View.VISIBLE else View.GONE
+            findViewById<View>(R.id.title_scores_row).visibility = if (hasScores && !folded) View.VISIBLE else View.GONE
         }
     }
 
@@ -1484,7 +1492,7 @@ class TitleActivity : AppCompatActivity() {
     private var smallLineWas: Int? = null
 
     /** The parts of the top that fold away while the highlight is in the rows. */
-    private fun foldingParts(): List<View> = listOf(R.id.title_scores, R.id.hero_chips, R.id.hero_story, R.id.title_buttons, R.id.title_progress).map { findViewById(it) }
+    private fun foldingParts(): List<View> = listOf(R.id.title_scores_row, R.id.hero_chips, R.id.hero_story, R.id.title_buttons, R.id.title_progress).map { findViewById(it) }
 
     private fun fold(on: Boolean) {
         if (folded == on) return
@@ -1492,7 +1500,7 @@ class TitleActivity : AppCompatActivity() {
         val page = findViewById<ViewGroup>(R.id.title_page)
         android.transition.TransitionManager.beginDelayedTransition(page, android.transition.AutoTransition().setDuration(220))
         for (v in foldingParts()) {
-            if (v.id == R.id.title_scores && scoresText == null) continue
+            if (v.id == R.id.title_scores_row && !hasScores) continue
             // The line under Continue keeps its own rule when shown again (shown, or its place kept).
             if (v.id == R.id.title_progress) { if (on) v.visibility = View.GONE else showProgressLine(); continue }
             v.visibility = if (on) View.GONE else View.VISIBLE

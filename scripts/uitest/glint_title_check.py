@@ -132,8 +132,8 @@ def choices():
     out = []
     for n in Screen().nodes():
         d = n.get("content-desc", "")
-        if d.startswith("Audio and subtitles: "):
-            out.append(d[len("Audio and subtitles: "):])
+        if d.startswith("Sound and subtitles: "):
+            out.append(d[len("Sound and subtitles: "):])
     return out
 
 
@@ -237,7 +237,7 @@ def series():
 def on_pill():
     s = Screen()
     f = s.focused()
-    return f is not None and f.get("content-desc", "").startswith("Audio and subtitles: ")
+    return f is not None and f.get("content-desc", "").startswith("Sound and subtitles: ")
 
 
 def pill():

@@ -141,7 +141,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
                 api?.clearListCache()
                 Session.streamCache.clear()
                 Session.categoryCache.clear()
-                showToast(activity, "Lists will reload from the server", android.widget.Toast.LENGTH_SHORT)
+                showToast(activity, "Lists will reload from the provider", android.widget.Toast.LENGTH_SHORT)
             }
             override fun openGuide() {
                 val api = api ?: return

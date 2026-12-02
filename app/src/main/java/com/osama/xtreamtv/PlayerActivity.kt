@@ -1136,9 +1136,9 @@ class PlayerActivity : AppCompatActivity() {
                     startVod()
                 }
                 probe != null && probe.isHtml ->
-                    showPlaybackError("The server sent a web page instead of the video (HTTP ${probe.code}).")
+                    showPlaybackError("The provider sent a web page instead of the video (HTTP ${probe.code}).")
                 probe != null && probe.code !in 200..299 ->
-                    showPlaybackError("The server refused the stream (HTTP ${probe.code}).")
+                    showPlaybackError("The provider refused the stream (HTTP ${probe.code}).")
                 else -> {
                     val fallback = fallbackUrl
                     if (isLive && !triedFallback && fallback != null) {
@@ -1187,24 +1187,23 @@ class PlayerActivity : AppCompatActivity() {
         progress.visibility = View.GONE
         val what = if (isLive) "This channel can't be played right now." else "This video can't be played."
         val hint = (if (retrying) "\nTrying again every 10 seconds." else "") + if (isLive) "\n\nPress Up/Down to change channel." else ""
-        errorView.text = "$what\n$reason$hint" + if (Diag.enabled) "\n\nPress OK to mark this for Claude." else ""
+        errorView.text = "$what\n$reason$hint" + if (Diag.enabled) "\n\nPress OK to add this to the problem report." else ""
         errorView.visibility = View.VISIBLE
         if (!isLive) controls.hide()
     }
 
     private fun describe(error: PlaybackException): String {
-        val cause = error.cause?.message
         return when (error.errorCode) {
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The server refused the stream ($cause)."
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The provider refused the stream."
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Network connection failed."
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> if (Net.online(this)) "The provider isn't answering." else "No internet on this TV. Check the Wi-Fi."
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
             PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "The stream format isn't supported."
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
             PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "This TV can't decode the video format."
-            else -> "${error.errorCodeName}${cause?.let { ": $it" } ?: ""}"
+            else -> "Something went wrong while playing it."
         }
     }
 
@@ -1383,7 +1382,7 @@ class PlayerActivity : AppCompatActivity() {
         val line = CopyChoice.versionLines(copies, own).firstOrNull { it.value == next.id }?.let { listOfNotNull(it.label, it.badge).joinToString("  \u00b7  ") }
             ?: Versions.qualityLabel(next.height)
         progress.visibility = View.GONE
-        notePill.show("This copy did not play", "Trying " + (line ?: "another version") + "\u2026")
+        notePill.show("This version didn't play", "Trying " + (line ?: "another version") + "\u2026")
         Diag.log("play", "a copy did not play; trying another (${triedCopies.size} tried)")
         playerView.postDelayed({ if (!isFinishing) switchTo(copy, sound, subs) }, 1_200)
         return true
@@ -1391,11 +1390,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun plainReason(error: PlaybackException): String = when (error.errorCode) {
         PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_TIMEOUT -> "The provider did not answer."
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_TIMEOUT -> "The provider isn't answering."
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
-        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "The player cannot read this file."
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "The player can't read this file."
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "This TV cannot play this file's picture."
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "This TV can't play this file's picture."
         else -> "Something went wrong while playing it."
     }
 
@@ -1405,7 +1404,7 @@ class PlayerActivity : AppCompatActivity() {
         notePill.hide()
         errorView.visibility = View.GONE
         if (::controls.isInitialized) controls.hide()
-        val kind = if (episodes.isNotEmpty()) "This episode" else "This film"
+        val kind = if (episodes.isNotEmpty()) "This episode" else "This movie"
         val line = if (triedCopies.size > 1) "Every version was tried. $reason" else reason
         val buttons = mutableListOf(
             NoteCard.Button("Try again", main = true) {
@@ -1453,7 +1452,7 @@ class PlayerActivity : AppCompatActivity() {
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintPlayer", "slow connection: no other version with the same sound")
             return
         }
-        val lowLabel = Versions.qualityLabel(pick.height) ?: "another copy"
+        val lowLabel = Versions.qualityLabel(pick.height) ?: "another version"
         // The other copy may be the same quality (only its server differs): the words must not say "720p" twice.
         val sameQuality = pick.height <= 0 || Versions.qualityLabel(pick.height) == nowLabel
         val copy = versions?.copies?.firstOrNull { it.item.id == pick.id } ?: return
@@ -1461,16 +1460,16 @@ class PlayerActivity : AppCompatActivity() {
         val line: CharSequence = if (lower != null) "The video stopped three times." else {
             val lost = if (subs == CopyChoice.OFF) null else "no $subs subtitles"
             val facts = listOfNotNull(Versions.qualityLabel(pick.height), sound).joinToString("  \u00b7  ")
-            val text = "The provider sends this copy too slowly. Another copy may play smoothly.\n$facts" + (lost?.let { "  \u00b7  $it" } ?: "")
+            val text = "The provider sends this version too slowly. Another version may play smoothly.\n$facts" + (lost?.let { "  \u00b7  $it" } ?: "")
             android.text.SpannableString(text).apply {
                 lost?.let { setSpan(android.text.style.ForegroundColorSpan(0xFFF0C37A.toInt()), text.length - it.length, text.length, 0) }
             }
         }
         noteCard.show("slow connection", R.drawable.ic_g_wifi_off, "Slow connection", line, listOf(
-            NoteCard.Button(if (sameQuality) "Switch copy" else "Switch to $lowLabel", main = true) {
+            NoteCard.Button(if (sameQuality) "Switch version" else "Switch to $lowLabel", main = true) {
                 triedCopies.clear(); switchTo(copy, sound, if (lower != null) subs else null)
             },
-            NoteCard.Button(if (sameQuality) "Keep this copy" else "Keep $nowLabel", main = false, ringMs = 20_000) { keepQuality = true },
+            NoteCard.Button(if (sameQuality) "Keep this version" else "Keep $nowLabel", main = false, ringMs = 20_000) { keepQuality = true },
         ), atFoot = true, onBack = { keepQuality = true })
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintPlayer", "slow connection: offered ${if (lower != null) "a lower copy" else "a copy with other subtitles"}")
     }
@@ -1769,7 +1768,7 @@ class PlayerActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_F5 -> { offerLowerCopy(force = true); return true }
             KeyEvent.KEYCODE_F6 -> { notePill.show("Connection lost", "Reconnecting\u2026", 2, VOD_RETRIES); playerView.postDelayed({ notePill.hide() }, 4_000); return true }
             KeyEvent.KEYCODE_F7 -> { player?.playWhenReady = false; askStillWatching(); return true }
-            KeyEvent.KEYCODE_F8 -> { player?.playWhenReady = false; showNothingPlays("The provider did not answer."); return true }
+            KeyEvent.KEYCODE_F8 -> { player?.playWhenReady = false; showNothingPlays("The provider isn't answering."); return true }
         }
         // A card is up (next episode, continue watching): every key is its own.
         if (playCard.isOpen) return playCard.key(event) { super.dispatchKeyEvent(it) }
@@ -4164,7 +4163,7 @@ class PlayerActivity : AppCompatActivity() {
             heights.size == 1 -> "  ·  Picture: one quality (${heights[0]}p)"
             else -> "  ·  Picture: ${heights.size} qualities (${heights.joinToString(", ") { "${it}p" }})"
         }
-        return "Audio: $audio  ·  Subtitles: $text$video"
+        return "Sound: $audio  ·  Subtitles: $text$video"
     }
 
     private fun firstFocusableIn(v: View): View? {
@@ -4509,7 +4508,7 @@ class PlayerActivity : AppCompatActivity() {
                 f.sampleRate.takeIf { it > 0 }?.let { "${it / 1000} kHz" },
                 f.language,
             )
-            lines += "Audio:  " + parts.joinToString("  ·  ")
+            lines += "Sound:  " + parts.joinToString("  ·  ")
         }
         val format = when {
             currentUrl.contains(".m3u8") || vodMimeType == MimeTypes.APPLICATION_M3U8 -> "HLS"
