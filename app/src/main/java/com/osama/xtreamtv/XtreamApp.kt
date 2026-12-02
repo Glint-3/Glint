@@ -47,6 +47,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
         StartSpeed.appCreated()
         StartSpeed.mark("app created")
         StallWatch.start()
+        MemHunt.start()
         // Kept between starts (fd9): Home's saved picture is read now, on a worker thread, while the
         // start screen shows; Home then finds it in memory (it was read on the screen's thread, twice).
         Prefs(this).activeId?.let { HomeSnapshot.readAhead(this, it) }

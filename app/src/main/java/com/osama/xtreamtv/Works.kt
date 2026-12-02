@@ -39,20 +39,20 @@ object Works {
         "name:${item.type.name}:${TextRules.fold(base)}$season|$year"
     }
 
-    private val A_YEAR = Regex("(19|20)\\d{2}")
+    private val A_YEAR = Rx("(19|20)\\d{2}")
     private val ROMANS = mapOf("II" to 2, "III" to 3, "IV" to 4, "V" to 5, "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9, "X" to 10)
     // A Roman number as the last word or before ":" ("Rocky II", "Part II: ..."), never the only word.
-    private val ROMAN = Regex("(?<=\\S\\s)(VIII|VII|III|II|IV|VI|IX|V|X)(?=\\s*(:|$))")
+    private val ROMAN = Rx("(?<=\\S\\s)(VIII|VII|III|II|IV|VI|IX|V|X)(?=\\s*(:|$))")
     private const val AR_ORDINAL = "الأول|الاول|الثاني|الثانى|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر"
     private val ORDINALS = listOf("الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر")
         .withIndex().associate { (i, w) -> TextRules.fold(w) to i + 1 }
     private val SEASONS = listOf(
-        Regex("(?i)[\\s\\-–:,]+(?:season|saison|staffel)\\s*(\\d{1,2})\\s*$"),
-        Regex("(?i)[\\s\\-–:,]+(\\d{1,2})\\s*\\.\\s*sezon\\s*$"),
-        Regex("(?i)[\\s\\-–:,]+sezon\\s*(\\d{1,2})\\s*$"),
-        Regex("[\\s\\-–:,]+[Ss](\\d{1,2})\\s*$"),
-        Regex("[\\s\\-–:,]+(?:الموسم|الجزء)\\s+($AR_ORDINAL|[0-9٠-٩]{1,2})\\s*$"),
-        Regex("[\\s\\-–:,]+[جم]\\s*([0-9٠-٩]{1,2})\\s*$"),
+        Rx("(?i)[\\s\\-–:,]+(?:season|saison|staffel)\\s*(\\d{1,2})\\s*$"),
+        Rx("(?i)[\\s\\-–:,]+(\\d{1,2})\\s*\\.\\s*sezon\\s*$"),
+        Rx("(?i)[\\s\\-–:,]+sezon\\s*(\\d{1,2})\\s*$"),
+        Rx("[\\s\\-–:,]+[Ss](\\d{1,2})\\s*$"),
+        Rx("[\\s\\-–:,]+(?:الموسم|الجزء)\\s+($AR_ORDINAL|[0-9٠-٩]{1,2})\\s*$"),
+        Rx("[\\s\\-–:,]+[جم]\\s*([0-9٠-٩]{1,2})\\s*$"),
     )
 
     /** The work of one title, alone (no other copies to learn from). */
@@ -68,9 +68,23 @@ object Works {
     }
 
     @Volatile private var memo: Triple<List<StreamItem>, RatingsDb.TasteData?, Index>? = null
+    /** A whole list's index, one per kind (a small list made between two askings no longer takes its place). */
+    private val whole = java.util.concurrent.ConcurrentHashMap<ContentType, Triple<List<StreamItem>, RatingsDb.TasteData?, Index>>()
+    private val turns = ContentType.values().associateWith { Any() }
+    private const val WHOLE = 3_000
 
+    /**
+     * The index of [list], kept. A whole list is worked out by one thread at a time: at a start the count, Top rated and
+     * Recently added asked at the same moment, and each went through all the names (memory hunt, 2 Dec).
+     */
     internal fun index(list: List<StreamItem>, d: RatingsDb.TasteData?): Index {
-        memo?.takeIf { it.first === list && it.second === d }?.let { return it.third }
+        val type = list.firstOrNull()?.type
+        if (type == null || list.size < WHOLE) return memo?.takeIf { it.first === list && it.second === d }?.third ?: made(list, d).also { if (list.size > 200) memo = Triple(list, d, it) }
+        fun kept() = whole[type]?.takeIf { it.first === list && it.second === d }?.third
+        return kept() ?: synchronized(turns.getValue(type)) { kept() ?: made(list, d).also { whole[type] = Triple(list, d, it) } }
+    }
+
+    private fun made(list: List<StreamItem>, d: RatingsDb.TasteData?): Index {
         val nameToRef = HashMap<String, String>()
         val refs = java.util.IdentityHashMap<StreamItem, String?>()
         for (item in list) {
@@ -94,7 +108,7 @@ object Works {
             copies.getOrPut(k) { ArrayList(1) }.add(item)
         }
         @Suppress("UNCHECKED_CAST")
-        return Index(keyOf, copies as Map<String, List<StreamItem>>).also { if (list.size > 200) memo = Triple(list, d, it) }
+        return Index(keyOf, copies as Map<String, List<StreamItem>>)
     }
 
     /** One title per work, in the list's order (the first copy met stands for the work). */

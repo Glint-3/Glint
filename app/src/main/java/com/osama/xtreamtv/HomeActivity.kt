@@ -1356,6 +1356,8 @@ class HomeActivity : AppCompatActivity() {
             if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled) {
                 backArmedAt = android.os.SystemClock.uptimeMillis()
                 MessagePill.show(this, "Press Back again to exit", android.widget.Toast.LENGTH_SHORT)
+                // (Test builds: the message is gone before a slow pretend TV can read its screen.)
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "exit message shown")
             }
             return true
         }

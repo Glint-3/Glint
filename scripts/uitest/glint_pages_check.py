@@ -320,7 +320,14 @@ def main():
         if on_letters(s):
             entered = True
             break
-    report(entered, "letters: Right at the end of a row reaches the letters strip")
+    # The strip shows only for a list whose titles begin with three letters or more (a small made-up
+    # playlist has two): the app's own line says which letters there are.
+    kinds = re.findall(r"letters \S*: (.*)", g.adb("logcat", "-d", "-s", "GlintSpeed:I"))
+    few = not entered and bool(kinds) and len(re.findall(r"\S\d+", kinds[-1])) < 3
+    if few:
+        note("fewer than three first letters in this list: no letters strip, as designed")
+    else:
+        report(entered, "letters: Right at the end of a row reaches the letters strip")
     if entered:
         look("letters: the highlight is on a letter")
         set1 = which_set(s)
@@ -404,10 +411,11 @@ def main():
     for _ in range(3):
         if g.front() != "HomeActivity":
             break
+        g.adb("logcat", "-c")
         g.adb("shell", "input", "keyevent", str(g.BACK))
-        time.sleep(0.4)
-        s = g.Screen()
-        if any("Press Back again" in (t or "") for t in s.texts()):
+        time.sleep(0.8)
+        # The app's own line: the message shows about 2 s, and reading the screen can take longer.
+        if "exit message shown" in g.adb("logcat", "-d", "-s", "GlintSpeed:I"):
             said = True
             break
         time.sleep(3.5)

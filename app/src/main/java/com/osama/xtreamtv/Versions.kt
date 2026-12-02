@@ -33,27 +33,27 @@ object Versions {
     )
 
     private val QUALITY = listOf(
-        2160 to Regex("(?i)(?<![a-z0-9])(4k|uhd|2160p?)(?![a-z0-9])"),
-        1080 to Regex("(?i)(?<![a-z0-9])(fhd|full\\s*hd|1080p?)(?![a-z0-9])"),
-        720 to Regex("(?i)(?<![a-z0-9])(hd|720p?)(?![a-z0-9])"),
-        480 to Regex("(?i)(?<![a-z0-9])(sd|480p?)(?![a-z0-9])"),
-        1 to Regex("(?i)(?<![a-z0-9])(c[ .]?a[ .]?m|hdcam|hdts|telesync)(?![a-z0-9])"),
+        2160 to Rx("(?i)(?<![a-z0-9])(4k|uhd|2160p?)(?![a-z0-9])"),
+        1080 to Rx("(?i)(?<![a-z0-9])(fhd|full\\s*hd|1080p?)(?![a-z0-9])"),
+        720 to Rx("(?i)(?<![a-z0-9])(hd|720p?)(?![a-z0-9])"),
+        480 to Rx("(?i)(?<![a-z0-9])(sd|480p?)(?![a-z0-9])"),
+        1 to Rx("(?i)(?<![a-z0-9])(c[ .]?a[ .]?m|hdcam|hdts|telesync)(?![a-z0-9])"),
     )
     // The Arabic words only as whole words: "المترجم" is a film's own name (golden set, 2026-11-18).
-    private val DUB = Regex("(?iu)((?<![\\u0600-\\u06FF])(نسخ[ةه]\\s+)?مدبلج[ةه]?(\\s+(عربي|بالعربي))?(?![\\u0600-\\u06FF])|(arabic\\s+)?dubbed|(?<![a-z])(arabic\\s+)?dub(?![a-z])|(t[üu]rk[çc]e\\s+)?dublaj)")
-    private val SUB = Regex("(?iu)((?<![\\u0600-\\u06FF])(نسخ[ةه]\\s+)?مترجم[ةه]?(\\s+(عربي|بالعربي))?(?![\\u0600-\\u06FF])|(arabic\\s+)?subbed|(?<![a-z])(arabic\\s+)?sub(?![a-z])|((?<![a-z])tr\\s+)?altyaz[ıi]l[ıi]|(?<![a-z])vostfr(?![a-z]))")
-    private val MULTI = Regex("(?i)(?<![a-z])multi(?![a-z])")
-    private val SCENE_TAIL = Regex("(?i)^(.*?\\S)\\s+[\\[(]?((?:19|20)\\d{2})[\\])]?\\s+(?:multi|vf[fqi]?|vo|vostfr|vost|truefrench|french|fansub|doc|[0-9]{3,4}p|4k|uhd|web|web[- ]?dl|webrip|blu-?ray|bdrip|brrip|hdrip|dvdrip|hdtv|hdcam|hdts|cam|hdlight|4klight|remux|x26[45]|h\\.?26[45]|hevc|av1|proper|repack|custom|final|integrale|extended|remastered|unrated)(?![a-z0-9]).*$")
+    private val DUB = Rx("(?iu)((?<![\\u0600-\\u06FF])(نسخ[ةه]\\s+)?مدبلج[ةه]?(\\s+(عربي|بالعربي))?(?![\\u0600-\\u06FF])|(arabic\\s+)?dubbed|(?<![a-z])(arabic\\s+)?dub(?![a-z])|(t[üu]rk[çc]e\\s+)?dublaj)")
+    private val SUB = Rx("(?iu)((?<![\\u0600-\\u06FF])(نسخ[ةه]\\s+)?مترجم[ةه]?(\\s+(عربي|بالعربي))?(?![\\u0600-\\u06FF])|(arabic\\s+)?subbed|(?<![a-z])(arabic\\s+)?sub(?![a-z])|((?<![a-z])tr\\s+)?altyaz[ıi]l[ıi]|(?<![a-z])vostfr(?![a-z]))")
+    private val MULTI = Rx("(?i)(?<![a-z])multi(?![a-z])")
+    private val SCENE_TAIL = Rx("(?i)^(.*?\\S)\\s+[\\[(]?((?:19|20)\\d{2})[\\])]?\\s+(?:multi|vf[fqi]?|vo|vostfr|vost|truefrench|french|fansub|doc|[0-9]{3,4}p|4k|uhd|web|web[- ]?dl|webrip|blu-?ray|bdrip|brrip|hdrip|dvdrip|hdtv|hdcam|hdts|cam|hdlight|4klight|remux|x26[45]|h\\.?26[45]|hevc|av1|proper|repack|custom|final|integrale|extended|remastered|unrated)(?![a-z0-9]).*$")
     /** "نسخة مؤقتة" (a temporary copy), "نسخة كاملة", "نسخة أصلية", "نسخة سينما": what the copy is, not the name. */
-    private val COPY_AR = Regex("(?<![\\u0600-\\u06FF])نسخ[ةه]\\s+(مؤقت[ةه]|كامل[ةه]|[أا]صلي[ةه]|سينما(ئي[ةه])?|واضح[ةه]|جيد[ةه])(?![\\u0600-\\u06FF])")
+    private val COPY_AR = Rx("(?<![\\u0600-\\u06FF])نسخ[ةه]\\s+(مؤقت[ةه]|كامل[ةه]|[أا]صلي[ةه]|سينما(ئي[ةه])?|واضح[ةه]|جيد[ةه])(?![\\u0600-\\u06FF])")
     private val THIS_YEAR = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
     /** Words only a release line has (never a film's own name after its year). */
-    private val LINE_WORD = Regex("(?i)(?<![a-z0-9])(multi|vf[fqi]?|vostfr|vost|truefrench|fansub)(?![a-z0-9])")
-    private val RELEASE_WORD = Regex("(?i)(?<![a-z0-9])(multi|vf[fqi]?|vo|vostfr|vost|truefrench|french|fansub|doc|[0-9]{3,4}p|4k|uhd|web|web[- ]?dl|webrip|blu-?ray|bdrip|brrip|hdrip|dvdrip|hdtv|hdcam|hdts|cam|hdlight|4klight|remux|x26[45]|h\\.?26[45]|hevc|av1|proper|repack|custom|final|integrale|extended|remastered|unrated)(?![a-z0-9])")
-    private val AMP_WORD = Regex("\\s{2,}amp\\s+")
+    private val LINE_WORD = Rx("(?i)(?<![a-z0-9])(multi|vf[fqi]?|vostfr|vost|truefrench|fansub)(?![a-z0-9])")
+    private val RELEASE_WORD = Rx("(?i)(?<![a-z0-9])(multi|vf[fqi]?|vo|vostfr|vost|truefrench|french|fansub|doc|[0-9]{3,4}p|4k|uhd|web|web[- ]?dl|webrip|blu-?ray|bdrip|brrip|hdrip|dvdrip|hdtv|hdcam|hdts|cam|hdlight|4klight|remux|x26[45]|h\\.?26[45]|hevc|av1|proper|repack|custom|final|integrale|extended|remastered|unrated)(?![a-z0-9])")
+    private val AMP_WORD = Rx("\\s{2,}amp\\s+")
     /** "بالمصرى": dubbed in Egyptian Arabic. */
-    private val DUB_EG = Regex("(?<![\\u0600-\\u06FF])بالمصر[يى](?![\\u0600-\\u06FF])")
-    private val TAIL_CODE = Regex("\\s+(EG|AR|ARA|EN|ENG|TR|FR)\\s*$")
+    private val DUB_EG = Rx("(?<![\\u0600-\\u06FF])بالمصر[يى](?![\\u0600-\\u06FF])")
+    private val TAIL_CODE = Rx("\\s+(EG|AR|ARA|EN|ENG|TR|FR)\\s*$")
     private val BARE_YEAR_END = Regex("^(.+\\S)\\s+((?:19|20)\\d{2})$")
     private val ONE_END = Regex("^(.+\\S)\\s+1$")
     private val CATEGORY_YEAR = Regex("(?<![0-9])((?:19|20)\\d{2})(?![0-9])")
@@ -112,34 +112,34 @@ object Versions {
         }
         return out.distinct().filter { it != clean }
     }
-    private val OTHER = Regex("(?i)(?<![a-z0-9])(hevc|h\\.?265|x265|h\\.?264|x264|3d|hdr10\\+?|hdr|dv|dolby\\s+vision|atmos|imax|blu-?ray|brrip|bdrip|web[- ]?dl|webrip|hdrip|dvdrip|hdtv|hdcam|hdts|hdlight|truefrench|fansub|vfq|vff|vfi|remux|10bit|60fps|v\\.?[0-9]{1,2})(?![a-z0-9])")
+    private val OTHER = Rx("(?i)(?<![a-z0-9])(hevc|h\\.?265|x265|h\\.?264|x264|3d|hdr10\\+?|hdr|dv|dolby\\s+vision|atmos|imax|blu-?ray|brrip|bdrip|web[- ]?dl|webrip|hdrip|dvdrip|hdtv|hdcam|hdts|hdlight|truefrench|fansub|vfq|vff|vfi|remux|10bit|60fps|v\\.?[0-9]{1,2})(?![a-z0-9])")
 
     // One list of the tags providers put around a name for its language or its source. In capitals
     // only, so a film's own first word is never taken for one ("It: Chapter Two", "Ali: ...").
     private const val CODES = "AR|ARA|EN|ENG|TR|FR|DE|GER|IT|ES|HI|KR|KO|JP|RU|NL|PT|BR|PL|SE|NF|AMZN|DSNP|HBO|ATVP|OSN|VIP"
     private val FRONT = listOf(
-        Regex("^\\s*($CODES)\\s*[-|:]\\s*(?=\\S)"),
-        Regex("^\\s*[\\[(]\\s*($CODES)\\s*[\\])]\\s*[-|:]?\\s*"),
-        Regex("^\\s*\\|\\s*($CODES)\\s*\\|\\s*"),
-        Regex("(?i)^\\s*(4k|uhd|fhd|hd|sd)\\s*\\|\\s*"),
-        Regex("^\\s*(عربي|اجنبي|أجنبي|تركي|هندي|مترجم|مدبلج|كرتون)\\s*[-|:]\\s+"),
+        Rx("^\\s*($CODES)\\s*[-|:]\\s*(?=\\S)"),
+        Rx("^\\s*[\\[(]\\s*($CODES)\\s*[\\])]\\s*[-|:]?\\s*"),
+        Rx("^\\s*\\|\\s*($CODES)\\s*\\|\\s*"),
+        Rx("(?i)^\\s*(4k|uhd|fhd|hd|sd)\\s*\\|\\s*"),
+        Rx("^\\s*(عربي|اجنبي|أجنبي|تركي|هندي|مترجم|مدبلج|كرتون)\\s*[-|:]\\s+"),
         // A number the provider puts in front: "007_Dr. No", "04.USA Vs Wales", "02 - Heat", "[05] Heat",
         // "05. 12 Angry Men". Never "9-1-1" or "2 Fast 2 Furious".
-        Regex("^\\s*\\d{1,3}\\s*[_.]\\s*(?=\\p{L})"),
-        Regex("^\\s*0\\d{1,2}\\s*-\\s+(?=\\S)"),
-        Regex("^\\s*\\[\\d{1,3}\\]\\s*"),
-        Regex("^\\s*0\\d\\.\\s+(?=\\d)"),
+        Rx("^\\s*\\d{1,3}\\s*[_.]\\s*(?=\\p{L})"),
+        Rx("^\\s*0\\d{1,2}\\s*-\\s+(?=\\S)"),
+        Rx("^\\s*\\[\\d{1,3}\\]\\s*"),
+        Rx("^\\s*0\\d\\.\\s+(?=\\d)"),
         // "فيلم ..." (film) and "مسلسل ..." (series) said in front of the name.
-        Regex("^\\s*(فيلم|مسلسل)\\s+(?=\\S)"),
+        Rx("^\\s*(فيلم|مسلسل)\\s+(?=\\S)"),
     )
-    private val CODE_AT_END = Regex("\\s*[\\[(]\\s*($CODES)\\s*[\\])]\\s*$")
-    private val CODE_IN_BARS = Regex("\\|\\s*($CODES)\\s*(?=\\||$)")
-    private val ONLY_A_YEAR = Regex("^\\s*(19|20)\\d{2}\\s*$")
-    private val DECORATION = Regex("[★☆⭐●♥✦•\\u1D2C-\\u1D6A\\u1D9B-\\u1DBF\\u2070-\\u207F]+")
-    private val TALL_BARS = Regex("[┃▎│¦]")
-    private val EDITION = Regex("(?i)[\\s\\-–:,]*[\\[(]?\\s*(?<![a-z])(extended(\\s+(edition|cut|version))?|director[’']?s\\s+cut|unrated|remastered|theatrical(\\s+cut)?|dual\\s+audio)\\s*[\\])]?\\s*$")
-    private val YEAR_IN_BARS = Regex("\\|\\s*((?:19|20)\\d{2})\\s*(?=\\||$)")
-    private val YEAR_IN_MIDDLE = Regex("[\\[(]\\s*((?:19|20)\\d{2})\\s*[\\])](?=\\s*\\S)")
+    private val CODE_AT_END = Rx("\\s*[\\[(]\\s*($CODES)\\s*[\\])]\\s*$")
+    private val CODE_IN_BARS = Rx("\\|\\s*($CODES)\\s*(?=\\||$)")
+    private val ONLY_A_YEAR = Rx("^\\s*(19|20)\\d{2}\\s*$")
+    private val DECORATION = Rx("[★☆⭐●♥✦•\\u1D2C-\\u1D6A\\u1D9B-\\u1DBF\\u2070-\\u207F]+")
+    private val TALL_BARS = Rx("[┃▎│¦]")
+    private val EDITION = Rx("(?i)[\\s\\-–:,]*[\\[(]?\\s*(?<![a-z])(extended(\\s+(edition|cut|version))?|director[’']?s\\s+cut|unrated|remastered|theatrical(\\s+cut)?|dual\\s+audio)\\s*[\\])]?\\s*$")
+    private val YEAR_IN_BARS = Rx("\\|\\s*((?:19|20)\\d{2})\\s*(?=\\||$)")
+    private val YEAR_IN_MIDDLE = Rx("[\\[(]\\s*((?:19|20)\\d{2})\\s*[\\])](?=\\s*\\S)")
 
     /**
      * What a category's name says about its titles' language: "TYPE:categoryId" -> dubbed or
@@ -324,7 +324,7 @@ object Versions {
             val y = m.groupValues[2].toInt()
             val tail = n.substring(m.groups[2]!!.range.last + 1)
             val sure = known != null && kotlin.math.abs(y - known) <= 1
-            val plausible = y <= THIS_YEAR + 1 && (LINE_WORD.containsMatchIn(tail) || RELEASE_WORD.findAll(tail).count() >= 2)
+            val plausible = y <= THIS_YEAR + 1 && (LINE_WORD.containsMatchIn(tail) || RELEASE_WORD.count(tail) >= 2)
             if (sure || plausible) n = m.groupValues[1] + " (" + m.groupValues[2] + ")"
         }
         n = n.replace(COPY_AR, " ").replace(DUB_EG, " ")
@@ -357,12 +357,12 @@ object Versions {
 
     // Made once: a name is cleaned for every card that comes on screen, and making these patterns
     // anew each time showed in the work done at every move (measured on the TV, 2026-11-17).
-    private val EMPTY_BRACKETS = Regex("[\\[(][\\s\\-–|]*[\\])]")
-    private val SPACES = Regex("\\s+")
-    private val A_YEAR = Regex("(19|20)\\d{2}")
+    private val EMPTY_BRACKETS = Rx("[\\[(][\\s\\-–|]*[\\])]")
+    private val SPACES = Rx("\\s+")
+    private val A_YEAR = Rx("(19|20)\\d{2}")
     private val NOT_WORDS = Regex("[^\\p{L}\\p{N}]+")
 
-    private val END_YEAR = Regex("^(.*?\\S)([\\s\\-–:,]*)([\\[(]\\s*)?((?:19|20)\\d{2})(\\s*[\\])])?$")
+    private val END_YEAR = Rx("^(.*?\\S)([\\s\\-–:,]*)([\\[(]\\s*)?((?:19|20)\\d{2})(\\s*[\\])])?$")
 
     /** [n] without the release year at its end, and that year; (n, null) when the number stays. */
     private fun dropYear(n: String, year: Int?): Pair<String, Int?> {
