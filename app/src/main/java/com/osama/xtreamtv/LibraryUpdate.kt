@@ -23,15 +23,20 @@ import java.util.zip.GZIPInputStream
  * TV's library was built) -> each part downloaded and checked -> applied one whole day at a time -> the TV's
  * match counts sent for the family dashboard (when "Share match counts" is on).
  *
- * When: the screen comes on, a check after the first minute and every 6 hours while Glint is open, and
- * Android's job scheduler once a day while the TV sleeps. Never while a video or a live channel plays, never
+ * When: the screen comes on, once the playlist's lists are loaded (looked at each minute after the first; a run that
+ * did not finish is tried again after 30 minutes, at most), and Android's job scheduler once a day while the TV sleeps. Never while a video or a live channel plays, never
  * during the first library download, Restore or Undo; at most once in 20 hours.
  * Logs counts and times only: never the code, the folder, an address, a name or a title.
  */
 object LibraryUpdate {
     private const val PREFS = "library"
     private const val EVERY_MS = 20 * 3_600_000L
-    private const val OPEN_TICK_MS = 6 * 3_600_000L
+    /** How often an open app looks whether a run is due (a few reads of memory; a run itself is far rarer). */
+    private const val LOOK_MS = 60_000L
+    /** A run that did not finish the day is tried again no sooner than this. */
+    internal const val RETRY_MS = 30 * 60_000L
+    /** One of the two lists that never comes (a provider without series, or one that fails) is waited for this long. */
+    internal const val ONE_LIST_MS = 10 * 60_000L
     private const val FIRST_MINUTE_MS = 60_000L
     private const val PIECE = 500
     private const val WAIT_MAX_MS = 10 * 60_000L
@@ -51,7 +56,11 @@ object LibraryUpdate {
         (app.applicationContext as? android.app.Application)?.let { LibraryNote.init(it) }
         val main = Handler(Looper.getMainLooper())
         val tick = object : Runnable {
-            override fun run() { maybe(app, "open"); main.postDelayed(this, OPEN_TICK_MS) }
+            override fun run() {
+                val now = SystemClock.elapsedRealtime()
+                if (LibraryCode.saved(app) != null && due(app) && !running.get() && listsReady() && lookAgain(now, triedAt)) maybe(app, "open")
+                main.postDelayed(this, LOOK_MS)
+            }
         }
         main.postDelayed(tick, FIRST_MINUTE_MS + 5_000L)
         // A first download the TV stopped (L2): carried on after the first minute, as the daily update waits too.
@@ -80,6 +89,23 @@ object LibraryUpdate {
         Thread({ run(app, reason) }, "library-update").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
 
+    /** When a run with the playlist last started (elapsed time), 0 = not since Glint started. */
+    @Volatile private var triedAt = 0L
+
+    /** An open app's look: never tried, or long enough after the last try (plain; unit tested). */
+    internal fun lookAgain(now: Long, tried: Long): Boolean = tried == 0L || now - tried >= RETRY_MS
+
+    /**
+     * The playlist's lists a run needs (plain; unit tested). Both, or the one that is there once the other has had
+     * [ONE_LIST_MS] to come: a day must not be marked as taken with half the playlist, nor wait for ever.
+     */
+    internal fun listsReady(movies: List<*>?, series: List<*>?, sinceStart: Long): Boolean =
+        !(movies.isNullOrEmpty() && series.isNullOrEmpty()) && ((movies != null && series != null) || sinceStart >= ONE_LIST_MS)
+
+    private fun listsReady(): Boolean = listsReady(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"], SystemClock.elapsedRealtime() - initAt)
+
+    private fun due(app: Context): Boolean = System.currentTimeMillis() - prefs(app).getLong("daily_ok_at", 0L) >= EVERY_MS
+
     /** A player is open (a film, an episode or Live): nothing runs then. */
     private fun playing() = RatingsFill.playerIsOpen || livePlaying
 
@@ -94,7 +120,10 @@ object LibraryUpdate {
     private fun whyNot(app: Context, reason: String): String? {
         if (LibraryCode.saved(app) == null) return "no family code"
         if (prefs(app).getInt("version", 0) <= 0) return "no library taken in"
-        if (reason != "test" && System.currentTimeMillis() - prefs(app).getLong("daily_ok_at", 0L) < EVERY_MS) return "done in the last 20 h"
+        if (reason != "test" && !due(app)) return "done in the last 20 h"
+        // An open app waits for its playlist (2 Dec, on the TV: a run without it brings facts only, sends no report and
+        // took the open app's place for hours). Only the sleeping TV's job may run without.
+        if (reason != "job" && reason != "test" && !listsReady()) return "the playlist is not loaded yet"
         if (reason != "job" && reason != "test" && SystemClock.elapsedRealtime() - initAt < FIRST_MINUTE_MS) return "first minute"
         val s = LibraryJob.state.step
         if (s == LibraryJob.Step.CHECKING || s == LibraryJob.Step.DOWNLOADING || s == LibraryJob.Step.TAKING_IN) return "library download running"
@@ -110,6 +139,7 @@ object LibraryUpdate {
         // One run at a time (review 28 Nov: check-then-set let the job and a screen-on run start together).
         if (!running.compareAndSet(false, true)) return false
         if (!ready(app, reason)) { running.set(false); return false }
+        if (listsReady()) triedAt = SystemClock.elapsedRealtime()   // before the network: a failure too waits its 30 minutes
         stopAsked = false
         yieldLeftMs = YIELD_PER_RUN_MS
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
@@ -135,7 +165,7 @@ object LibraryUpdate {
             var taken = 0
             // The playlist's lists, when this run has them (an open app). A cold job has none: it brings the facts of
             // films the TV already holds and keeps the day for a run with the playlist (main's review, 27 Nov).
-            val items = listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
+            val items = if (!listsReady()) emptyList() else listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
             val keys = if (items.isEmpty()) null else keysFor(app, items)
             lap("keys")
             var titles = 0

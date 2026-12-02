@@ -361,4 +361,18 @@ class LibraryUpdateTest {
         val (arPlain, _) = LibraryImport.artOf(org.json.JSONObject("""{"id":"s7","l":"ar","pm":"mainX","p":{"ar":["arOwn"]}}"""))
         assertEquals("/arOwn.jpg", arPlain.poster)
     }
+
+    @Test fun anOpenAppWaitsForThePlaylistThenRunsAndTriesAgainLater() {
+        val some = listOf(1); val none = emptyList<Int>(); val late = LibraryUpdate.ONE_LIST_MS
+        assertFalse(LibraryUpdate.listsReady(null, null, late))     // nothing loaded: never, however long
+        assertFalse(LibraryUpdate.listsReady(none, none, late))
+        assertFalse(LibraryUpdate.listsReady(some, null, late - 1)) // half the playlist: not yet
+        assertFalse(LibraryUpdate.listsReady(null, some, late - 1))
+        assertTrue(LibraryUpdate.listsReady(some, null, late))      // the other never came
+        assertTrue(LibraryUpdate.listsReady(some, none, 0))         // a provider with no series
+        assertTrue(LibraryUpdate.listsReady(some, some, 0))
+        assertTrue(LibraryUpdate.lookAgain(5_000, 0))               // not tried since Glint started
+        assertFalse(LibraryUpdate.lookAgain(1 + LibraryUpdate.RETRY_MS - 1, 1))
+        assertTrue(LibraryUpdate.lookAgain(1 + LibraryUpdate.RETRY_MS, 1))
+    }
 }
