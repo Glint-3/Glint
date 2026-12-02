@@ -590,6 +590,12 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 if (BuildConfig.DEBUG) started[request] = android.os.SystemClock.elapsedRealtime()
             }
             override fun onSuccess(request: coil.request.ImageRequest, result: coil.request.SuccessResult) {
+                // Test builds: how big each decoded picture is (memory hunt, 2 Dec); its kind, never its address.
+                if (BuildConfig.GLINT_TEST) (result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let { b ->
+                    val d = request.data.toString()
+                    val kind = (if ("image.tmdb.org" in d) "tmdb " + d.substringBeforeLast('/').substringAfterLast('/') else "other") + (if (d.endsWith(".png")) " png" else if (d.endsWith(".svg")) " svg" else "")
+                    android.util.Log.i("GlintPic", "${b.width}x${b.height} ${b.allocationByteCount / 1024} KB $kind ${result.dataSource}")
+                }
                 if (!BuildConfig.DEBUG) return
                 val t = started.remove(request) ?: return
                 android.util.Log.d("ImageTime", "ImageTime ${android.os.SystemClock.elapsedRealtime() - t} ms ${result.dataSource}")

@@ -540,7 +540,7 @@ object RatingsFill {
             // "Make the queue again" asked for from here on (a setting changed, a key saved) is for the
             // next one: the mark is taken down before the queue is made, not after.
             stale = false
-            try { step { build(pl, lists); made++ } } catch (t: Throwable) { stale = true; throw t }
+            try { build(pl, lists) } catch (t: Throwable) { stale = true; throw t }
             builtLists = marks
             lastStepAt = now
             return
@@ -602,10 +602,17 @@ object RatingsFill {
         lastStepAt = SystemClock.uptimeMillis()
     }
 
+    /**
+     * The queue is made in its turn among the big jobs ([HeavyGate]), and the turn comes BEFORE the locks of [step]
+     * (2 Dec, on the TV: with the locks first, it waited for the turn while the library's daily update, which had the
+     * turn, waited for the locks; both stood still for good).
+     */
+    internal fun <T> queueTurn(block: () -> T): T = HeavyGate.run("fill queue") { step(block) }
+
     /** The queue: type, id, reference and year only, never whole titles; in the owner's order. */
     private fun build(pl: String, lists: List<List<StreamItem>?>) {
         val builtStart = SystemClock.uptimeMillis()
-        try { HeavyGate.run("fill queue") { buildQueue(pl, lists) } } finally {
+        try { queueTurn { buildQueue(pl, lists); made++ } } finally {
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "queue: made in ${SystemClock.uptimeMillis() - builtStart} ms")
         }
     }

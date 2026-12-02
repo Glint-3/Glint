@@ -25,7 +25,11 @@ object HeavyGate {
     /** Glint's own memory: at least this share must be free before a big job starts. */
     private const val FREE_SHARE = 0.30
 
+    /** Waiting longer than this for a turn is written in the problem report, with the job that has it. */
+    private const val LONG_WAIT_MS = 600_000L
+
     private val turn = Semaphore(1, true)
+    @Volatile private var now: String? = null
     private val holder = ThreadLocal<Int>()
 
     /** Runs [block] when it is a big job's turn (see the rules above). Safe to call inside another gated job. */
@@ -34,28 +38,36 @@ object HeavyGate {
         if (depth > 0) { holder.set(depth + 1); try { return block() } finally { holder.set(depth) } }
         await(name)
         holder.set(1)
-        try { return block() } finally { holder.set(0); turn.release() }
+        try { return block() } finally { holder.set(0); now = null; turn.release() }
     }
 
     /** The same for a coroutine job (the pages made ahead): waits on an IO thread, holds the turn while [block] runs. */
     suspend fun <T> runSuspending(name: String, block: suspend () -> T): T {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { await(name) }
-        try { return block() } finally { turn.release() }
+        try { return block() } finally { now = null; turn.release() }
     }
 
     private fun await(name: String) {
+        // Never wait for a turn with the fill's locks in hand: the job that has the turn may need them (2 Dec deadlock).
+        if (RatingsFill.gate.isHeldByCurrentThread || RatingsFill.work.readHoldCount > 0 || RatingsFill.work.isWriteLockedByCurrentThread) {
+            if (BuildConfig.DEBUG) throw IllegalStateException("$name waits for its turn with the fill's locks held")
+            Diag.log("error", "$name waits for its turn with the fill's locks held")
+        }
         val asked = SystemClock.uptimeMillis()
         var said = false
+        var long = false
         while (true) {
-            val now = SystemClock.uptimeMillis()
-            val calm = now - XtreamApp.startedAt >= CALM_MS
-            val quiet = now - Diag.lastKeyAt >= QUIET_MS
-            val memory = memoryOk() || now - asked >= MEMORY_WAIT_MAX_MS
+            val t = SystemClock.uptimeMillis()
+            val calm = t - XtreamApp.startedAt >= CALM_MS
+            val quiet = t - Diag.lastKeyAt >= QUIET_MS
+            val memory = memoryOk() || t - asked >= MEMORY_WAIT_MAX_MS
             if (calm && quiet && memory && turn.tryAcquire(1, TimeUnit.SECONDS)) {
                 if (said) log("$name: its turn after ${(SystemClock.uptimeMillis() - asked) / 1000} s")
+                now = name
                 return
             }
-            if (!said && now - asked > 5_000) { said = true; log("$name waits (calm $calm, remote quiet $quiet, memory $memory)") }
+            if (!long && t - asked > LONG_WAIT_MS && now != null) { long = true; Diag.log("hang", "background: $name waits ${(t - asked) / 60_000} min behind $now") }
+            if (!said && t - asked > 5_000) { said = true; log("$name waits (calm $calm, remote quiet $quiet, memory $memory)") }
             if (!calm || !quiet || !memory) Thread.sleep(1_000)
         }
     }
