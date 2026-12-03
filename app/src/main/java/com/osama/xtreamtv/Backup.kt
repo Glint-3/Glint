@@ -404,30 +404,17 @@ object Backup {
             when {
                 key.startsWith("favorites_") -> {
                     val have = runCatching { JSONArray(t?.optString("v") ?: "[]") }.getOrDefault(JSONArray())
-                    val ids = (0 until have.length()).mapNotNull { have.optJSONObject(it)?.optString("id") }.toHashSet()
                     val incoming = runCatching { JSONArray(b.optString("v")) }.getOrDefault(JSONArray())
-                    for (i in 0 until incoming.length()) {
-                        val o = incoming.optJSONObject(i) ?: continue
-                        if (ids.add(o.optString("id"))) { have.put(o); fav++ }
-                    }
+                    fav += BackupMerge.favourites(have, incoming)
                     editor.putString(key, have.toString())
                 }
                 key == "continue" -> {
                     val have = runCatching { JSONArray(t?.optString("v") ?: "[]") }.getOrDefault(JSONArray())
-                    val byKey = LinkedHashMap<String, JSONObject>()
-                    for (i in 0 until have.length()) have.optJSONObject(i)?.let { byKey[it.optString("key")] = it }
                     val incoming = runCatching { JSONArray(b.optString("v")) }.getOrDefault(JSONArray())
-                    for (i in 0 until incoming.length()) {
-                        val o = incoming.optJSONObject(i) ?: continue
-                        val k = o.optString("key")
-                        val mine = byKey[k]
-                        if (mine == null || o.optLong("updated") > mine.optLong("updated")) {
-                            byKey[k] = o
-                            winners[k] = o.optLong("position")
-                            places++
-                        }
-                    }
-                    editor.putString(key, JSONArray(byKey.values.toList()).toString())
+                    val (merged, newer) = BackupMerge.places(have, incoming)
+                    winners.putAll(newer)
+                    places += newer.size
+                    editor.putString(key, merged.toString())
                 }
                 b.optString("t") == "set" -> {
                     val have = HashSet<String>()

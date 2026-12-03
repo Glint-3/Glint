@@ -411,7 +411,7 @@ class MissingTitleActivity : AppCompatActivity() {
         if (folded == on) return
         folded = on
         val page = findViewById<ViewGroup>(R.id.title_page)
-        android.transition.TransitionManager.beginDelayedTransition(page, android.transition.AutoTransition().setDuration(220))
+        android.transition.TransitionManager.beginDelayedTransition(page, android.transition.AutoTransition().setDuration(GlintMotion.FOLD))
         for (id in listOf(R.id.title_scores, R.id.hero_chips, R.id.hero_story, R.id.title_buttons)) {
             val v = findViewById<View>(id)
             if (id == R.id.title_scores && imdb == null && tomatoes == null) continue
@@ -471,7 +471,7 @@ class MissingTitleActivity : AppCompatActivity() {
                 view.postDelayed({
                     if (!previewOn) return@postDelayed
                     view.visibility = View.VISIBLE
-                    view.animate().alpha(1f).setDuration(600).start()
+                    view.animate().alpha(1f).setDuration(GlintMotion.TITLE_PREVIEW_IN).start()
                     findViewById<View>(R.id.title_preview_hint).visibility = View.VISIBLE
                 }, PREVIEW_FADE_IN_MS)
             }
@@ -544,7 +544,7 @@ class MissingTitleActivity : AppCompatActivity() {
         findViewById<View>(R.id.trailer_time).visibility = View.GONE
         trailerPaused = false
         trailerView.play(v.key, muted = false, zoom = 1.02f, listener = object : TrailerView.Listener {
-            override fun onPlaying() { cover.postDelayed({ if (playingAt == i) cover.animate().alpha(0f).setDuration(300).withEndAction { cover.visibility = View.GONE; cover.alpha = 1f }.start() }, PREVIEW_FADE_IN_MS) }
+            override fun onPlaying() { cover.postDelayed({ if (playingAt == i) cover.animate().alpha(0f).setDuration(GlintMotion.TRAILER_COVER_OUT).withEndAction { cover.visibility = View.GONE; cover.alpha = 1f }.start() }, PREVIEW_FADE_IN_MS) }
             override fun onTime(seconds: Float, length: Float) {
                 if (playingAt != i || length <= 0f) return
                 findViewById<View>(R.id.trailer_time).visibility = View.VISIBLE

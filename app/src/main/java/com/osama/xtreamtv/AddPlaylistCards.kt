@@ -33,7 +33,7 @@ class AddPlaylistCards(private val a: Activity) {
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER_HORIZONTAL
         box.setPadding(dp(40), dp(34), dp(40), dp(30))
-        box.background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(0xF5141822.toInt()); setStroke(1, 0x1FFFFFFF) }
+        box.background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(GlintInk.CARD_SOLID); setStroke(1, 0x1FFFFFFF) }
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         d.setContentView(box, ViewGroup.LayoutParams(dp(500), ViewGroup.LayoutParams.WRAP_CONTENT))
         d.window?.setBackgroundDrawable(ColorDrawable(0))
@@ -110,7 +110,7 @@ class AddPlaylistCards(private val a: Activity) {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
         }
         box.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        box.addView(text("Taken from your provider; change it if you like", 12f, SUB, top = 6).apply { gravity = Gravity.START; setPadding(dp(6), dp(6), 0, 0) })
+        box.addView(text("Taken from your provider; change it if you like", 13f, SUB, top = 6).apply { gravity = Gravity.START; setPadding(dp(6), dp(6), 0, 0) })
         box.addView(label("Avatar", 18))
         val avs = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         var chosen: String? = prefs.avatar(p.id)
@@ -175,8 +175,8 @@ class AddPlaylistCards(private val a: Activity) {
     private fun label(t: String, top: Int) = text(t, 13f, SUB, top = top).apply { gravity = Gravity.START; setPadding(dp(6), dp(top), 0, dp(6)) }
 
     companion object {
-        private const val TEXT = 0xFFF2F4F8.toInt()
-        private const val SUB = 0xFF9AA3B5.toInt()
+        private const val TEXT = GlintInk.TEXT
+        private const val SUB = GlintInk.SUB
 
         /** "tv.example-provider.com" -> "Example-provider": a readable name the family can change. */
         fun suggestedName(base: String): String {

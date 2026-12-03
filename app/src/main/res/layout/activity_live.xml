@@ -114,7 +114,7 @@
                         android:paddingBottom="3dp"
                         android:text="● LIVE"
                         android:textColor="#FFFFFFFF"
-                        android:textSize="11sp" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/live_video_note"

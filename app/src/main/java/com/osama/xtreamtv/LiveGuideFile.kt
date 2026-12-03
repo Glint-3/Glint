@@ -46,7 +46,7 @@ object LiveGuideFile {
                         val conn = open(u, range = true)
                         try {
                             val code = conn.responseCode
-                            val total = conn.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: conn.contentLengthLong
+                            val total = conn.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                             log("answer $code, size ${if (total > 0) "${total / 1_048_576} MB ($total bytes)" else "not said"}, packed ${conn.contentEncoding ?: "no"}, type ${conn.contentType ?: "?"}")
                         } finally { conn.disconnect() }
                     }.onFailure { log("size failed: ${it.javaClass.simpleName}") }

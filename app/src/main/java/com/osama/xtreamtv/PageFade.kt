@@ -20,7 +20,7 @@ import android.widget.ImageView
  * screen between the pages: owner, 2026-11-17.) DESIGN.md, Polish.
  */
 object PageFade {
-    private const val FADE_MS = 340L
+    private const val FADE_MS = GlintMotion.TAB_CHANGE
     /** The longest the picture of the page before waits for a quiet moment. */
     private const val LATEST_MS = 450L
     /** A picture older than this is not shown: the page it was taken for never came. */

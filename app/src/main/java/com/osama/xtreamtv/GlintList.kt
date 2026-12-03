@@ -63,6 +63,7 @@ object GlintList {
                 setTextColor(colors)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (note != null) addView(TextView(context).apply {
+                TextViewCompat.setTextAppearance(this, R.style.GText_Label)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label))
                 this.text = note
                 maxLines = 1
@@ -120,7 +121,7 @@ object GlintList {
     fun appear(panel: View) {
         panel.alpha = 0f
         panel.translationY = -panel.context.dp(8).toFloat()
-        panel.animate().alpha(1f).translationY(0f).setDuration(160).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        panel.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.LIST_IN).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     /** Keeps line [i] of the panel holding [column] in sight, moving by whole lines. */

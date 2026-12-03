@@ -117,6 +117,10 @@ object EpisodeRow {
         return Row(style, cards, out.size, focus)
     }
 
+    /** [at], or the first later season not wholly watched when [at] is; all watched: [at]. */
+    fun seasonToPlay(at: Int, seasons: List<Int>, watched: (Int) -> Boolean): Int =
+        if (!watched(at)) at else seasons.firstOrNull { it > at && !watched(it) } ?: at
+
     /** The card after the playlist's last episode: its number, its line, and its day when it is still to come (ms; 0 when out). */
     class Next(val number: Int, val line: String, val airAt: Long)
 

@@ -19,6 +19,27 @@ import java.util.concurrent.ConcurrentHashMap
  * No Android classes: the unit tests run it on any computer (`TextRulesTest`).
  */
 object TextRules {
+    /** "1 movie", "1,204 movies". */
+    fun counted(n: Int, one: String, many: String = one + "s"): String = "%,d %s".format(n, if (n == 1) one else many)
+
+
+    // ---- Direction ------------------------------------------------------------------------------
+
+    /**
+     * One line of facts in a fixed left to right order. An Arabic name keeps its own direction inside
+     * it and cannot pull the numbers beside it around ("16:00 – 18:00" turned over next to an Arabic
+     * name). Lines with no right-to-left letter come back exactly as they were.
+     */
+    fun line(parts: List<String>): String {
+        val plain = parts.joinToString("  ·  ")
+        if (!rightToLeft(plain)) return plain
+        return "‎" + parts.joinToString("  ·  ") { own(it) } + "‎"
+    }
+
+    /** [part] with its own direction, for a place inside a left to right line. */
+    fun own(part: String): String = if (rightToLeft(part)) "⁨$part⁩" else part
+
+    private fun rightToLeft(s: String) = s.any { it in '֐'..'ࣿ' || it in 'יִ'..'﷿' || it in 'ﹰ'..'ﻼ' }
 
     // ---- Comparing ------------------------------------------------------------------------------
 

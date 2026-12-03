@@ -117,16 +117,10 @@ object NewEpisodes {
             val knownRaw = st.getString("known_$key", null)
             val known = knownRaw?.split(',')?.toHashSet()
             val first = runCatching { JSONObject(st.getString("first_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())
-            for (ep in episodes) {
-                if (first.has(ep.id)) continue
-                if (known == null) {
-                    // The first look at this series: only what the provider added lately.
-                    if (ep.added > 0 && now - ep.added * 1000 < FIRST_DAYS * 86_400_000L) first.put(ep.id, ep.added * 1000)
-                } else if (ep.id !in known) first.put(ep.id, now)
-            }
-            // Forget what is old.
-            val keys = first.keys().asSequence().toList()
-            for (k in keys) if (now - first.optLong(k) > KEEP_DAYS * 86_400_000L) first.remove(k)
+            val before = first.keys().asSequence().associateWith { first.optLong(it) }
+            val after = firstSeen(episodes.map { it.id to it.added }, known, before, now)
+            for (k in before.keys) if (k !in after) first.remove(k)
+            for ((k, at) in after) first.put(k, at)
             st.edit().putString("known_$key", episodes.joinToString(",") { it.id }).putString("first_$key", first.toString()).apply()
             val fresh = episodes.filter { first.has(it.id) && !prefs.isWatched("ep_${it.id}") && prefs.position("ep_${it.id}") <= 0 }
             if (fresh.isEmpty()) continue
@@ -144,6 +138,22 @@ object NewEpisodes {
             .put("all", JSONArray().apply { f.all.forEach { e -> put(JSONObject().put("id", e.id).put("ext", e.ext).put("season", e.season).put("num", e.number ?: -1).put("title", e.title)) } }))
         st.edit().putString("list_$pl", a.toString()).putLong("at_$pl", now).apply()
         android.util.Log.i("GlintSpeed", "new episodes: ${found.size} of ${mine.size} series")
+    }
+
+    /**
+     * When each new episode first appeared (ms): [episodes] are (id, added by the provider in seconds), [known] the ids
+     * of the last look (null: the series is looked at for the first time), [before] what was noted until now.
+     */
+    internal fun firstSeen(episodes: List<Pair<String, Long>>, known: Set<String>?, before: Map<String, Long>, now: Long): Map<String, Long> {
+        val out = HashMap(before)
+        for ((id, added) in episodes) {
+            if (id in out) continue
+            // The first look at this series: only what the provider added lately.
+            if (known == null) { if (added > 0 && now - added * 1000 < FIRST_DAYS * 86_400_000L) out[id] = added * 1000 }
+            else if (id !in known) out[id] = now
+        }
+        // Forget what is old.
+        return out.filterValues { now - it <= KEEP_DAYS * 86_400_000L }
     }
 
     /** "New today", "New yesterday", "New this week", else the day. */

@@ -118,7 +118,7 @@ class FocusGlide(private val activity: Activity, private val topLimit: (() -> In
         ring.visibility = View.VISIBLE
         ring.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         run = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 180
+            duration = GlintMotion.RING_GLIDE
             interpolator = android.view.animation.DecelerateInterpolator(1.6f)
             addUpdateListener { a ->
                 val t = a.animatedValue as Float

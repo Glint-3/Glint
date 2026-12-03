@@ -34,7 +34,7 @@
             android:paddingBottom="1dp"
             android:text="NEW"
             android:textColor="?attr/appLiveText"
-            android:textSize="11sp"
+            android:textSize="13sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -60,7 +60,7 @@
             android:paddingRight="6dp"
             android:paddingBottom="1dp"
             android:textColor="?attr/appGold"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -115,6 +115,6 @@
         android:paddingLeft="2dp"
         android:singleLine="true"
         android:textColor="@color/on_focus_gold"
-        android:textSize="12sp"
+        android:textSize="13sp"
         android:visibility="gone" />
 </LinearLayout>

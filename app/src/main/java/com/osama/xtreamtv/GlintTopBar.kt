@@ -60,7 +60,7 @@ class GlintTopBar(private val activity: AppCompatActivity, private val type: Con
             val date = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(now)
             val time = SimpleDateFormat(if (Prefs(context).clock24) "HH:mm" else "h:mm a", Locale.getDefault()).format(now)
             val text = android.text.SpannableStringBuilder(date)
-            text.setSpan(android.text.style.RelativeSizeSpan(0.72f), 0, date.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(android.text.style.RelativeSizeSpan(0.82f), 0, date.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             text.setSpan(android.text.style.ForegroundColorSpan(0xFF969EAE.toInt()), 0, date.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             text.append('\n')
             val from = text.length
@@ -104,6 +104,7 @@ class GlintTopBar(private val activity: AppCompatActivity, private val type: Con
         activity.findViewById<View>(ownTab).isActivated = true
         quietWhenDeep(activity)
         stayOnUp(activity)
+        ProviderNote.follow(activity)
         // On the Search page its button is lit in Royal, as a tab is on its own page (owner, 27 Nov); white
         // stays the highlight.
         if (search) activity.findViewById<android.widget.ImageView>(R.id.tile_search).apply {

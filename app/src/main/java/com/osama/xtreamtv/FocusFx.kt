@@ -103,7 +103,7 @@ object FocusFx {
             })
             return
         }
-        v.animate().setStartDelay(0).scaleX(scale).scaleY(scale).translationY(rise).setDuration(140).start()
+        v.animate().setStartDelay(0).scaleX(scale).scaleY(scale).translationY(rise).setDuration(GlintMotion.GROW).start()
         v.elevation = if (hasFocus) (if (glass) 6 * d else if (glow) 10 * d else 8f) else 0f
         if (glow) accentShadow(v)
     }
@@ -112,7 +112,7 @@ object FocusFx {
     fun growTile(v: View, hasFocus: Boolean) {
         val style = if (Prefs(v.context).themeIndex == Appearance.THEME_GLASS) 1.04f else 1.08f
         val scale = if (hasFocus) scaleFor(v, style, MAX_GROW_DP) else 1f
-        v.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
+        v.animate().scaleX(scale).scaleY(scale).setDuration(GlintMotion.BUTTON_GROW).start()
     }
 
     private fun lift(v: View, style: Float) {
@@ -122,7 +122,7 @@ object FocusFx {
             v.scaleX = scale
             v.scaleY = scale
         } else {
-            v.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
+            v.animate().scaleX(scale).scaleY(scale).setDuration(GlintMotion.LINE_GROW).start()
         }
         v.elevation = 12 * v.resources.displayMetrics.density
         accentShadow(v)
@@ -134,7 +134,7 @@ object FocusFx {
             v.scaleX = 1f
             v.scaleY = 1f
         } else {
-            v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+            v.animate().scaleX(1f).scaleY(1f).setDuration(GlintMotion.LINE_GROW).start()
         }
         v.elevation = 0f
     }
@@ -312,14 +312,14 @@ class FocusScrollView @JvmOverloads constructor(context: Context, attrs: Attribu
         val content = getChildAt(0)
         if (content != null && kotlin.math.abs(to - scrollY) > height * 1.2f) {
             content.animate().cancel()
-            content.animate().alpha(0f).setDuration(110).withEndAction {
+            content.animate().alpha(0f).setDuration(GlintMotion.JUMP_OUT).withEndAction {
                 scrollTo(0, to)
-                content.animate().alpha(1f).setDuration(220).setStartDelay(30).start()
+                content.animate().alpha(1f).setDuration(GlintMotion.JUMP_IN).setStartDelay(GlintMotion.JUMP_WAIT).start()
             }.start()
             return
         }
         glide = android.animation.ValueAnimator.ofInt(scrollY, to).apply {
-            duration = 260
+            duration = GlintMotion.GLIDE
             interpolator = android.view.animation.DecelerateInterpolator(1.8f)
             addUpdateListener { scrollTo(0, it.animatedValue as Int) }
             start()

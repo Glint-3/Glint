@@ -163,10 +163,10 @@ class PhonePage(
             }
             val accent = color(R.attr.appAccent, 0xFF3D8BFD.toInt())
             // Words on the accent: dark on a light accent (Aurora's mint), white on a deep one.
-            val onAccent = if (android.graphics.Color.luminance(accent) > 0.4f) androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF000000.toInt(), 0.82f) else 0xFFFFFFFF.toInt()
+            val onAccent = if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.4) androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF000000.toInt(), 0.82f) else 0xFFFFFFFF.toInt()
             val text = color(R.attr.appText, 0xFFFFFFFF.toInt())
             val sub = color(R.attr.appTextSecondary, 0xFFA0A8B0.toInt())
-            val light = android.graphics.Color.luminance(text) < 0.5f
+            val light = androidx.core.graphics.ColorUtils.calculateLuminance(text) < 0.5
             val fill = color(R.attr.appGlassFill, if (light) 0x14000000 else 0x17FFFFFF)
             val stroke = color(R.attr.appGlassStroke, if (light) 0x1F000000 else 0x29FFFFFF)
             val prefs = a?.let { Prefs(it) }

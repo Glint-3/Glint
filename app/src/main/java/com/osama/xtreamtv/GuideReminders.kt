@@ -34,13 +34,13 @@ object GuideReminders {
         prefs(c).edit().putString("reminders", a.toString()).apply()
     }
 
-    fun isSet(c: Context, channelId: String, start: Long) = all(c).any { it.channelId == channelId && it.start == start }
+    fun isSet(c: Context, r: Reminder) = all(c).any { ReminderRule.same(it, r) }
 
     /** Set or clear a reminder; true when it is now set. */
     fun toggle(c: Context, r: Reminder): Boolean {
         val list = all(c)
-        val on = list.none { it.channelId == r.channelId && it.start == r.start }
-        save(c, if (on) list + r else list.filterNot { it.channelId == r.channelId && it.start == r.start })
+        val on = list.none { ReminderRule.same(it, r) }
+        save(c, if (on) list + r else list.filterNot { ReminderRule.same(it, r) })
         return on
     }
 
@@ -65,5 +65,20 @@ object GuideReminders {
             }
             main.postDelayed(this, 20_000)
         }
+    }
+}
+
+/** Which reminders are one (apart from [GuideReminders], which needs a running app). */
+internal object ReminderRule {
+    /**
+     * The same programme on the same channel, whichever page or copy of the channel set it (lc2: the guide and
+     * Search could each set one, and the message came twice).
+     */
+    internal fun same(a: GuideReminders.Reminder, b: GuideReminders.Reminder): Boolean = a.start == b.start &&
+        (a.channelId == b.channelId || (a.title == b.title && plain(a.channel) == plain(b.channel)))
+
+    private fun plain(channel: String): String {
+        val letters = channel.lowercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() || it == '+' }
+        return letters.ifEmpty { channel }
     }
 }

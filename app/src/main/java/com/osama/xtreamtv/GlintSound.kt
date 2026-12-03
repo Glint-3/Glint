@@ -179,6 +179,7 @@ object GlintSound {
                     return true
                 }
                 if (event.action == KeyEvent.ACTION_DOWN) GlintIdle.onKey(activity)
+                if (MessagePill.key(activity, event)) return true
                 val before = activity.currentFocus
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     lastKeyAt = SystemClock.uptimeMillis()

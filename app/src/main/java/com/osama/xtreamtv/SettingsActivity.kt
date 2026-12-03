@@ -405,7 +405,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun fadeIn() {
         body.animate().cancel()
         body.alpha = 0f
-        body.animate().alpha(1f).setDuration(180).start()
+        body.animate().alpha(1f).setDuration(GlintMotion.SETTINGS_IN).start()
     }
 
     /** On a group, the help panel says something worth reading: what is changed here (approved 4). */
@@ -739,7 +739,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun lookItems(g: () -> Group): List<Item> {
         return buildList {
-            add(Custom("accent", "Accent colour", Help("The colour of the main button on every page, the switches and the progress lines. Royal is Glint's own.") { SettingsUi.accentPicture(this@SettingsActivity, accentOrder.map(::accentColor), accentOrder.indexOf(prefs.glintAccent)) }) { holder -> accentDots(holder) })
+            add(Open("accent", "Colour", "The tab, Play and the progress lines", { accentWords() }, Help("The colour of the main button on every page, the switches and the progress lines. Royal is Glint's own.") { SettingsUi.accentPicture(this@SettingsActivity, accentOrder.map(::accentColor), accentOrder.indexOf(prefs.glintAccent)) }, arrow = false) { v -> openColour(v) })
             add(Head(R.drawable.ic_g_eye, "Screen and effects"))
             add(choice("performance", "Performance", if (Look.weakTv(this@SettingsActivity)) "Auto picks Light on this TV" else "Auto picks Full on this TV",
                 listOf(0 to "Auto", 1 to "Full", 2 to "Light"), { prefs.performance }, { prefs.performance = it }, 0, notes = listOf("Decided by this TV's memory", "Every effect", "Quicker on a weak TV"),
@@ -784,7 +784,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 addView(TextView(context).apply {
                     text = "${'A' + i} · $name" + if (i == prefs.look) "  ✓" else ""
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
                     setTextColor(SettingsUi.TEXT)
                 }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = dp(9); bottomMargin = dp(7) })
                 setOnFocusChangeListener { v, has -> if (has) { calmScroll(v); SettingsUi.help(helpPanel, "Look", help.text, help.picture?.invoke()) } }
@@ -795,42 +795,66 @@ class SettingsActivity : AppCompatActivity() {
         holder.addView(row)
     }
 
-    private fun accentDots(holder: LinearLayout) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(6), dp(15), dp(6))
-            FocusMap.choices(this)
-        }
-        row.addView(TextView(this).apply {
-            text = "Accent colour"
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_body))
-            typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.glint_sans_regular)
-            setTextColor(SettingsUi.TEXT)
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        for (a in accentOrder) {
-            val chosen = a == prefs.glintAccent
-            row.addView(View(this).apply {
-                tag = if (chosen) "accent" else "accent_$a"
+    private fun accentName(i: Int) = if (i < 0) "Royal" else Appearance.ACCENT_NAMES[i]
+
+    private fun accentWords(): String = prefs.accentOfPlaylist?.let { "This playlist: " + accentName(it).lowercase() } ?: accentName(prefs.accentOfAll)
+
+    /**
+     * Colour (approved 3 Dec): for all playlists, or for this one only. The dots are the app's own colours; they are
+     * for the line last highlighted. OK on "All playlists" takes this playlist's own colour away.
+     */
+    private fun openColour(anchor: View) {
+        val panel = SettingsUi.choicePanel(this)
+        panel.addView(SettingsUi.choiceHead(this, "Colour"))
+        var own = prefs.accentOfPlaylist != null
+        lateinit var popup: PopupWindow
+        fun done() { popup.setOnDismissListener(null); popup.dismiss(); pendingFocus = "accent"; recreate() }
+        val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); FocusMap.choices(this) }
+        fun drawDots() {
+            dots.removeAllViews()
+            val now = if (own) prefs.accentOfPlaylist ?: prefs.accentOfAll else prefs.accentOfAll
+            for (a in accentOrder) dots.addView(View(this).apply {
                 isFocusable = true
                 isClickable = true
                 setTag(R.id.focus_fx, true)
-                contentDescription = if (a < 0) "Royal" else Appearance.ACCENT_NAMES[a]
+                contentDescription = accentName(a)
+                fun oval(col: Int) = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(col) }
                 val col = accentColor(a)
+                // The one in use has a white ring with a gap; the highlighted one is filled round with white.
+                val ringed = android.graphics.drawable.LayerDrawable(arrayOf(oval(0).apply { setStroke(dp(2), 0xFFFFFFFF.toInt()) }, oval(col))).apply { setLayerInset(1, dp(4), dp(4), dp(4), dp(4)) }
                 background = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.LayerDrawable(arrayOf(
-                        android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFFFFFFF.toInt()) },
-                        android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(col) },
-                    )).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(3)) })
-                    addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(col); if (chosen) setStroke(dp(2), 0xCCFFFFFF.toInt()) })
+                    addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.LayerDrawable(arrayOf(oval(0xFFFFFFFF.toInt()), oval(col))).apply { setLayerInset(1, dp(4), dp(4), dp(4), dp(4)) })
+                    addState(intArrayOf(), if (a == now) ringed else android.graphics.drawable.InsetDrawable(oval(col), dp(4)))
                 }
-                setOnFocusChangeListener { v, has ->
-                    if (has) { calmScroll(v); SettingsUi.help(helpPanel, "Accent colour · ${contentDescription}", "The colour of the main button on every page, the switches and the progress lines. Royal is Glint's own.", SettingsUi.accentPicture(this@SettingsActivity, accentOrder.map(::accentColor), accentOrder.indexOf(a))) }
+                setOnClickListener {
+                    if (own) prefs.accentOfPlaylist = a else { prefs.accentOfAll = a; prefs.accentOfPlaylist = null }
+                    done()
                 }
-                setOnClickListener { if (!chosen) { prefs.glintAccent = a; pendingFocus = "accent"; recreate() } }
-            }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { leftMargin = dp(9) })
+            }, LinearLayout.LayoutParams(dp(37), dp(37)).apply { rightMargin = dp(4) })
         }
-        holder.addView(row)
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val all = GlintList.line(this, "All playlists", accentName(prefs.accentOfAll)) { if (prefs.accentOfPlaylist != null) { prefs.accentOfPlaylist = null; done() } else dots.getChildAt(accentOrder.indexOf(prefs.accentOfAll).coerceAtLeast(0))?.requestFocus() }
+        val one = GlintList.line(this, "Only this playlist", prefs.accentOfPlaylist?.let { accentName(it) } ?: "The same") { dots.getChildAt(accentOrder.indexOf(prefs.glintAccent).coerceAtLeast(0))?.requestFocus() }
+        all.setOnFocusChangeListener { _, has -> if (has && own) { own = false; drawDots() } }
+        one.setOnFocusChangeListener { _, has -> if (has && !own) { own = true; drawDots() } }
+        GlintList.add(column, all)
+        GlintList.add(column, one)
+        drawDots()
+        panel.addView(column)
+        panel.addView(dots)
+        val w = dp(14 * 2 + 41 * 8 + 24)
+        panel.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        popup = PopupWindow(panel, w, panel.measuredHeight, true).apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+            elevation = dp(20).toFloat()
+            setOnDismissListener { if (anchor.isAttachedToWindow) anchor.requestFocus() }
+        }
+        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+        val y = (at[1] + anchor.height / 2 - dp(30)).coerceIn(dp(40), resources.displayMetrics.heightPixels - panel.measuredHeight - dp(24))
+        popup.showAtLocation(window.decorView, Gravity.TOP or Gravity.START, at[0] + anchor.width - w, y)
+        GlintList.appear(panel)
+        val first = if (own) one else all
+        first.post { first.requestFocus() }
     }
 
     // Home and browsing
@@ -875,6 +899,15 @@ class SettingsActivity : AppCompatActivity() {
         add(Head(R.drawable.ic_g_settings, "Remote"))
         add(choice("menu_button", "Menu button on Home", null, listOf(0 to "Opens the quick menu", 1 to "Does nothing"), { prefs.homeMenuButton }, { prefs.homeMenuButton = it }, 0,
             Help("What the menu button on the remote does on Home.")))
+        add(Head(R.drawable.ic_g_trash, "Watching history"))
+        add(Open("clear_history", "Clear watching history", "Continue watching, watched marks and saved places", { null },
+            Help("Continue watching, the watched marks and where you stopped are removed for this playlist. My list, favourite channels and your settings stay. You can undo it for 10 seconds."), arrow = false) { _ ->
+            GlintWindow.confirm(this@SettingsActivity, "Clear watching history?", "Continue watching, watched marks and where you stopped are removed for this playlist. My list, favourite channels and your settings stay.\n\nYou can undo it for 10 seconds.",
+                "Clear history", danger = true, yesSymbol = R.drawable.ic_g_trash) {
+                val kept = prefs.clearHistory()
+                MessagePill.showWithUndo(this@SettingsActivity, "Watching history cleared", R.drawable.ic_g_trash, seconds = 10) { prefs.restoreHistory(kept) }
+            }
+        })
         add(reset(g))
     }
 
@@ -909,11 +942,11 @@ class SettingsActivity : AppCompatActivity() {
                 Help("Arabic subtitles turn on by themselves when the sound is not Arabic and the file has them. Never over subtitles printed on the picture.")))
             add(Page("sub_style", "Subtitle style", "Size, background, colour and position",
                 { listOf("Small", "Medium", "Large", "Extra large")[prefs.subtitleSize.coerceIn(0, 3)] + " · " + (if (prefs.subtitleColour == 1) "Yellow" else "White") },
-                Help("How subtitles look: their size, a dark box behind them, their colour and how high they sit.", subPicture)) { buildList {
+                Help("How subtitles look: their size, a soft box behind them, their colour and how high they sit.", subPicture)) { buildList {
             add(choice("sub_size", "Subtitle size", null, listOf(0 to "Small", 1 to "Medium", 2 to "Large", 3 to "Extra large"), { prefs.subtitleSize }, { prefs.subtitleSize = it }, 1,
                 Help("Medium suits most TVs from the sofa. Large and Extra large help on a small TV or from far away.", subPicture)))
-            add(choice("sub_bg", "Subtitle background", null, listOf(false to "Off", true to "Dark box"), { prefs.subtitleBackground }, { prefs.subtitleBackground = it }, false,
-                Help("A dark box behind the words makes them easier to read on bright scenes.", subPicture)))
+            add(choice("sub_bg", "Subtitle background", null, listOf(true to "Soft box", false to "None"), { prefs.subtitleBackground }, { prefs.subtitleBackground = it }, true,
+                Help("A soft box behind the words keeps them easy to read on bright scenes. The words keep their outline either way.", subPicture)))
             add(choice("sub_colour", "Subtitle colour", null, listOf(0 to "White", 1 to "Yellow"), { prefs.subtitleColour }, { prefs.subtitleColour = it }, 0,
                 Help("White, or yellow for words that stand out from white text in the picture.", subPicture)))
             add(choice("sub_pos", "Subtitle position", null, listOf(0 to "Normal", 1 to "Higher"), { prefs.subtitlePosition }, { prefs.subtitlePosition = it }, 0,
@@ -927,6 +960,19 @@ class SettingsActivity : AppCompatActivity() {
                 Help("How the picture fills the screen when its shape is not the TV's.")))
             add(Toggle("frame_rate", "Match frame rate", "The TV switches to the video's rate", { prefs.matchFrameRate }, { prefs.matchFrameRate = it }, false,
                 Help("Smoother motion for movies made at 24 frames a second. Some TVs show a black screen for a moment when they switch.")))
+            add(Open("picture_check", "Picture check", "Find the right picture for your TV", { null },
+                Help("Test videos and one question each, then what to change on your TV. Glint never changes the TV or the video.")) { _ ->
+                startActivity(android.content.Intent(this@SettingsActivity, PictureCheckActivity::class.java))
+            })
+            add(Page("night", "Night comfort", "A softer picture for watching in the dark", { NightComfort.NAMES[prefs.nightState.mode] },
+                Help("A warmer or darker picture for watching at night. It changes the picture's colours; Off gives the film as it is. It is also in the player's settings.")) { buildList {
+                add(choice("night_mode", "Comfort", null, NightComfort.NAMES.mapIndexed { i, s -> i to s }, { prefs.nightState.mode }, { m -> prefs.nightState = prefs.nightState.let { it.copy(mode = m, last = if (m == NightComfort.OFF) it.last else m) } }, NightComfort.OFF,
+                    Help("Warm takes some of the blue out, Dim darkens the picture. Off gives the film as it is.")))
+                add(choice("night_strength", "Strength", null, NightComfort.STRENGTHS.mapIndexed { i, s -> i to s }, { prefs.nightStrength }, { prefs.nightStrength = it }, 1,
+                    Help("How strong the warm and the dark are.")))
+                add(choice("night_from", "By itself", null, NightComfort.HOURS.map { it to NightComfort.hourName(it) }, { prefs.nightState.from }, { h -> prefs.nightState = prefs.nightState.copy(from = h, skip = NightComfort.NONE) }, -1,
+                    Help("Night comfort turns on by itself at this hour and off again at 06:00.")))
+            } })
             add(Head(R.drawable.ic_g_settings, "If videos stop or stutter"))
             add(choice("decoder", "Decoder", null, listOf(0 to "Automatic", 1 to "Software"), { prefs.decoderMode }, { prefs.decoderMode = it }, 0,
                 Help("Change only if a video shows a black picture or stutters. Automatic uses the TV's own chip first."), notes = listOf("the TV's own chip first", "if a picture stays black")))
@@ -1077,7 +1123,7 @@ class SettingsActivity : AppCompatActivity() {
                 addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0x0FFFFFFF); setStroke(1, 0x14FFFFFF) })
             }
         }
-        card.addView(TextView(this).apply { text = "Library code"; setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f); setTextColor(SettingsUi.DIM) })
+        card.addView(TextView(this).apply { text = "Library code"; setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(SettingsUi.DIM) })
         fun hidden(c: String) = c.mapIndexed { i, ch -> if (i < c.length - 2) "●" else ch.toString() }.joinToString(" ").let { if (c.length == 8) it.substring(0, 7) + "   " + it.substring(8) else it }
         val codeView = TextView(this).apply {
             text = code?.let { hidden(it) } ?: "No library code yet"
@@ -1473,7 +1519,7 @@ class SettingsActivity : AppCompatActivity() {
         add(Custom("credits", "", null) { holder ->
             holder.addView(TextView(this@SettingsActivity).apply {
                 text = "This product uses the TMDB API but is not endorsed or certified by TMDB. Ratings come from MDBList. Trailers play from YouTube."
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTextColor(0x99AEB5C4.toInt())
                 setLineSpacing(0f, 1.25f)
                 setPadding(dp(15), dp(26), dp(15), 0)

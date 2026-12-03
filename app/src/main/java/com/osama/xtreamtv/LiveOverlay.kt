@@ -51,6 +51,9 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
     private fun dp(v: Int) = (v * d).toInt()
     private val time = SimpleDateFormat("HH:mm", Locale.getDefault())
 
+    /** Night comfort is on: the moon beside the clock. */
+    fun moon(on: Boolean) = Glint.moon(clock, on)
+
     private val clock = text(22f, 0xFFF2F4F8.toInt(), R.font.glint_sans_light)
     private val quality = text(13f, 0xFFF2F4F8.toInt(), R.font.glint_sans_regular).apply {
         background = glass(999f); setPadding(dp(10), dp(3), dp(10), dp(3)); visibility = View.GONE
@@ -59,7 +62,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
     private val letter = text(22f, 0xFFF2F4F8.toInt(), R.font.glint_sans_light).apply { gravity = Gravity.CENTER; visibility = View.GONE }
     private val number = text(15f, 0xFFC9CFDA.toInt(), R.font.glint_sans_light).apply { gravity = Gravity.CENTER }
     private val name = text(16f, 0xFFF2F4F8.toInt(), R.font.glint_sans_regular).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
-    private val live = text(11f, 0xFFFFFFFF.toInt(), R.font.glint_sans_regular).apply {
+    private val live = text(13f, 0xFFFFFFFF.toInt(), R.font.glint_sans_regular).apply {
         text = "● LIVE"; setPadding(dp(8), dp(2), dp(8), dp(2))
         background = GradientDrawable().apply { cornerRadius = 999f; setColor(0xFFE5484D.toInt()) }
     }
@@ -132,7 +135,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
         pill("Sound and subtitles", R.drawable.ic_g_subtitles) { host.sound() }
         val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         foot.addView(pills, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        foot.addView(text(12f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = "Up / Down: next channel" })
+        foot.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = "Up / Down: next channel" })
         panel.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); leftMargin = dp(130) })
         root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { leftMargin = dp(24); rightMargin = dp(24); bottomMargin = dp(20) })
     }
@@ -195,7 +198,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
             now.text = title
             now.setTextColor(0xFFF2F4F8.toInt())
             val k = GuideKind.of(category, channelName, on.title)
-            val words = listOfNotNull("${time.format(Date(on.start * 1000))} – ${time.format(Date(on.end * 1000))}", rest.takeIf { it.isNotEmpty() } ?: k?.let { GuideKind.word(it) }).joinToString("  ·  ")
+            val words = TextRules.line(listOfNotNull("${time.format(Date(on.start * 1000))} – ${time.format(Date(on.end * 1000))}", rest.takeIf { it.isNotEmpty() } ?: k?.let { GuideKind.word(it) }))
             when_.text = android.text.SpannableStringBuilder("┃  ").apply {
                 setSpan(android.text.style.ForegroundColorSpan(k?.color ?: 0x40FFFFFF), 0, 1, 0)
                 append(words)
@@ -211,7 +214,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
         later.visibility = divider.visibility
         for ((i, p) in after.take(3).withIndex()) {
             val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            line.addView(text(12f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = if (i == 0) "Next" else "Later" }, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT))
+            line.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = if (i == 0) "Next" else "Later" }, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT))
             line.addView(edge(p), LinearLayout.LayoutParams(dp(3), dp(16)).apply { rightMargin = dp(10) })
             line.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = time.format(Date(p.start * 1000)) }, LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT))
             line.addView(text(14f, if (i == 0) 0xFFF2F4F8.toInt() else 0xFFC9CFDA.toInt(), R.font.glint_sans_regular).apply { text = ProgrammeTitle.name(p.title); isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })

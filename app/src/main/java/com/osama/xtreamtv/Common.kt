@@ -185,13 +185,16 @@ class Prefs(context: Context) {
             if (global.getInt("next_countdown", 30) == 30) m.putInt("next_countdown", 60)
             m.putBoolean("next_countdown_3", true).apply()
         }
+        // 3.0: the soft box behind the words is everyone's default (owner, 3 Dec). Once, the pinned "off" moves
+        // to the soft box; one turned off later stays off.
+        if (!global.getBoolean("sub_bg_3", false)) global.edit().putBoolean("sub_bg", true).putBoolean("sub_bg_3", true).apply()
         if (global.getInt("settings_pinned_for", -1) == versionCode) return
         val e = global.edit()
         if (!global.contains("home_style")) e.putInt("home_style", Appearance.HOME_TILES)
         if (!global.contains("browse_style")) e.putInt("browse_style", Appearance.BROWSE_SIDEBAR)
         if (!global.contains("accent")) e.putInt("accent", 0)
         if (!global.contains("sub_size")) e.putInt("sub_size", 1)
-        if (!global.contains("sub_bg")) e.putBoolean("sub_bg", false)
+        if (!global.contains("sub_bg")) e.putBoolean("sub_bg", true)
         if (!global.contains("resume_mode")) e.putInt("resume_mode", 0)
         if (!global.contains("auto_next")) e.putBoolean("auto_next", true)
         if (!global.contains("next_countdown")) e.putInt("next_countdown", 60)
@@ -206,10 +209,6 @@ class Prefs(context: Context) {
         if (!global.contains("buffer_size")) e.putInt("buffer_size", 1)
         if (!global.contains("palette")) e.putInt("palette", 0)
         if (!global.contains("background_style")) e.putInt("background_style", 0)
-        // New installs start at the small interface with normal text (owner, 2026-11-13); the sizes stay in
-        // the app's data but are no longer offered in Settings.
-        if (!global.contains("ui_size")) e.putInt("ui_size", 3)
-        if (!global.contains("text_size")) e.putInt("text_size", 1)
         if (!global.contains("backdrop_follows")) e.putBoolean("backdrop_follows", false)
         if (!global.contains("poster_glow")) e.putBoolean("poster_glow", !Look.isLightDevice(app))
         if (!global.contains("featured_banner")) e.putBoolean("featured_banner", false)
@@ -272,15 +271,23 @@ class Prefs(context: Context) {
         get() = global.getInt("sub_size", 1)
         set(value) = global.edit().putInt("sub_size", value).apply()
 
-    /** Dark box behind subtitles for readability. */
+    /** A soft box behind subtitles, with the outline round the words (approved 3 Dec). */
     var subtitleBackground: Boolean
-        get() = global.getBoolean("sub_bg", false)
+        get() = global.getBoolean("sub_bg", true)
         set(value) = global.edit().putBoolean("sub_bg", value).apply()
 
     /** Subtitle position: 0 normal, 1 higher (above words printed at the foot of a copy's picture). Approved 24 Nov. */
     var subtitlePosition: Int
         get() = global.getInt("sub_pos", 0)
         set(value) = global.edit().putInt("sub_pos", value).apply()
+
+    /** Night comfort (Player settings, approved 3 Dec): off as it comes. */
+    var nightState: NightComfort.State
+        get() = NightComfort.State(global.getInt("night_mode", NightComfort.OFF), global.getInt("night_last", NightComfort.BOTH), global.getInt("night_from", -1), global.getLong("night_skip", NightComfort.NONE))
+        set(v) = global.edit().putInt("night_mode", v.mode).putInt("night_last", v.last).putInt("night_from", v.from).putLong("night_skip", v.skip).apply()
+    var nightStrength: Int
+        get() = global.getInt("night_strength", 1)
+        set(value) = global.edit().putInt("night_strength", value).apply()
 
     /** Sound in step, in milliseconds: positive moves the sound later (Player settings, approved 24 Nov). */
     var soundOffsetMs: Int
@@ -436,9 +443,15 @@ class Prefs(context: Context) {
         set(value) = global.edit().putBoolean("favorites_mixed", value).apply()
 
     /** Accent dot from [Appearance.ACCENT_COLORS], or -1 for Royal (the signature colour). */
-    var glintAccent: Int
+    val glintAccent: Int
+        get() = accentOfPlaylist ?: accentOfAll
+    var accentOfAll: Int
         get() = global.getInt("glint_accent", -1)
         set(value) = global.edit().putInt("glint_accent", value).apply()
+    /** This playlist's own colour (approved 3 Dec); null: the one of all playlists. */
+    var accentOfPlaylist: Int?
+        get() = if (sp.contains("own_accent")) sp.getInt("own_accent", -1) else null
+        set(value) = sp.edit().apply { if (value == null) remove("own_accent") else putInt("own_accent", value) }.apply()
 
     /** The top bar's capsule: frosted glass (default) or solid (Settings > Look, owner 27 Nov). */
     var solidBar: Boolean
@@ -597,16 +610,6 @@ class Prefs(context: Context) {
         get() = global.getInt("background_style", 0)
         set(value) = global.edit().putInt("background_style", value).apply()
 
-    /** Interface size: 0 compact, 1 normal, 2 large, 3 small (everything, not just text). */
-    var uiSize: Int
-        get() = global.getInt("ui_size", 3)
-        set(value) = global.edit().putInt("ui_size", value).apply()
-
-    /** 0 small, 1 normal, 2 large, 3 extra large. */
-    var textSize: Int
-        get() = global.getInt("text_size", 1)
-        set(value) = global.edit().putInt("text_size", value).apply()
-
     /** Background takes the colours of the highlighted poster. */
     var backdropFollows: Boolean
         get() = global.getBoolean("backdrop_follows", false)
@@ -634,6 +637,10 @@ class Prefs(context: Context) {
         else -> formats.split(',').map { it.trim() }.filter { it.isNotEmpty() }.let { it.isEmpty() || it.contains("m3u8") }
     }
 
+    /** The day a Picture check was last done (days since 1970, this place's); 0: never. */
+    fun checkDay(key: String): Long = global.getLong("picture_check_$key", 0)
+    fun setCheckDay(key: String, day: Long) = global.edit().putLong("picture_check_$key", day).apply()
+
     /** Picture size index: 0 fit, 1 zoom, 2 stretch. */
     var pictureSize: Int
         get() = global.getInt("picture_size", 0)
@@ -654,6 +661,46 @@ class Prefs(context: Context) {
         }
     }
 
+    /** Many episodes at once (a season), in one write. What these keys held before is returned, for [restoreWatched]. */
+    fun setWatchedAll(keys: Collection<String>, watched: Boolean): WatchedMarks.Before {
+        val all = keys.flatMap { listOfNotNull(it, WorkKeys.of(it)) }
+        synchronized(WATCHED_LOCK) {
+            val set = sp.getStringSet("watched", emptySet()) ?: emptySet()
+            val before = WatchedMarks.before(set, all)
+            sp.edit().putStringSet("watched", HashSet(WatchedMarks.mark(set, all, watched))).apply()
+            return before
+        }
+    }
+
+    fun restoreWatched(before: WatchedMarks.Before) = synchronized(WATCHED_LOCK) {
+        val set = sp.getStringSet("watched", emptySet()) ?: emptySet()
+        sp.edit().putStringSet("watched", HashSet(WatchedMarks.back(set, before))).apply()
+    }
+
+    /** What was played in this playlist: Continue watching, the watched marks and where each title stopped. */
+    class History(val continueText: String?, val watched: Set<String>, val places: Map<String, Long>)
+
+    /** Clears this playlist's watching history; what it held is returned, for [restoreHistory]. */
+    fun clearHistory(): History = synchronized(WATCHED_LOCK) {
+        val places = HashMap<String, Long>()
+        for ((k, v) in sp.all) if (WatchedMarks.isPlace(k) && v is Long) places[k] = v
+        val kept = History(sp.getString("continue", null), HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet()), places)
+        val entries = readList("continue").mapNotNull { watchEntryFromJson(it) }
+        sp.edit().apply { remove("continue"); remove("watched"); places.keys.forEach { remove(it) } }.apply()
+        entries.forEach { WatchNext.remove(app, activeId ?: LEGACY_ID, it.key) }
+        kept
+    }
+
+    /** Undo: everything as it was, and whatever was watched since stays too. */
+    fun restoreHistory(h: History) = synchronized(WATCHED_LOCK) {
+        sp.edit().apply {
+            if (h.continueText != null && !sp.contains("continue")) putString("continue", h.continueText)
+            putStringSet("watched", HashSet((sp.getStringSet("watched", emptySet()) ?: emptySet()) + h.watched))
+            for ((k, v) in h.places) if (!sp.contains(k)) putLong(k, v)
+        }.apply()
+        (continueWatching(ContentType.MOVIE) + continueWatching(ContentType.SERIES)).forEach { WatchNext.update(app, activeId ?: LEGACY_ID, it) }
+    }
+
     /**
      * Learned per copy (2026-11-13): this movie or episode ("movie_123", "ep_456") is an HLS playlist
      * (true) or a plain file (false); null when not played yet. A provider can mix both, and one guess
@@ -667,6 +714,12 @@ class Prefs(context: Context) {
             else -> null
         }
     }
+
+    /** Words early or late: how far this copy's subtitles are moved (ms), 0 for in step. */
+    fun wordsOffsetMs(key: String): Int = sp.getInt("words_step_$key", 0)
+
+    fun setWordsOffsetMs(key: String, ms: Int) =
+        sp.edit().apply { if (ms == 0) remove("words_step_$key") else putInt("words_step_$key", ms) }.apply()
 
     fun setStreamIsHls(key: String, hls: Boolean) {
         val add = if (hls) "vod_hls_keys" else "vod_plain_keys"
@@ -730,6 +783,9 @@ class Prefs(context: Context) {
         writeList("favorites_${item.type.name}", list.map { it.toJson() })
         return added
     }
+
+    /** The whole list as it was before a change (Undo after Hold OK). */
+    fun restoreFavorites(type: ContentType, before: List<StreamItem>) = writeList("favorites_${type.name}", before.map { it.toJson() })
 
     /** Categories moved by the user (ids, first = top); the others follow in the server's order. */
     fun categoryOrder(type: ContentType): List<String> =
@@ -1113,6 +1169,9 @@ object Session {
         return XtreamApi(account, context.applicationContext.cacheDir).also { api = it }
     }
 
+    /** True for the account of the playlist that is open now. */
+    fun isOpen(account: Account): Boolean = api?.account == account
+
     fun start(newApi: XtreamApi, info: UserInfo) {
         clear()
         api = newApi
@@ -1129,6 +1188,8 @@ object Session {
         categoryCache.clear()
         // "Not answering" marks belong to one playlist's copies (ids repeat between providers).
         CopyHealth.clear()
+        ProviderNote.switched()
+        CatalogActivity.forgetNames()
     }
 }
 
@@ -1181,7 +1242,7 @@ fun confirmRemoveProgress(activity: Activity, prefs: Prefs, item: StreamItem, on
         val kept = (prefs.continueWatching(ContentType.MOVIE) + prefs.continueWatching(ContentType.SERIES)).firstOrNull { it.key == item.id }
         prefs.removeProgress(item.id)
         onRemoved()
-        if (kept != null) MessagePill.showWithUndo(activity, "Removed from Continue watching") {
+        if (kept != null) MessagePill.showWithUndo(activity, "Removed from Continue watching", R.drawable.ic_g_trash) {
             prefs.saveProgress(kept)
             prefs.savePosition(kept.key, kept.position)
             onRemoved()
@@ -1284,14 +1345,14 @@ fun dimCard(card: View, dim: Boolean) {
     // so dimming costs nothing while the grid scrolls; the card's frame and text stay put.
     val image = card.findViewById<ImageView?>(R.id.image)
     if (image == null) {
-        card.animate().alpha(if (dim) 0.72f else 1f).setDuration(140).start()
+        card.animate().alpha(if (dim) 0.72f else 1f).setDuration(GlintMotion.CARD_DIM).start()
         return
     }
     // Glint posters sit over the hero picture: darkened, never see-through.
     if (image is CleanPosterView) { image.dimmed = dim; return }
     val to = if (dim) 0.55f else 1f
     if (image.alpha == to) return
-    image.animate().alpha(to).setDuration(140).start()
+    image.animate().alpha(to).setDuration(GlintMotion.CARD_DIM).start()
 }
 
 /**
@@ -1399,8 +1460,10 @@ class ItemAdapter(
 ) : RecyclerView.Adapter<ItemAdapter.VH>() {
 
     class VH(view: View) : RecyclerView.ViewHolder(view) {
+        /** The picture on the card now, once it has loaded (a refresh of the card does not ask for it again). */
+        var pictureOf: String? = null
         val image: ImageView = view.findViewById(R.id.image)
-        val title: TextView = view.findViewById(R.id.title)
+        val title: TextView = view.findViewById<TextView>(R.id.title).also { ArabicLines.follow(it) }
         val subtitle: TextView = view.findViewById(R.id.subtitle)
         val fav: TextView? = view.findViewById(R.id.fav)
         /** Poster grid: rating in a small badge on the picture. */
@@ -1456,8 +1519,11 @@ class ItemAdapter(
             // Not while an animation that must stay smooth runs (the start screen's hand-off: this
             // work took a third of its time on the TV): it goes on afterwards.
             if (android.os.SystemClock.uptimeMillis() < quietUntil) return@addIdleHandler true
+            val before = rv.recycledViewPool.getRecycledViewCount(0)
             rv.recycledViewPool.putRecycledView(createViewHolder(rv, 0))
-            ++built < 24
+            // The store is full (five, unless the list asked for more): more cards would be built and thrown away
+            // (every Home row built 24 and kept 5 at each start: 3 Dec).
+            ++built < 24 && rv.recycledViewPool.getRecycledViewCount(0) > before
         }
     }
 
@@ -1505,6 +1571,7 @@ class ItemAdapter(
      */
     private fun loadPoster(holder: VH, item: StreamItem) {
         if (item.id.startsWith("more:")) {
+            holder.pictureOf = null
             holder.image.dispose()
             holder.image.setImageDrawable(SeeAllDrawable(holder.image.context, item.name))
             return
@@ -1513,6 +1580,8 @@ class ItemAdapter(
         // The provider's poster, the saved one, or the one TMDB is already known to have for the title
         // (a title with a logo and a wide picture in the hero stood as a card with no poster: owner, 2026-11-17).
         val url = TitleArt.poster(holder.image.context, item)
+        if (refreshing && url != null && holder.pictureOf == "${item.type}:${item.id}:$url") return
+        holder.pictureOf = null
         if (url == null && item.type != ContentType.LIVE) (holder.itemView.context as? androidx.lifecycle.LifecycleOwner)?.lifecycleScope?.launch {
             // Not known yet: TMDB is asked once for the title (remembered), and the card takes its poster.
             val found = TitleArt.art(holder.itemView.context, item)?.posterUrl ?: return@launch
@@ -1532,15 +1601,20 @@ class ItemAdapter(
             val named = NamePoster(holder.image.context, Versions.shownName(item))
             error(named)
             fallback(named)
-            listener(onError = { _, result ->
+            val arrived = { if (items.getOrNull(holder.bindingAdapterPosition) === item && url != null) holder.pictureOf = "${item.type}:${item.id}:$url" }
+            listener(onSuccess = { _, _ -> arrived() }, onError = { _, result ->
                 val t = result.throwable
                 if (BuildConfig.APPLICATION_ID.endsWith(".glinttest")) android.util.Log.i("GlintPoster", "card ${item.id} failed: ${t.javaClass.simpleName} ${(t as? coil.network.HttpException)?.response?.code ?: ""}")
                 if (t is java.net.UnknownHostException || t is java.net.ConnectException || t is java.net.SocketTimeoutException) failedOffline.add(item)
             })
-            if (own != null) listener(onError = { _, result ->
+            if (own != null) listener(onSuccess = { _, _ -> arrived() }, onError = { _, result ->
                 val t = result.throwable
                 if (BuildConfig.APPLICATION_ID.endsWith(".glinttest")) android.util.Log.i("GlintPoster", "card ${item.id} failed: ${t.javaClass.simpleName} ${(t as? coil.network.HttpException)?.response?.code ?: ""}")
-                if (t is java.net.UnknownHostException || t is java.net.ConnectException || t is java.net.SocketTimeoutException) { failedOffline.add(item); return@listener }
+                if (t is java.net.UnknownHostException || t is java.net.ConnectException || t is java.net.SocketTimeoutException) {
+                    failedOffline.add(item)
+                    // The TV is online: it is this picture server that is away, so the other places are tried (b24).
+                    if (!Jobs.online) return@listener
+                }
                 fun retry(other: String) {
                     // Still the same title on this card (cards are reused while scrolling).
                     if (items.getOrNull(holder.bindingAdapterPosition) === item) holder.image.load(other) {
@@ -1640,8 +1714,12 @@ class ItemAdapter(
             holder.fav?.visibility = if (WorkKeys.favourite(favorites, item)) View.VISIBLE else View.GONE
             return
         }
-        onBindViewHolder(holder, position)
+        refreshing = true
+        try { onBindViewHolder(holder, position) } finally { refreshing = false }
     }
+
+    /** True while a card is only refreshed in place: its picture, when it is the same, stays. */
+    private var refreshing = false
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
@@ -1896,7 +1974,18 @@ object FavouriteHold {
     @Suppress("UNUSED_PARAMETER")
     fun goOn(context: android.content.Context, prefs: Prefs, item: StreamItem): Boolean = true
 
-    /** The words after a hold: added, or removed with the way back. */
-    fun said(name: String, added: Boolean): String =
-        if (added) "Added $name to My list" else "Removed $name from My list  ·  hold OK again to put it back"
+    /**
+     * The message after Hold OK on a title or channel (approved 3 Dec). Its card still on the screen: holding OK again
+     * puts it back. [gone] (the card left the page with it): OK undoes, the list exactly as it was.
+     */
+    fun tell(activity: Activity, prefs: Prefs, type: ContentType, added: Boolean, before: List<StreamItem>, gone: Boolean = false, onUndone: () -> Unit) {
+        val symbol = if (added) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart
+        if (gone) MessagePill.showWithUndo(activity, words(type, added), symbol) { prefs.restoreFavorites(type, before); onUndone() }
+        else MessagePill.say(activity, words(type, added), symbol)
+    }
+
+    fun words(type: ContentType, added: Boolean): String {
+        val list = if (type == ContentType.LIVE) "favourite channels" else "My list"
+        return if (added) "Added to $list" else "Removed from $list"
+    }
 }

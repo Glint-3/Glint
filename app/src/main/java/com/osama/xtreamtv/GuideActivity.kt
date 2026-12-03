@@ -92,6 +92,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         channels = grouped?.filter { ch -> ch.copies.any { it.id in ids } }
             ?: Channels.group(zap.map { Channels.source(it) }) { h, _ -> Versions.playable(h) }
         build()
+        ProviderNote.follow(this)
         val start = zap.getOrNull(intent.getIntExtra(EXTRA_INDEX, 0))?.id
         val row = channels.indexOfFirst { ch -> ch.copies.any { it.id == start } }.coerceAtLeast(0)
         grid.rows = channels.map { ch ->
@@ -151,7 +152,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         factsLine = text("", R.style.GText_Label, DIM).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }
         page.addView(factsLine, LinearLayout.LayoutParams(topW, ViewGroup.LayoutParams.WRAP_CONTENT))
         // The story as on the title page: Body at 14, two lines.
-        story = text("", R.style.GText_Body, 0xFFD4DAE6.toInt()).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }
+        story = text("", R.style.GText_Body, 0xFFD4DAE6.toInt()).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0); ArabicLines.follow(this) }
         page.addView(story, LinearLayout.LayoutParams(dp(820), ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // The jumps (no colour key: the colours are the same everywhere and read without one).
@@ -207,7 +208,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         val ch = channels.getOrNull(row) ?: return
         val item = itemOf(ch)
         val k = p?.let { kind(row, it) }
-        channelLine.text = listOfNotNull(item?.num, ch.name, k?.let { GuideKind.word(it) }).joinToString("  ·  ")
+        channelLine.text = TextRules.line(listOfNotNull(item?.num, ch.name, k?.let { GuideKind.word(it) }))
         val (name, rest) = ProgrammeTitle.split(p?.title ?: ch.name)
         titleView.text = name
         subtitle.text = rest
@@ -227,7 +228,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
             else if (p.start > t) { dot(); line.append("in " + leftText(p.start - t).removeSuffix(" left")) }
             val ok = when {
                 live -> "OK to watch"
-                p.start > t -> if (item != null && GuideReminders.isSet(this, item.id, p.start)) "Reminder set  ·  OK to remove" else "OK to be reminded"
+                p.start > t -> if (item != null && GuideReminders.isSet(this, reminder(row, item, p))) "Reminder set  ·  OK to remove" else "OK to be reminded"
                 canCatchUp(item, p) -> "OK to watch from the start"
                 else -> null
             }
@@ -252,12 +253,15 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
     private fun canCatchUp(item: StreamItem?, p: Guide.Programme): Boolean =
         item != null && p.start <= now() && (p.archive || (item.archiveDays > 0 && p.start >= now() - item.archiveDays * 86_400L))
 
+    private fun reminder(row: Int, item: StreamItem, p: Guide.Programme) = GuideReminders.Reminder(item.id, channels.getOrNull(row)?.name.orEmpty(), p.title, p.start)
+
     private fun toggleReminder(row: Int, p: Guide.Programme) {
         val ch = channels.getOrNull(row) ?: return
         val item = itemOf(ch) ?: return
-        val on = GuideReminders.toggle(this, GuideReminders.Reminder(item.id, ch.name, p.title, p.start))
-        showToast(this, if (on) "Reminder set: ${p.title}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT, name = p.title)
+        val on = GuideReminders.toggle(this, reminder(row, item, p))
         showTop(row, p)
+        val said = if (on) "Reminder set  ·  ${clock.format(Date(p.start * 1000))}" else "Reminder removed"
+        MessagePill.say(this, said, R.drawable.ic_g_bell)
     }
 
     private fun catchUp(row: Int, p: Guide.Programme) {
@@ -297,6 +301,11 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
             canCatchUp(channels.getOrNull(row)?.let { itemOf(it) }, programme) -> catchUp(row, programme)
             else -> showToast(this, "This programme has ended and is not kept to watch again", Toast.LENGTH_SHORT)
         }
+    }
+
+    /** Hold OK: a programme still to come is reminded, or no longer; anything else is OK's own. */
+    override fun held(row: Int, programme: Guide.Programme?) {
+        if (programme != null && programme.start > now()) toggleReminder(row, programme)
     }
 
     override fun leaveTop() { jumps.getChildAt(0)?.requestFocus() }

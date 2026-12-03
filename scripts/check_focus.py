@@ -13,7 +13,8 @@ ALLOWED = {'FocusFx.kt'}
 # Not focus growth: the player's seek bar and thumb; the picture of the page left lifting away (page switch);
 # the end screen's video moving into the corner (VideoCorner, 23 Nov).
 # the library page's step marks popping in when a step is done (GlintLibraryActivity, 25 Nov; not focus growth).
-ALLOWED_LINES = {'VodControls.kt', 'PageFade.kt', 'VideoCorner.kt', 'GlintLibraryActivity.kt'}
+# the thin line of time left under "OK to undo" (MessagePill, 3 Dec).
+ALLOWED_LINES = {'VodControls.kt', 'PageFade.kt', 'VideoCorner.kt', 'GlintLibraryActivity.kt', 'MessagePill.kt'}
 PATTERN = re.compile(r'\bclipChildren\s*=|\bclipToPadding\s*=|\.scaleX\(|\.scaleY\(')
 
 problems = []

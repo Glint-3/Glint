@@ -131,6 +131,7 @@ class HomeActivity : AppCompatActivity() {
         accountView = findViewById(R.id.account)
         expiryWarning = findViewById(R.id.expiry_warning)
         clock = findViewById(R.id.clock)
+        ProviderNote.follow(this)
         findViewById<TextView>(R.id.version).text = "Version ${BuildConfig.VERSION_NAME}"
 
         val tiles = mapOf(
@@ -249,6 +250,10 @@ class HomeActivity : AppCompatActivity() {
             },
             isFavourite = { item -> prefs.isFavorite(item) },
         )
+        hero.broughtScores = { item ->
+            if (!Trending.isPlaceholder(item) || !Ratings.showScores) null
+            else trendingEntries[trendKey(item)]?.let { e -> RatingBadges.Scores(e.imdb, e.tomatoes).takeIf { !it.isEmpty } }
+        }
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { old, now -> fitHero(now); highlightWas = old; tidySwitches(now) }
         idle = HomeIdle(
             this, findViewById(R.id.hero_trailer), findViewById(R.id.hero_art), findViewById(R.id.home_scroll), findViewById(R.id.hero_shade),
@@ -266,6 +271,13 @@ class HomeActivity : AppCompatActivity() {
         else if (intent.getBooleanExtra(EXTRA_SPLASH, false)) { intent.removeExtra(EXTRA_SPLASH); coverWhileLoading() }
         // Instant start: every row as it was when Home was last left, at once (the lists load behind).
         applySnapshot()
+        // Opened without a start screen (from the playlist chooser): nothing hands over to Home, so it counts
+        // as shown once it has settled (update check, gliding highlight; fd31).
+        if (cover == null) window.decorView.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (glide == null) glide = FocusGlide(this)
+            homeIsShown()
+        }, SHOWN_WITHOUT_COVER_MS)
         // The saved scores arrive a moment later: the cards on screen take them in place.
         if (!Ratings.loaded) Ratings.onLoaded.add(scoresLoaded)
         if (BuildConfig.GLINT_TEST) drawCostForTests()
@@ -321,13 +333,26 @@ class HomeActivity : AppCompatActivity() {
         // Top 10 (owner, 28 Nov): a title not in the playlist can't be a favourite; a small message says so.
         if (Trending.isPlaceholder(item)) { showToast(this, "Not in your playlist", Toast.LENGTH_SHORT); return }
         if (!FavouriteHold.goOn(this, prefs, item)) return
+        val before = prefs.favorites(item.type)
         val added = prefs.toggleFavorite(item)
-        val name = runCatching { Versions.shownName(item) }.getOrDefault(item.name)
-        showToast(this, FavouriteHold.said(name, added), Toast.LENGTH_SHORT, name = name)
-        askedByUser()
-        refreshStars()
         // Only the Favourites row and the marks change (every row was drawn again before: the posters flashed).
-        loadFavoritesRow()
+        // A card that leaves My list hands its highlight on first, so it never jumps up to the tabs.
+        val place = MessagePill.place(currentFocus)
+        if (!added && place.row?.id == R.id.row_favorites) MessagePill.leaveLast(place)
+        // The poster stays where it is when the My list row comes or goes above it.
+        fun follow() {
+            askedByUser()
+            val card = currentFocus
+            val scroll = findViewById<android.widget.ScrollView>(R.id.home_scroll)
+            fun top() = card?.takeIf { it.isAttachedToWindow }?.let { c -> IntArray(2).also { c.getLocationInWindow(it) }[1] }
+            val was = top()
+            refreshStars(); loadFavoritesRow()
+            if (was != null) androidx.core.view.OneShotPreDrawListener.add(scroll) { top()?.let { if (it != was) scroll.scrollBy(0, it - was) } }
+        }
+        val gone = !added && place.row?.id == R.id.row_favorites
+        FavouriteHold.tell(this, prefs, item.type, added, before, gone) { follow(); window.decorView.postDelayed({ MessagePill.returnTo(place) }, GlintMotion.PILL_OUT) }
+        follow()
+        if (gone) window.decorView.post { if (generateSequence(currentFocus) { it.parent as? View }.none { it.id == R.id.home_rows }) MessagePill.returnTo(place) }
     }
 
     /** The favorite star on every Home poster row, from the saved favorites. */
@@ -351,6 +376,7 @@ class HomeActivity : AppCompatActivity() {
         super.onResume()
         // Back on Home from a page it opened: Home comes up out of the dark it left in (PageFade).
         PageFade.arrive(this, R.id.tile_home)
+        if (::hero.isInitialized) hero.resume()
         if (!firstFrameDrawn) window.decorView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
@@ -393,7 +419,7 @@ class HomeActivity : AppCompatActivity() {
         refreshStars()
         prepareSections()
         // Scores found while away (a title's page, pre-fill) show on the cards already there.
-        for (a in listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter)) a.notifyItemRangeChanged(0, a.itemCount, "scores")
+        scoresRowByRow(listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter).filter { it.itemCount > 0 })
         // Pre-fill: once 20 s after opening (if nothing is pressed), then each idle minute.
         window.decorView.post { restoreHighlight() }
         lastKeyAt = android.os.SystemClock.uptimeMillis() - 40_000
@@ -417,7 +443,7 @@ class HomeActivity : AppCompatActivity() {
 
     private var builtVersion = 0
 
-    private fun lookKey() = "${prefs.look}/${prefs.glintAccent}/${prefs.homeStyle}/${prefs.themeIndex}/${prefs.glassScene}/${prefs.glassStyle}/${prefs.focusStyle}/${prefs.movingBackground}/${prefs.paletteIndex}/${prefs.accentIndex}/${prefs.backgroundStyle}/${prefs.textSize}/${prefs.uiSize}/${prefs.backdropFollows}/${prefs.featuredBanner}/${prefs.suggestRowsKind}/${prefs.trendingMixed}/${prefs.favoritesMixed}/${prefs.performance}/${prefs.solidBar}/${prefs.officialPosters}/${prefs.homeRowOrder.joinToString(",")}|${prefs.homeRowHidden.sorted().joinToString(",")}/${prefs.activeId?.let { prefs.avatar(it) + prefs.avatarColor(it) }}"
+    private fun lookKey() = "${prefs.look}/${prefs.glintAccent}/${prefs.homeStyle}/${prefs.themeIndex}/${prefs.glassScene}/${prefs.glassStyle}/${prefs.focusStyle}/${prefs.movingBackground}/${prefs.paletteIndex}/${prefs.accentIndex}/${prefs.backgroundStyle}/${prefs.backdropFollows}/${prefs.featuredBanner}/${prefs.suggestRowsKind}/${prefs.trendingMixed}/${prefs.favoritesMixed}/${prefs.performance}/${prefs.solidBar}/${prefs.officialPosters}/${prefs.homeRowOrder.joinToString(",")}|${prefs.homeRowHidden.sorted().joinToString(",")}/${prefs.activeId?.let { prefs.avatar(it) + prefs.avatarColor(it) }}"
 
     /** Where the highlight was when Home was left: a row's title (row, "TYPE:id", place), or a button. */
     private var leftOn: Triple<Int, String?, Int>? = null
@@ -486,8 +512,7 @@ class HomeActivity : AppCompatActivity() {
         if (::clock.isInitialized) clock.removeCallbacks(clockTicker)
         if (::hero.isInitialized) hero.stop()
         if (::idle.isInitialized) idle.stop()
-        stopNetWatch?.invoke()
-        stopNetWatch = null
+        ProviderNote.onBack.remove(backAgain)
     }
 
     /**
@@ -502,6 +527,17 @@ class HomeActivity : AppCompatActivity() {
             XtreamApp.backFromAway = false
             if (cover == null && !coverLeaving) coverOnReturn()
         }
+    }
+
+    /** Home is on screen: what waited for it runs. */
+    private fun homeIsShown() {
+        if (homeShown || isFinishing) return
+        homeShown = true
+        homeShownAt = android.os.SystemClock.uptimeMillis()
+        val waiting = afterHomeShown.toList()
+        afterHomeShown.clear()
+        waiting.forEach { it() }
+        checkEmpty()
     }
 
     private fun coverOnReturn() {
@@ -613,7 +649,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private val scoresLoadedNow: () -> Unit = {
-        if (!isDestroyed) for (a in listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter, pickedAdapter, freshAdapter, favoritesAdapter)) a.notifyItemRangeChanged(0, a.itemCount, "scores")
+        scoresRowByRow(listOf(newAdapter, pickedAdapter, freshAdapter, favoritesAdapter, topRatedAdapter, topSeriesAdapter, recentAdapter, recentSeriesAdapter).filter { it.itemCount > 0 })
         Ratings.onLoaded.remove(scoresLoaded)
     }
 
@@ -774,50 +810,26 @@ class HomeActivity : AppCompatActivity() {
     /** The remote has moved the highlight on this visit (rows arriving later no longer move it). */
     private var remoteUsed = false
 
-    // ---- No internet (approved 2026-11-13: a quiet frosted bar; seen pictures stay; "Connected", then it hides) ----
+    // ---- Back online (the note itself is [ProviderNote], beside the clock) ----
 
-    private var stopNetWatch: (() -> Unit)? = null
-    private var netBar: TextView? = null
-    private var wasOffline = false
+    private var backSeen = ProviderNote.backCount
+    private val backAgain: () -> Unit = { catchUp() }
 
     private fun watchInternet() {
-        stopNetWatch?.invoke()
-        stopNetWatch = Net.watch(this) { online -> showInternet(online) }
+        ProviderNote.onBack.remove(backAgain)
+        ProviderNote.onBack.add(backAgain)
+        catchUp()
     }
 
-    private fun showInternet(online: Boolean) {
-        val root = findViewById<android.view.ViewGroup>(android.R.id.content)
-        val bar = netBar ?: Glint.pill(this, "", R.drawable.ic_g_wifi_off).also { b ->
-            b.isFocusable = false
-            b.isClickable = false
-            b.alpha = 0f
-            // Under the start screen's cover while it is still up (it shows once Home does).
-            root.addView(b, cover?.let { root.indexOfChild(it) }?.takeIf { it >= 0 } ?: root.childCount, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = (54 * resources.displayMetrics.density).toInt() })
-            netBar = b
-        }
-        bar.animate().cancel()
-        bar.removeCallbacks(hideNetBar)
-        if (!online) {
-            wasOffline = true
-            bar.text = "No internet  ·  showing what's saved on this TV"
-            Glint.setSymbol(bar, R.drawable.ic_g_wifi_off, bar.textColors)
-            bar.animate().alpha(1f).setDuration(250).start()
-        } else if (wasOffline) {
-            wasOffline = false
-            bar.text = "Connected"
-            Glint.setSymbol(bar, R.drawable.ic_g_check, bar.textColors)
-            bar.alpha = 1f
-            bar.postDelayed(hideNetBar, 2_000)
-            // Back online: what couldn't load is fetched again.
-            api.refreshOldLists()
-            loadSuggestions()
-            for (a in listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter, pickedAdapter, freshAdapter, favoritesAdapter, trendingAdapter, continueAdapter)) a.notifyItemRangeChanged(0, a.itemCount, "scores")
-            hero.current?.let { heroFollow(heroRow, it, now = true) }
-        }
+    /** The provider or the internet is back (now, or while another page was in front): what couldn't load is fetched again. */
+    private fun catchUp() {
+        if (ProviderNote.backCount == backSeen) return
+        backSeen = ProviderNote.backCount
+        api.refreshOldLists()
+        loadSuggestions()
+        for (a in listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter, pickedAdapter, freshAdapter, favoritesAdapter, trendingAdapter, continueAdapter)) a.notifyItemRangeChanged(0, a.itemCount, "scores")
+        hero.current?.let { heroFollow(heroRow, it, now = true) }
     }
-
-    private val hideNetBar = Runnable { netBar?.animate()?.alpha(0f)?.setDuration(300)?.start() }
 
     // ---- Start screen cover (owner 2026-11-14: Home appears with its pictures already in) ----
 
@@ -1004,11 +1016,6 @@ class HomeActivity : AppCompatActivity() {
     private fun showEmpty() {
         hero.loading(false)
         val have = ContentType.values().all { Session.streamCache.containsKey("${it.name}:__all__") }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun line(words: String, style: Int, top: Int) = box.addView(TextView(this, null, 0, style).apply { text = words }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) })
-        line(if (have) "This playlist is empty." else "Couldn't load your lists.", R.style.GText_Title, 0)
-        line(if (have) "Your provider sends no channels, movies or series." else if (Net.online(this)) "The provider isn't answering. Try again in a moment." else "No internet on this TV. Check the Wi-Fi.", R.style.GText_Body, 10)
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val again = Glint.pill(this, "Try again", R.drawable.ic_g_refresh, main = true).apply {
             setOnClickListener {
                 // A fresh start of Home, with its steps on screen again.
@@ -1017,11 +1024,13 @@ class HomeActivity : AppCompatActivity() {
                 finish()
             }
         }
-        buttons.addView(again, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
-        buttons.addView(Glint.pill(this, "Choose another playlist", R.drawable.ic_g_user).apply { setOnClickListener { startActivity(PlaylistsActivity.manageIntent(this@HomeActivity)) } })
-        box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(22) })
+        val other = Glint.pill(this, "Choose another playlist", R.drawable.ic_g_user).apply { setOnClickListener { startActivity(PlaylistsActivity.manageIntent(this@HomeActivity)) } }
+        val check = Glint.pill(this, "Connection check").apply { setOnClickListener { startActivity(SettingsActivity.openAt(this@HomeActivity, "help", "connection")) } }
+        val why = Problem.state(this, java.io.IOException())
+        val box = if (have) GlintState.box(this, R.drawable.ic_g_movies, "This playlist is empty", "Your provider sends no channels, movies or series.", listOf(again, other))
+            else GlintState.box(this, R.drawable.ic_g_wifi_off, why.first, why.second, listOf(again, check, other))
         findViewById<android.widget.FrameLayout>(R.id.home_root).addView(box, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-            android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL).apply { leftMargin = resources.getDimensionPixelSize(R.dimen.g_edge) })
+            android.view.Gravity.CENTER))
         emptyNote = box
         emptyAgain = again
         Diag.log("start", "Home empty: ${if (have) "an empty playlist" else "lists not loaded"}")
@@ -1093,14 +1102,7 @@ class HomeActivity : AppCompatActivity() {
             // Home is whole: the Movies and Series pages are made ready behind it (CatalogActivity.warm).
             if (!offline) CatalogActivity.warm(this, api)
             // After the start screen's hand-off to Home (1.2 s), what waited for Home is shown.
-            window.decorView.postDelayed({
-                homeShown = true
-                homeShownAt = android.os.SystemClock.uptimeMillis()
-                val waiting = afterHomeShown.toList()
-                afterHomeShown.clear()
-                if (!isFinishing) waiting.forEach { it() }
-                checkEmpty()
-            }, 1500)
+            window.decorView.postDelayed(::homeIsShown, 1500)
             if (glide == null) glide = FocusGlide(this)
             android.util.Log.i("GlintSpeed", "home ${waited} $why (first posters $postersAt, hero $heroAt, rows built $builtAt, last row change ${lastRowChangeAt - coverShownAt}, first frame $firstFrameAt)")
             StartSpeed.mark("home shown whole (lists in memory: ${ContentType.values().filter { Session.streamCache.containsKey("${it.name}:__all__") }.joinToString(",") { it.name.lowercase() }.ifEmpty { "none" }})")
@@ -1216,9 +1218,7 @@ class HomeActivity : AppCompatActivity() {
             (view.parent as? android.view.ViewGroup)?.removeView(view)
             coverLeaving = false
             handingOff = false
-            val waiting = afterHandOff.values.toList()
-            afterHandOff.clear()
-            waiting.forEach { it() }
+            afterHandOffNext()
         }, HANDOFF_MS + handOffWait(view) + 200)
         val root = view as? android.widget.FrameLayout ?: return
         val scale = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -1450,10 +1450,14 @@ class HomeActivity : AppCompatActivity() {
         )
         findViewById<RecyclerView>(viewId).apply {
             layoutManager = RowLayoutManager(this@HomeActivity)
+            // Plain poster rows share one store of spare cards (the favourites' lines have a colour of their own).
+            if (layout == R.layout.item_g_poster && viewId != R.id.row_favorites) setRecycledViewPool(posterPool)
             this.adapter = adapter
         }
         return adapter
     }
+
+    private val posterPool = RecyclerView.RecycledViewPool().apply { setMaxRecycledViews(0, 24) }
 
     /** The first heavy row filled since Home opened has been reported (diagnostics). */
     private var rowsReadyLogged = false
@@ -1518,6 +1522,23 @@ class HomeActivity : AppCompatActivity() {
     private var handingOff = false
     private val afterHandOff = LinkedHashMap<Int, () -> Unit>()
 
+    /** The rows the hand-off held, one a moment: all at once they stopped the screen for over a second on the TV (3 Dec). */
+    private fun afterHandOffNext() {
+        if (isDestroyed) return
+        val next = afterHandOff.keys.firstOrNull() ?: return
+        afterHandOff.remove(next)?.invoke()
+        if (afterHandOff.isNotEmpty()) window.decorView.postDelayed(::afterHandOffNext, ROW_STEP_MS)
+    }
+
+    /** Scores on every row's cards, a row a moment, after the rows the hand-off held. */
+    private fun scoresRowByRow(rows: List<ItemAdapter>) {
+        if (isDestroyed) return
+        if (handingOff || afterHandOff.isNotEmpty()) { window.decorView.postDelayed({ scoresRowByRow(rows) }, 100); return }
+        val a = rows.firstOrNull() ?: return
+        a.notifyItemRangeChanged(0, a.itemCount, "scores")
+        if (rows.size > 1) window.decorView.postDelayed({ scoresRowByRow(rows.drop(1)) }, ROW_STEP_MS)
+    }
+
     /** When the user last asked for a row to change (uptime): such a change is never held. */
     private var userAskedAt = 0L
     private fun askedByUser() { userAskedAt = android.os.SystemClock.uptimeMillis() }
@@ -1569,6 +1590,7 @@ class HomeActivity : AppCompatActivity() {
         // Newer items for a row still waiting: the waiting ones are dropped.
         laterRows.remove(viewId)
         heldRows.remove(viewId)
+        afterHandOff.remove(viewId)
         // During the hand-off nothing is built: filling a row (even one below the screen) stopped
         // the moving word for a tenth of a second or more at a time. It is done right after.
         if (handingOff) {
@@ -2184,7 +2206,7 @@ class HomeActivity : AppCompatActivity() {
         image.alpha = 0f
         image.load(item.image) {
             crossfade(false)
-            listener(onSuccess = { _, _ -> image.animate().alpha(0.75f).setDuration(400).start() })
+            listener(onSuccess = { _, _ -> image.animate().alpha(0.75f).setDuration(GlintMotion.BANNER_IN).start() })
         }
         val dots = findViewById<android.widget.LinearLayout>(R.id.featured_dots)
         val d = resources.displayMetrics.density
@@ -2396,7 +2418,7 @@ class HomeActivity : AppCompatActivity() {
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, continueTitle.textSize)
                 setTextColor(continueTitle.textColors)
                 typeface = continueTitle.typeface
-                isAllCaps = continueTitle.isAllCaps
+                transformationMethod = continueTitle.transformationMethod   // isAllCaps can't be read before Android 9
                 letterSpacing = continueTitle.letterSpacing
                 text = when (rowId) { R.id.row_picked -> "Picked for you"; R.id.row_fresh -> "New since your last visit"; else -> "Top 10 this week" }
             }
@@ -2496,6 +2518,9 @@ class HomeActivity : AppCompatActivity() {
     /** [only]: "trending" or "picked" when just that row's switch changed (the others are left alone). */
     private fun loadSuggestions(only: String? = null) {
         if (!::pickedAdapter.isInitialized) return
+        // A switch pressed while the rows are still being filled: everything is asked again, or the other
+        // rows of that round would stay empty (fd31).
+        val only = only.takeIf { suggestJob?.isActive != true }
         suggestJob?.cancel()
         suggestJob = trackLaunch {
             try {
@@ -2644,7 +2669,7 @@ class HomeActivity : AppCompatActivity() {
         val change = trendingEntries[trendKey(item)]?.let { Trending.change(this, trendKind, it) }
         val label = frame.findViewWithTag<TextView>("trend_change") ?: TextView(this).also { t ->
             t.tag = "trend_change"
-            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
             t.typeface = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.glint_sans_regular)
             t.includeFontPadding = false
             t.setPadding((7 * d).toInt(), (3 * d).toInt(), (7 * d).toInt(), (3 * d).toInt())
@@ -2806,6 +2831,7 @@ class HomeActivity : AppCompatActivity() {
     companion object {
         /** Opened from the start screen: keep the Glint word over Home until its pictures are in. */
         const val EXTRA_SPLASH = "splash"
+        private const val SHOWN_WITHOUT_COVER_MS = 2_500L
         /**
          * Lengths found in the library for Continue watching entries whose file gave none
          * ("playlist:key" -> ms), in memory only: the next Home draws their line at once.
@@ -2816,12 +2842,14 @@ class HomeActivity : AppCompatActivity() {
         private const val FIRST_TIME_MAX_MS = 180_000L
         /** The start screen's hand-off to Home (real time). */
         private const val HANDOFF_MS = 1_200L
+        /** Between two rows filled or refreshed after the hand-off: time for a frame or two and the remote. */
+        private const val ROW_STEP_MS = 60L
         /** After Home is shown, no heavy redraw until the hand-off is over. */
         private const val HANDOFF_QUIET_MS = 1_700L
         /** A row change this soon after the user asked for one is theirs (the lists it needs may take a moment). */
         private const val USER_ASKED_MS = 8_000L
         /** The word's glide, and when the dark starts to lift (as the glide slows to its landing). */
-        private const val GLIDE_MS = 800L
+        private const val GLIDE_MS = GlintMotion.LOGO_GLIDE
         private const val LIFT_AT_MS = 600L
         /** Back from another app: how long the Glint word shows before its hand-off. */
         private const val RETURN_WORD_MS = 700L

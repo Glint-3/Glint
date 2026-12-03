@@ -111,7 +111,7 @@ object SettingsUi {
         addView(TextView(c).apply {
             text = name.uppercase()
             letterSpacing = 0.08f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = font(c, R.font.glint_sans_regular)
             setTextColor(DIM)
         })
@@ -155,7 +155,7 @@ object SettingsUi {
         }
         val subView = TextView(c).apply {
             text = sub
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = font(c, R.font.glint_sans_regular)
             setTextColor(colors)
             alpha = 0.62f
@@ -253,7 +253,7 @@ object SettingsUi {
         })
         panel.addView(TextView(c).apply {
             this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = font(c, R.font.glint_sans_regular)
             setTextColor(0xFFAEB5C4.toInt())
             setLineSpacing(0f, 1.25f)
@@ -316,7 +316,7 @@ object SettingsUi {
         val sp = floatArrayOf(9f, 11f, 13f, 15f)[size.coerceIn(0, 3)]
         addView(small(c, "I am the one who knocks.", sp, if (yellow) 0xFFFFE14D.toInt() else 0xFFFFFFFF.toInt()).apply {
             setShadowLayer(c.dpf(2f), 0f, c.dpf(1f), 0xCC000000.toInt())
-            if (box) { setBackgroundColor(0xB3000000.toInt()); setPadding(c.dp(4), c.dp(1), c.dp(4), c.dp(1)) }
+            if (box) { setBackgroundColor(PlayerActivity.SUBTITLE_BOX); setPadding(c.dp(4), c.dp(1), c.dp(4), c.dp(1)) }
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = c.dp(if (higher) 26 else 9) })
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, c.dp(92))
         minimumHeight = c.dp(92)
@@ -339,14 +339,14 @@ object SettingsUi {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply { cornerRadius = c.dp(10).toFloat(); setColor(0xFF0D1017.toInt()) }
         setPadding(c.dp(10), c.dp(8), c.dp(10), c.dp(8))
-        for ((t, col) in lines) addView(small(c, status(t, col), 11f, TEXT).apply { setPadding(0, c.dp(2), 0, c.dp(2)) })
-        if (foot != null) addView(small(c, foot, 10f).apply { setPadding(0, c.dp(5), 0, 0) })
+        for ((t, col) in lines) addView(small(c, status(t, col), 13f, TEXT).apply { setPadding(0, c.dp(2), 0, c.dp(2)) })
+        if (foot != null) addView(small(c, foot, 13f).apply { setPadding(0, c.dp(5), 0, 0) })
     }
 
     /** "‹  Library and ratings" over a short page's title: where Back goes. */
     fun crumb(c: Context, group: String): View = TextView(c).apply {
         text = "‹   $group"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         typeface = font(c, R.font.glint_sans_regular)
         setTextColor(DIM)
         setPadding(c.dp(15), 0, 0, c.dp(4))
@@ -478,7 +478,7 @@ object SettingsUi {
             background = GradientDrawable().apply { cornerRadius = c.dp(5).toFloat(); setColor(c.themeColor(R.attr.appAccent)); setStroke(c.dp(2), 0xFFE6E9F0.toInt()) }
             rotation = -12f
         }, FrameLayout.LayoutParams(c.dp(26), c.dp(46), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = c.dp(22) })
-        addView(small(c, "Same Wi-Fi", 9f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = c.dp(4) })
+        addView(small(c, "Same Wi-Fi", 13f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = c.dp(4) })
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, c.dp(78))
         minimumHeight = c.dp(78)
     }
@@ -494,7 +494,7 @@ object SettingsUi {
     fun choiceHead(c: Context, name: String): View = TextView(c).apply {
         text = name.uppercase()
         letterSpacing = 0.08f
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         typeface = font(c, R.font.glint_sans_regular)
         setTextColor(DIM)
         setPadding(c.dp(12), 0, c.dp(12), c.dp(8))
@@ -523,7 +523,7 @@ object SettingsUi {
             })
             if (note != null) words.addView(TextView(c).apply {
                 text = note
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 typeface = font(c, R.font.glint_sans_regular)
                 setTextColor(colors)
                 alpha = 0.62f

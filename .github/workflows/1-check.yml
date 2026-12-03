@@ -42,6 +42,19 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest -PglintTest=1 --stacktrace
 
+      # Warnings only for now: the result is kept as a file, and never turns the check red.
+      - name: Lint (Warnings Only)
+        continue-on-error: true
+        run: ./gradlew lintDebug -PglintTest=1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Lint-Report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Summary
         if: always()
         run: |

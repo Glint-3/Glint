@@ -175,7 +175,7 @@ class GuideSettingsActivity : AppCompatActivity() {
         val (dot, count, line) = when {
             st == null -> Triple(GREY, "not read yet", if (GuideSources.isRunning) "reading now…" else "it is read at the next update")
             !st.ok -> Triple(RED, "0 channels", "couldn't be read (${st.note.ifEmpty { "no guide in it" }})  ·  will try again at the next update")
-            else -> Triple(GREEN, "$linked channels", "updated ${whenText(st.at)}${if (st.note.isNotEmpty()) "  ·  ${st.note}" else ""}")
+            else -> Triple(GREEN, TextRules.counted(linked, "channel"), "updated ${whenText(st.at)}${if (st.note.isNotEmpty()) "  ·  ${st.note}" else ""}")
         }
         val family = GuideSources.isFamily(this, url)
         return statusRow(url, GuideSources.nameOf(this, url), shortAddress(url), dot, count, line, if (family) "Family" else "This TV") { openAddressMenu(url) }

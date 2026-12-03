@@ -168,6 +168,25 @@ object CopyChoice {
         return picked.sound?.takeIf { it in on } ?: picked.habitSound?.takeIf { it in on } ?: original?.takeIf { it in on } ?: soundLines(copies, original, null).firstOrNull()?.value
     }
 
+    /**
+     * The picks after a title was played: the page and Continue follow the last playing (owner, 3 Dec).
+     * [c] is the file as the player saw it, [heard] and [shown] what played. Only what differs from what
+     * the page would say ([copies]: every copy of the title) is kept, so a title left as it opens is not
+     * pinned; and subtitles picked that this file does not have are kept for the copy that has them.
+     */
+    fun afterPlaying(c: Copy, copies: List<Copy>, original: String?, picked: Picked, heard: String?, shown: String): Picked {
+        val has = c.fileSounds.orEmpty()
+        val want = soundOf(copies, original, picked)
+        // With no pick and the work's language not known, the first sound is only the rules' guess.
+        val known = picked.sound != null || picked.habitSound != null || original in has
+        val sound = if (heard == null || heard !in has || !known || want == null || base(want) == base(heard)) picked.sound else heard
+        val subsHere = c.fileSubs.orEmpty()
+        val lostSubs = picked.subtitles != null && picked.subtitles != OFF && picked.subtitles !in subsHere
+        val wantSubs = subtitlesOf(c, heard ?: want, picked)
+        val subs = if (subsHere.isEmpty() || c.onPicture != null || lostSubs || wantSubs == shown) picked.subtitles else shown
+        return Picked(sound = sound, subtitles = subs, copy = picked.copy, habitSound = picked.habitSound, habitSubtitles = picked.habitSubtitles)
+    }
+
     /** The subtitles Play starts with on [c]: the ones picked when it has them; else Arabic (or the unnamed track) under a sound that is not Arabic; else off. */
     fun subtitlesOf(c: Copy, sound: String?, picked: Picked): String {
         val subs = subsOf(c)

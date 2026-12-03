@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 /** The title page's data (step 4 foundations): made-up TMDB answers, no device. */
 class TitleExtrasTest {
@@ -43,16 +42,6 @@ class TitleExtrasTest {
     fun turkishTitleWantsTurkishTrailerFirst() {
         val x = TitleExtras.parse(series, isSeries = true, langs = listOf("tr", "en"), now = 1000L)
         assertEquals("trTr", x.videos.first().key)
-    }
-
-    @Test
-    fun statusChip() {
-        val x = TitleExtras.parse(series, isSeries = true, langs = listOf("en"), now = 1000L)
-        assertEquals("New episode Sunday", x.statusChip(LocalDate.parse("2026-11-18")))
-        assertEquals("New episode today", x.statusChip(LocalDate.parse("2026-11-22")))
-        assertEquals("New episode Sun 22 Nov", x.statusChip(LocalDate.parse("2026-11-10")))
-        // After the date with no newer answer: just "Returning".
-        assertEquals("Returning", x.statusChip(LocalDate.parse("2026-11-30")))
     }
 
     @Test

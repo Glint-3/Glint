@@ -60,7 +60,7 @@ object SettingsBackdrop {
                         if (n > 0) light = sum / n
                     }
                     // Dark films more (Breaking Bad vanished at 0.35 on the TV), bright ones less.
-                    img.animate().alpha(((0.55f - (light - 0.2f).coerceAtLeast(0f) * 0.7f).coerceIn(0.26f, 0.55f) * strength).coerceAtMost(0.85f)).setDuration(900).start()
+                    img.animate().alpha(((0.55f - (light - 0.2f).coerceAtLeast(0f) * 0.7f).coerceIn(0.26f, 0.55f) * strength).coerceAtMost(0.85f)).setDuration(GlintMotion.SETTINGS_BACKDROP_IN).start()
                 })
             }
         }

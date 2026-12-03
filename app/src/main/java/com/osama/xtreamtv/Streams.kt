@@ -32,6 +32,9 @@ object Streams {
 
     /** Places in use now, for the problem report and the checks. */
     @Synchronized
+    /** The player has a video open. */
+    fun playing(): Boolean = open[Kind.PLAYER.ordinal] > 0
+
     fun inUse(): String = Kind.values().filter { open[it.ordinal] > 0 }.joinToString(", ") { "${it.name.lowercase()} ${open[it.ordinal]}" }.ifEmpty { "none" }
 
     /** Tests only. */

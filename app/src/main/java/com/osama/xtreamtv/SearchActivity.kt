@@ -186,7 +186,7 @@ class SearchActivity : AppCompatActivity() {
     private var copiesOf: Map<String, List<StreamItem>> = emptyMap()
     /** The last search's text (folded) and what answered it: a longer text only looks among those (each letter quicker). */
     @Volatile private var poolOf: Pair<String, IntArray>? = null
-    private val dimSlow = Runnable { body.animate().alpha(0.45f).setDuration(150).start(); filters.animate().alpha(0.45f).setDuration(150).start() }
+    private val dimSlow = Runnable { body.animate().alpha(0.45f).setDuration(GlintMotion.SEARCH_DIM).start(); filters.animate().alpha(0.45f).setDuration(GlintMotion.SEARCH_DIM).start() }
     /** Each item's names folded once (aligned with [library]): its own, TMDB's English one, every name of its work. */
     private var nameIndex: Array<Array<String>>? = null
     private var refIndex: Array<String?> = emptyArray()
@@ -393,7 +393,7 @@ class SearchActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 body.removeAllViews()
-                body.addView(SearchUi.text(this@SearchActivity, "Your lists couldn't be read right now. Try again in a moment.", R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(24), 0, 0) })
+                body.addView(GlintState.problem(this@SearchActivity, e) { recreate() }, matchWrap().apply { topMargin = dp(60) })
             }
         }
     }
@@ -661,11 +661,11 @@ class SearchActivity : AppCompatActivity() {
             repeat(9) { tiles.addView(View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(0x0FFFFFFF) } },
                 ViewGroup.MarginLayoutParams(tileW, dp(150)).apply { rightMargin = dp(14); bottomMargin = dp(14) }) }
         } else genres.forEachIndexed { i, t ->
-            val note = listOfNotNull(t.films.takeIf { it > 0 }?.let { "%,d movies".format(it) }, t.series.takeIf { it > 0 }?.let { "%,d series".format(it) }).joinToString("\n")
+            val note = listOfNotNull(t.films.takeIf { it > 0 }?.let { TextRules.counted(it, "movie") }, t.series.takeIf { it > 0 }?.let { "%,d series".format(it) }).joinToString("\n")
             tiles.addView(SearchUi.tile(this, t.name, note, tones[i % tones.size], t.posters, width = tileW) {}.apply { tag = "genre:${t.name}"; setOnClickListener { v -> openGenre(v, t.name, t.films, t.series) } })
         }
         // On TV now (approved B): the page opened on programmes.
-        tiles.addView(SearchUi.tile(this, "On TV now", "%,d channels".format(lib.count { it.type == ContentType.LIVE }), 0xFF123631.toInt(), emptyList(), width = tileW) {
+        tiles.addView(SearchUi.tile(this, "On TV now", TextRules.counted(lib.count { it.type == ContentType.LIVE }, "channel"), 0xFF123631.toInt(), emptyList(), width = tileW) {
             startActivity(intent(this, onTv = true))
         })
         body.addView(tiles, matchWrap().apply { topMargin = dp(8) })
@@ -838,8 +838,7 @@ class SearchActivity : AppCompatActivity() {
 
     /** Nothing found (approved K): what to try, Did you mean, what is on TV now, Recently viewed. */
     private fun showNothing(text: String) {
-        body.addView(SearchUi.text(this, "Nothing in your playlist for \"$text\"", R.style.GText_Title, SearchUi.TEXT, 26f).apply { setPadding(0, dp(28), 0, 0) })
-        body.addView(SearchUi.text(this, "Check the spelling, try fewer letters, or use Speak.", R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(6), 0, 0) })
+        body.addView(GlintState.box(this, R.drawable.ic_g_search, "Nothing in your playlist for \"$text\"", "Check the spelling, try fewer letters, or use Speak."), matchWrap().apply { topMargin = dp(28) })
         val near = nearWords
         if (near.isNotEmpty()) {
             val row = FlowRow(this)
@@ -898,7 +897,8 @@ class SearchActivity : AppCompatActivity() {
     private fun caption(vh: ItemAdapter.VH, item: StreamItem, text: String) {
         val name = runCatching { Versions.shownName(item) }.getOrDefault(item.name)
         vh.title.text = SearchUi.marked(name, text, SearchUi.TEXT)
-        val year = facts["${item.type.name}:${item.id}"]?.year?.takeIf { it > 0 }
+        // (The provider's own year when the library knows none: two results can share a name, sl1.)
+        val year = facts["${item.type.name}:${item.id}"]?.year?.takeIf { it > 0 } ?: item.year?.take(4)?.toIntOrNull()?.takeIf { it > 1900 }
         vh.subtitle.text = listOfNotNull(year?.toString(), if (item.type == ContentType.SERIES) "Series" else "Movie").joinToString("  ·  ")
         val v = vh.itemView
         val watched = item.type == ContentType.MOVIE && WorkKeys.watched(marksWatched, "movie_${item.id}")
@@ -922,9 +922,9 @@ class SearchActivity : AppCompatActivity() {
         val whenLine = android.text.SpannableStringBuilder().apply {
             if (live) { append("LIVE"); setSpan(android.text.style.ForegroundColorSpan(SearchUi.LIVE), 0, 4, 0) }
             else append(dayWord(h.p.start) + clock.format(Date(h.p.start * 1000)))
-            append("  ·  ").append(LiveOverlay.displayName(h.channel.name))
+            append("  ·  ").append(TextRules.own(LiveOverlay.displayName(h.channel.name)))
         }
-        val set = GuideReminders.isSet(this, h.channel.id, h.p.start)
+        val set = GuideReminders.isSet(this, reminder(h))
         val ok = if (live) "OK to watch" else if (set) "Reminder set · OK to remove" else "OK to be reminded"
         val progress = if (live) (now - h.p.start).toFloat() / (h.p.end - h.p.start).coerceAtLeast(1) else null
         return SearchUi.programme(this, whenLine, SearchUi.marked(ProgrammeTitle.name(h.p.title), shownText, SearchUi.TEXT), ok, h.kind?.color, progress) { pickProgramme(h) }
@@ -983,7 +983,7 @@ class SearchActivity : AppCompatActivity() {
                 val poster = Ratings.posterFor(item) ?: item.image
                 softly(poster)
                 words.addView(SearchUi.text(this, "TOP RESULT  ·  " + (if (item.type == ContentType.SERIES) "SERIES" else "MOVIE"), R.style.GText_Label, SearchUi.DIM))
-                words.addView(SearchUi.text(this, SearchUi.marked(Versions.shownName(item), text, SearchUi.TEXT), R.style.GText_Display, SearchUi.TEXT, 30f).apply { maxLines = 2; setPadding(0, dp(4), 0, 0) })
+                words.addView(SearchUi.text(this, SearchUi.marked(Versions.shownName(item), text, SearchUi.TEXT), R.style.GText_Display, SearchUi.TEXT, 30f).apply { maxLines = 2; setPadding(0, dp(4), 0, 0); ArabicLines.follow(this) })
                 val f = facts["${item.type.name}:${item.id}"]
                 val chips = FlowRow(this)
                 f?.imdb?.takeIf { it > 0f }?.let { chips.addView(Glint.imdbChip(this, "%.1f".format(Locale.US, it)), gap()) }
@@ -1014,10 +1014,10 @@ class SearchActivity : AppCompatActivity() {
                 val h = t.hit
                 softly(h.channel.image)
                 val (name, rest) = ProgrammeTitle.split(h.p.title)
-                words.addView(SearchUi.text(this, android.text.SpannableStringBuilder("LIVE").apply { setSpan(android.text.style.ForegroundColorSpan(SearchUi.LIVE), 0, 4, 0); append("  ·  TOP RESULT  ·  ").append(LiveOverlay.displayName(h.channel.name)) }, R.style.GText_Label, SearchUi.DIM))
-                words.addView(SearchUi.text(this, SearchUi.marked(name, text, SearchUi.TEXT), R.style.GText_Display, SearchUi.TEXT, 30f).apply { maxLines = 2; setPadding(0, dp(4), 0, 0) })
+                words.addView(SearchUi.text(this, android.text.SpannableStringBuilder("LIVE").apply { setSpan(android.text.style.ForegroundColorSpan(SearchUi.LIVE), 0, 4, 0); append("  ·  TOP RESULT  ·  ").append(TextRules.own(LiveOverlay.displayName(h.channel.name))) }, R.style.GText_Label, SearchUi.DIM))
+                words.addView(SearchUi.text(this, SearchUi.marked(name, text, SearchUi.TEXT), R.style.GText_Display, SearchUi.TEXT, 30f).apply { maxLines = 2; setPadding(0, dp(4), 0, 0); ArabicLines.follow(this) })
                 val left = ((h.p.end - Guide.now()) / 60).coerceAtLeast(0)
-                words.addView(SearchUi.text(this, listOfNotNull(rest.takeIf { it.isNotEmpty() }, "${clock.format(Date(h.p.start * 1000))} – ${clock.format(Date(h.p.end * 1000))}", "$left min left").joinToString("  ·  "), R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(8), 0, 0) })
+                words.addView(SearchUi.text(this, TextRules.line(listOfNotNull(rest.takeIf { it.isNotEmpty() }, "${clock.format(Date(h.p.start * 1000))} – ${clock.format(Date(h.p.end * 1000))}", "$left min left")), R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(8), 0, 0) })
                 button("Watch", R.drawable.ic_g_play_fill, true) { openChannel(h.channel, onTv.map { it.channel }.distinctBy { it.id }) }
                 button("TV guide", R.drawable.ic_g_guide, false) { openGuide(h.channel) }
                 row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -1054,9 +1054,9 @@ class SearchActivity : AppCompatActivity() {
     // ---- Doing ----
 
     private fun toggleFavourite(item: StreamItem) {
+        val before = prefs.favorites(item.type)
         val added = prefs.toggleFavorite(item)
-        val list = if (item.type == ContentType.LIVE) "Favourites" else "My list"
-        showToast(this, if (added) "Added ${Versions.shownName(item)} to $list" else "Removed ${Versions.shownName(item)} from $list", Toast.LENGTH_SHORT, name = Versions.shownName(item))
+        FavouriteHold.tell(this, prefs, item.type, added, before) {}
     }
 
     private fun open(item: StreamItem, play: Boolean = false) {
@@ -1082,11 +1082,13 @@ class SearchActivity : AppCompatActivity() {
         startActivity(GuideActivity.intent(this, list.indexOfFirst { it.id == item.id }.coerceAtLeast(0), fromPlayer = false))
     }
 
+    private fun reminder(h: OnTv) = GuideReminders.Reminder(h.channel.id, LiveOverlay.displayName(h.channel.name), h.p.title, h.p.start)
+
     /** A programme: on now, watch it; later, a reminder (approved 15). */
     private fun pickProgramme(h: OnTv) {
         val now = Guide.now()
         if (h.p.start <= now && h.p.end > now) { openChannel(h.channel, onTv.map { it.channel }.distinctBy { it.id }); return }
-        val on = GuideReminders.toggle(this, GuideReminders.Reminder(h.channel.id, LiveOverlay.displayName(h.channel.name), h.p.title, h.p.start))
+        val on = GuideReminders.toggle(this, reminder(h))
         showToast(this, if (on) "Reminder set: ${ProgrammeTitle.name(h.p.title)}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT, name = ProgrammeTitle.name(h.p.title))
         if (shownText.isEmpty()) showStart() else showResults()
         keepFocus("prog:${h.channel.id}:${h.p.start}")

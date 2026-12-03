@@ -48,23 +48,6 @@ object TitleExtras {
         /** Kept before the cast was kept: asked once more. */
         val withCast: Boolean = true,
     ) {
-        /** For the facts line: "New episode Fri 22 Nov", "Ended", "Returning"; null when nothing to say. */
-        fun statusChip(today: java.time.LocalDate): String? {
-            next?.airDate?.let { d ->
-                val date = runCatching { java.time.LocalDate.parse(d) }.getOrNull()
-                if (date != null && !date.isBefore(today)) {
-                    val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
-                    val f = java.time.format.DateTimeFormatter.ofPattern(if (days < 7) "EEEE" else "EEE d MMM", java.util.Locale.ENGLISH)
-                    return if (days == 0L) "New episode today" else "New episode ${date.format(f)}"
-                }
-            }
-            return when (status) {
-                "Ended" -> "Ended"
-                "Canceled" -> "Cancelled"
-                "Returning Series" -> "Returning"
-                else -> null
-            }
-        }
     }
 
     class Episode(val season: Int, val number: Int, val name: String?, val story: String?, val still: String?, val airDate: String?, val minutes: Int)

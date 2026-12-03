@@ -81,7 +81,7 @@ internal object LibraryImport {
             return Keys(names, posters)
         }
         // TV check 28 Nov (heap peak 150 MB): the parts write into the same shared sets, never four copies joined later.
-        val names = hashMapOf<Char, MutableSet<String>>('m' to java.util.concurrent.ConcurrentHashMap.newKeySet(), 's' to java.util.concurrent.ConcurrentHashMap.newKeySet())
+        val names = hashMapOf<Char, MutableSet<String>>('m' to java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()), 's' to java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()))
         val posters = hashMapOf<Char, MutableMap<String, MutableList<String>>>('m' to java.util.concurrent.ConcurrentHashMap(), 's' to java.util.concurrent.ConcurrentHashMap())
         val done = java.util.concurrent.atomic.AtomicInteger()
         val pool = java.util.concurrent.Executors.newFixedThreadPool(cores)
@@ -107,7 +107,7 @@ internal object LibraryImport {
         // made ones, then the sets). Now nothing is held twice: each title's keys go straight into the shared sets and
         // into the new file as they are found or made; only the old file's entries are held.
         val old = loadKeyCache(file)
-        val names = hashMapOf<Char, MutableSet<String>>('m' to java.util.concurrent.ConcurrentHashMap.newKeySet(), 's' to java.util.concurrent.ConcurrentHashMap.newKeySet())
+        val names = hashMapOf<Char, MutableSet<String>>('m' to java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()), 's' to java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>()))
         val posters = hashMapOf<Char, MutableMap<String, MutableList<String>>>('m' to java.util.concurrent.ConcurrentHashMap(), 's' to java.util.concurrent.ConcurrentHashMap())
         val all = items.count { it.type != ContentType.LIVE }
         val done = java.util.concurrent.atomic.AtomicInteger()

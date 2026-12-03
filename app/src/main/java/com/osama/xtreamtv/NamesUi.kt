@@ -69,7 +69,7 @@ object NamesUi {
         val face = android.widget.FrameLayout(a)
         val initials = TextView(a).apply {
             text = n.text.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase()
-            textSize = 12f
+            textSize = 13f
             gravity = Gravity.CENTER
             setTextColor(a.themeColor(R.attr.appText))
             background = android.graphics.drawable.GradientDrawable().apply {

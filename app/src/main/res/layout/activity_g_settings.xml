@@ -42,7 +42,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginLeft="6dp"
-                    android:tag="screen_title"
                     android:text="Settings"
                     android:textColor="?attr/appText" />
             </LinearLayout>

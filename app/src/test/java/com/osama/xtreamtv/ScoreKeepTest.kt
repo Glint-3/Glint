@@ -39,6 +39,26 @@ class ScoreKeepTest {
         assertEquals("8.7" to 73, best.complete(film, null, null))
     }
 
+    @Test fun anOlderAnswerOnlyFillsGaps() {
+        val best = ScoreKeep.Best()
+        best.note(film, "8.7", null)
+        best.fill(film, "8.1", 73)
+        assertEquals("8.7" to 73, best.complete(film, null, null))
+    }
+
+    @Test fun readWhileBeingNoted() {
+        val best = ScoreKeep.Best()
+        val failed = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val noters = (0..2).map { t ->
+            Thread { runCatching { for (i in 0 until 20_000) { if (t == 0) best.note("r${i % 500}", "8.$t", null) else best.fill("r${i % 500}", null, 70) } }.onFailure { failed.set(it) } }
+        }
+        val reader = Thread { runCatching { repeat(200) { for (i in 0 until 500) best.complete("r$i", null, null) } }.onFailure { failed.set(it) } }
+        (noters + reader).onEach { it.start() }.forEach { it.join() }
+        assertEquals(null, failed.get())
+        // Nothing noted is lost, whichever thread came first.
+        for (i in 0 until 500) assertEquals("8.0" to 70, best.complete("r$i", null, null))
+    }
+
     @Test fun aCompleteCopyIsLeftAsItIs() {
         val best = ScoreKeep.Best()
         best.note(film, "8.7", 73)

@@ -362,7 +362,7 @@ class LiveActivity : AppCompatActivity() {
         channels = cat.channels
         listTitle.text = android.text.SpannableStringBuilder(cat.name).apply {
             val at = length
-            append("   %,d channels".format(cat.channels.size))
+            append("   " + TextRules.counted(cat.channels.size, "channel"))
             setSpan(android.text.style.ForegroundColorSpan(themeColor(R.attr.appTextSecondary)), at, length, 0)
             setSpan(android.text.style.RelativeSizeSpan(0.62f), at, length, 0)
         }
@@ -380,21 +380,20 @@ class LiveActivity : AppCompatActivity() {
         stopVideo(release = false)
         findViewById<TextView>(R.id.live_p_name).text = ""
         findViewById<TextView>(R.id.live_p_copies).text = ""
-        findViewById<TextView>(R.id.live_p_title).text = when (cat.key) {
-            FAVOURITES -> "No favourites yet"
-            RECENT -> "Nothing watched yet"
-            else -> "No channels here"
-        }
-        findViewById<TextView>(R.id.live_p_story).text = when (cat.key) {
-            FAVOURITES -> "Hold OK on a channel to add it to your favourites."
-            RECENT -> "Channels you watch for a while show here."
-            else -> ""
-        }
+        findViewById<TextView>(R.id.live_p_title).text = ""
+        findViewById<TextView>(R.id.live_p_story).text = ""
         for (id in intArrayOf(R.id.live_p_time, R.id.live_p_left)) findViewById<TextView>(id).text = ""
         findViewById<View>(R.id.live_p_bar).visibility = View.INVISIBLE
         findViewById<ViewGroup>(R.id.live_p_buttons).removeAllViews()
         findViewById<View>(R.id.live_p_coming_title).visibility = View.GONE
-        findViewById<ViewGroup>(R.id.live_p_coming).removeAllViews()
+        findViewById<ViewGroup>(R.id.live_p_coming).apply {
+            removeAllViews()
+            addView(when (cat.key) {
+                FAVOURITES -> GlintState.box(this@LiveActivity, R.drawable.ic_g_heart, "No favourite channels yet", "Hold OK on a channel to keep it here.")
+                RECENT -> GlintState.box(this@LiveActivity, R.drawable.ic_g_replay, "Nothing watched yet", "Channels you watch for a while show here.")
+                else -> GlintState.box(this@LiveActivity, R.drawable.ic_g_guide, "No channels here", null)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
         findViewById<ImageView>(R.id.live_video_logo).setImageDrawable(null)
         findViewById<View>(R.id.live_video_letter).visibility = View.GONE
     }
@@ -419,8 +418,8 @@ class LiveActivity : AppCompatActivity() {
                 } else setPadding((12 * d).toInt(), (18 * d).toInt(), (12 * d).toInt(), (6 * d).toInt())
             }
             val name = TextView(parent.context, null, 0, if (viewType == 0) R.style.GText_Body else R.style.GText_Label).apply {
-                isSingleLine = true
-                ellipsize = android.text.TextUtils.TruncateAt.END
+                // Category names are whole, on as many lines as they need (approved 3 Dec).
+                ArabicLines.follow(this)
                 isDuplicateParentStateEnabled = true
                 setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, if (viewType == 0) R.color.g_live_cat_text else R.color.g_live_text2))
                 // The same size as the quick menu's and the other lists' lines (owner, 26 Nov: the page was bigger than the other tabs).
@@ -429,7 +428,7 @@ class LiveActivity : AppCompatActivity() {
             }
             val count = TextView(parent.context, null, 0, R.style.GText_Label).apply {
                 isDuplicateParentStateEnabled = true
-                textSize = 11f
+                textSize = 13f
                 setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.g_live_text2))
             }
             row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -568,12 +567,17 @@ class LiveActivity : AppCompatActivity() {
 
     private fun toggleFavourite(ch: Channels.Channel) {
         val item = itemOf(ch) ?: return
+        val before = prefs.favorites(ContentType.LIVE)
         val now = prefs.toggleFavorite(item)
-        favourites = prefs.favoriteIds(ContentType.LIVE)
-        showToast(this, if (now) "${ch.name} added to favourites" else "${ch.name} removed from favourites", android.widget.Toast.LENGTH_SHORT, name = ch.name)
-        val at = channels.indexOf(ch)
-        if (at >= 0) chList.adapter?.notifyItemChanged(at)
-        if (previewed === ch) showPreview(ch, video = false)
+        fun follow() {
+            favourites = prefs.favoriteIds(ContentType.LIVE)
+            val at = channels.indexOf(ch)
+            // With a payload: the row itself stays, and the highlight on it.
+            if (at >= 0) chList.adapter?.notifyItemChanged(at, "fav")
+            if (previewed === ch) showPreview(ch, video = false)
+        }
+        follow()
+        FavouriteHold.tell(this, prefs, ContentType.LIVE, now, before) { follow() }
     }
 
     /** OK: the channel full screen, with sound; Up and Down in the player go through this list. */
@@ -612,7 +616,7 @@ class LiveActivity : AppCompatActivity() {
         val item = itemOf(ch)
         val g = nowNext[ch.guideId] ?: guideOf(ch)
         val now = g?.first
-        findViewById<TextView>(R.id.live_p_name).text = listOfNotNull(item?.num, shownName(ch)).joinToString("  ·  ")
+        findViewById<TextView>(R.id.live_p_name).text = TextRules.line(listOfNotNull(item?.num, shownName(ch)))
         val q = ch.best.facts.quality
         findViewById<TextView>(R.id.live_p_copies).text = when {
             ch.copies.size > 1 && q != null -> "Best copy $q  ·  ${ch.copies.size} copies"
@@ -620,16 +624,16 @@ class LiveActivity : AppCompatActivity() {
             else -> q.orEmpty()
         }
         val (name, rest) = ProgrammeTitle.split(now?.title ?: shownName(ch))
-        findViewById<TextView>(R.id.live_p_title).text = name
+        findViewById<TextView>(R.id.live_p_title).also { ArabicLines.follow(it) }.text = name
         // One line of facts (owner, 27 Nov): the type, then the hours; the minutes left on the right.
         findViewById<TextView>(R.id.live_p_time).text = now?.let { p ->
-            listOfNotNull(rest.takeIf { it.isNotEmpty() } ?: kindOf(ch, p)?.let { GuideKind.word(it) }, "${time.format(Date(p.start * 1000))} – ${time.format(Date(p.end * 1000))}").joinToString("  ·  ")
+            TextRules.line(listOfNotNull(rest.takeIf { it.isNotEmpty() } ?: kindOf(ch, p)?.let { GuideKind.word(it) }, "${time.format(Date(p.start * 1000))} – ${time.format(Date(p.end * 1000))}"))
         }.orEmpty()
         (findViewById<View>(R.id.live_p_time).parent as View).visibility = if (now != null) View.VISIBLE else View.GONE
         facts(ch, if (now == null) item else null)
         findViewById<TextView>(R.id.live_p_left).text = now?.let { val m = ((it.end - Guide.now()) / 60).coerceAtLeast(0); if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left" }.orEmpty()
         setBar(findViewById(R.id.live_p_bar), findViewById(R.id.live_p_bar_fill), now)
-        findViewById<TextView>(R.id.live_p_story).apply { text = now?.description?.takeUnless { NO_STORY.matches(it.trim()) }.orEmpty(); visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
+        findViewById<TextView>(R.id.live_p_story).apply { ArabicLines.follow(this); text = now?.description?.takeUnless { NO_STORY.matches(it.trim()) }.orEmpty(); visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
         if (changed) {
             buttons(ch)
             bindTile(findViewById(R.id.live_video_logo), findViewById(R.id.live_video_letter), ch, item)

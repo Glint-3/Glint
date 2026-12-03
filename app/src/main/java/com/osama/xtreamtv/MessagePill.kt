@@ -53,6 +53,7 @@ object MessagePill {
         }
         val pill = TextView(activity).apply {
             tag = TAG
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
             this.text = label
             textSize = 15f
             maxLines = 2
@@ -74,70 +75,162 @@ object MessagePill {
             bottomMargin = dp(44)
         })
         val stay = if (length == Toast.LENGTH_LONG) 3500L else 2000L
-        pill.animate().alpha(1f).setDuration(150).start()
+        pill.animate().alpha(1f).setDuration(GlintMotion.PILL_IN).start()
         pill.postDelayed({
-            pill.animate().alpha(0f).setDuration(200).withEndAction { (pill.parent as? ViewGroup)?.removeView(pill) }.start()
+            pill.animate().alpha(0f).setDuration(GlintMotion.PILL_OUT).withEndAction { (pill.parent as? ViewGroup)?.removeView(pill) }.start()
         }, stay)
     }
 
+    // ---- A message whose change can be undone (approved 3 Dec; the highlight never moves to it, owner 3 Dec) ----
+
+    /** The undo waiting for OK, and the screen it is on. */
+    private class Waiting(val activity: java.lang.ref.WeakReference<Activity>, val box: View, val undo: () -> Unit)
+    private var waiting: Waiting? = null
+    private var eatUp = false
 
     /**
-     * The message with Undo (step 6, approved picture 6-5): "Removed … · Undo 5", for five seconds. The highlight moves
-     * onto Undo while it shows (OK undoes), and goes back where it was when the time is up or another key is pressed.
+     * Keys while an "OK to undo" message shows, from every screen's keys (GlintSound). A new press of OK undoes; any
+     * other button closes the message and does its own job. The press that brought the message (still held) is let go.
      */
-    fun showWithUndo(activity: Activity, text: CharSequence, onUndo: () -> Unit) {
+    fun key(activity: Activity, event: android.view.KeyEvent): Boolean {
+        val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER || event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (eatUp && ok) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) eatUp = false
+            else if (event.repeatCount == 0) eatUp = false
+            if (event.action == android.view.KeyEvent.ACTION_UP || event.repeatCount > 0) return true
+        }
+        val w = waiting ?: return false
+        if (w.activity.get() !== activity || event.action != android.view.KeyEvent.ACTION_DOWN || event.repeatCount > 0) return false
+        when (undoKey(ok, event.keyCode)) {
+            UndoKey.UNDO -> { eatUp = true; close(); w.undo(); return true }
+            UndoKey.CLOSE -> close()
+            UndoKey.IGNORE -> {}
+        }
+        return false
+    }
+
+    internal enum class UndoKey { UNDO, CLOSE, IGNORE }
+
+    /** Plain; unit tested. The volume keys leave the message alone. */
+    internal fun undoKey(ok: Boolean, code: Int): UndoKey = when {
+        ok -> UndoKey.UNDO
+        code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || code == android.view.KeyEvent.KEYCODE_VOLUME_MUTE || code == android.view.KeyEvent.KEYCODE_MUTE -> UndoKey.IGNORE
+        else -> UndoKey.CLOSE
+    }
+
+    private fun close() {
+        val box = waiting?.box ?: return
+        waiting = null
+        box.animate().cancel()
+        box.animate().alpha(0f).setDuration(GlintMotion.PILL_OUT).withEndAction { (box.parent as? ViewGroup)?.removeView(box) }.start()
+    }
+
+    /**
+     * "Removed … · OK to undo", with a thin line for the time left. For a change whose card has left the screen or that
+     * one hold can't put back; a card still there is put back by holding OK again ([say]). [text] never names a title
+     * (it goes into the problem report as it is).
+     */
+    fun showWithUndo(activity: Activity, text: CharSequence, symbol: Int = 0, seconds: Int = 5, onUndo: () -> Unit) =
+        box(activity, text, symbol, seconds, onUndo)
+
+    /** The message alone, with its symbol. */
+    fun say(activity: Activity, text: CharSequence, symbol: Int = 0) = box(activity, text, symbol, 2, null)
+
+    private fun box(activity: Activity, text: CharSequence, symbol: Int, seconds: Int, onUndo: (() -> Unit)?) {
+        Diag.log("message", "$text${if (onUndo != null) " (OK undoes)" else ""} · on ${Diag.screen}")
         lastShownAt = android.os.SystemClock.uptimeMillis()
         val root = activity.window?.decorView as? ViewGroup ?: return
+        waiting = null
         root.findViewWithTag<View>(TAG)?.let { root.removeView(it) }
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val accent = activity.themeColor(R.attr.appAccent)
-        val before = activity.currentFocus
-        val box = android.widget.LinearLayout(activity).apply {
-            tag = TAG
+        val ink = activity.themeColor(R.attr.appText)
+        fun word(s: CharSequence, alpha: Float = 1f) = TextView(activity).apply {
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
+            this.text = s; textSize = 15f; maxLines = 1; setTextColor(ink); this.alpha = alpha
+        }
+        val line = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(22), dp(6), dp(6), dp(6))
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+        }
+        if (symbol != 0) line.addView(android.widget.ImageView(activity).apply {
+            setImageResource(symbol)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (symbol == R.drawable.ic_g_heart_fill) accent else ink)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, android.widget.LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(10) })
+        line.addView(word(text))
+        if (onUndo != null) line.addView(word("OK to undo", 0.7f), android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(18) })
+        val time = if (onUndo == null) null else View(activity).apply { setBackgroundColor(accent); pivotX = 0f }
+        val pill = FrameLayout(activity).apply {
+            tag = TAG
             background = GradientDrawable().apply {
-                cornerRadius = dp(999).toFloat()
+                cornerRadius = dp(22).toFloat()
                 setColor(activity.themeColor(R.attr.appOverlay) or 0xF0000000.toInt())
                 setStroke(dp(1).coerceAtLeast(1), (accent and 0x00FFFFFF) or 0xB3000000.toInt())
             }
+            clipToOutline = true
             elevation = dp(12).toFloat()
             alpha = 0f
+            addView(line)
+            if (time != null) {
+                // As wide as the words: "match parent" would stretch the message over the whole screen.
+                line.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                addView(time, FrameLayout.LayoutParams(line.measuredWidth, dp(2), Gravity.BOTTOM))
+            }
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        box.addView(TextView(activity).apply { this.text = text; textSize = 15f; maxLines = 1; setTextColor(activity.themeColor(R.attr.appText)) })
-        var left = 5
-        val undo = Glint.pill(activity, "Undo  ·  5").apply { minHeight = dp(34) }
-        box.addView(undo, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(14) })
-        root.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        root.addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             bottomMargin = dp(44)
         })
-        var done = false
-        fun close(back: Boolean) {
-            if (done) return
-            done = true
-            box.animate().alpha(0f).setDuration(200).withEndAction { (box.parent as? ViewGroup)?.removeView(box) }.start()
-            if (back && before?.isAttachedToWindow == true) before.requestFocus()
+        pill.animate().alpha(1f).setDuration(GlintMotion.PILL_IN).start()
+        val stay = seconds * 1000L
+        time?.animate()?.scaleX(0f)?.setDuration(stay)?.setInterpolator(android.view.animation.LinearInterpolator())?.start()
+        if (onUndo != null) {
+            val w = Waiting(java.lang.ref.WeakReference(activity), pill, onUndo)
+            waiting = w
+            pill.postDelayed({ if (waiting === w) close() }, stay)
+            pill.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { if (waiting === w) waiting = null }
+            })
+        } else pill.postDelayed({
+            pill.animate().alpha(0f).setDuration(GlintMotion.PILL_OUT).withEndAction { (pill.parent as? ViewGroup)?.removeView(pill) }.start()
+        }, stay)
+    }
+
+    // ---- The highlight when its card leaves ----
+
+    /** A card's row and place, read before the change. */
+    class Place(val row: androidx.recyclerview.widget.RecyclerView?, val at: Int)
+
+    fun place(card: View?): Place {
+        val row = card?.let { v -> generateSequence(v) { it.parent as? View }.firstNotNullOfOrNull { it.parent as? androidx.recyclerview.widget.RecyclerView } }
+        return Place(row, card?.let { row?.findContainingViewHolder(it)?.bindingAdapterPosition } ?: -1)
+    }
+
+    /** The only card of its row is about to go: the highlight moves to the next row (or the one above) first. */
+    fun leaveLast(place: Place) { if ((place.row?.adapter?.itemCount ?: 0) == 1) nextRow(place) }
+
+    /** The highlight on the card now in [place]. */
+    fun returnTo(place: Place) {
+        val row = place.row ?: return
+        val count = row.adapter?.itemCount ?: 0
+        if (row.isShown && count > 0 && place.at >= 0) {
+            val card = row.findViewHolderForAdapterPosition(place.at.coerceAtMost(count - 1))?.itemView
+            if ((card ?: row).requestFocus()) return
         }
-        val tick = object : Runnable {
-            override fun run() {
-                if (done) return
-                left--
-                if (left <= 0) { close(back = undo.isFocused); return }
-                undo.text = "Undo  ·  $left"
-                undo.postDelayed(this, 1000)
-            }
-        }
-        undo.setOnClickListener { close(back = true); onUndo() }
-        // Another key moves the highlight off Undo: the message goes and the highlight returns where it was.
-        undo.setOnFocusChangeListener { _, has -> if (!has && !done) close(back = true) }
-        undo.setOnKeyListener { _, code, e ->
-            if (e.action == android.view.KeyEvent.ACTION_DOWN && code in intArrayOf(android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_BACK)) { close(back = true); true } else false
-        }
-        box.animate().alpha(1f).setDuration(150).start()
-        undo.post { undo.requestFocus() }
-        undo.postDelayed(tick, 1000)
+        nextRow(place)
+    }
+
+    private fun nextRow(place: Place) {
+        val row = place.row ?: return
+        val column = row.parent as? ViewGroup ?: return
+        val mine = column.indexOfChild(row)
+        val rows = (0 until column.childCount).filter { it != mine }.sortedBy { if (it > mine) it - mine else 10_000 + mine - it }
+            .mapNotNull { column.getChildAt(it) as? androidx.recyclerview.widget.RecyclerView }
+        for (r in rows) if (r.isShown && (r.getChildAt(0)?.requestFocus() == true)) return
     }
 }

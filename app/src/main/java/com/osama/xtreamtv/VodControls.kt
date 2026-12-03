@@ -36,12 +36,14 @@ class VodControls(private val root: View, private val host: Host) {
         fun subtitlesNow(): String? = null
         /** Controls went away: give focus back to the video. */
         fun onControlsHidden()
+        /** The buttons and timeline are on the screen, or no longer: the subtitles step over them. */
+        fun onBottomShown(shown: Boolean) {}
         /** A toolbar button was pressed (close an open panel first). */
         fun beforeAction() {}
     }
 
     companion object {
-        private const val FADE_MS = 200L
+        private const val FADE_MS = GlintMotion.CONTROLS_FADE
         private const val TITLE_ONLY_MS = 3_000L
         private const val TIMELINE_STEP_MS = 10_000L
         private val CLOCK = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -325,6 +327,7 @@ class VodControls(private val root: View, private val host: Host) {
         if (mode == Mode.HIDDEN) return
         val hadFocus = root.hasFocus()
         mode = Mode.HIDDEN
+        host.onBottomShown(false)
         root.removeCallbacks(hideRunnable)
         root.removeCallbacks(ticker)
         bubble.visibility = View.INVISIBLE
@@ -367,6 +370,7 @@ class VodControls(private val root: View, private val host: Host) {
         val full = newMode == Mode.FULL
         val seek = newMode == Mode.SEEK
         bottom.visibility = if (full || seek) View.VISIBLE else View.GONE
+        host.onBottomShown(full || seek)
         shadeBottom.visibility = if (full || seek) View.VISIBLE else View.GONE
         // The seek line shows nothing but the times and the timeline.
         val rest = if (seek) View.GONE else View.VISIBLE

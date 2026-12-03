@@ -247,4 +247,28 @@ class CopyChoiceTest {
         assertEquals(values(a.subtitles), values(b.subtitles))
         assertEquals(a.pill, b.pill)
     }
+
+    // What was last played is what the page says and Continue starts (owner, 3 Dec).
+    @Test fun thePageFollowsTheLastPlaying() {
+        val c = Copy("a", fileSounds = listOf("English", "French"), fileSubs = listOf("English", "French"))
+        // The page said French, the player played English with English subtitles.
+        val now = CopyChoice.afterPlaying(c, listOf(c), "English", Picked(sound = "French"), "English", "English")
+        assertEquals("English", now.sound)
+        assertEquals("English", now.subtitles)
+        val page = CopyChoice.panel(listOf(c), "English", now)
+        assertEquals("English", page.soundNow)
+        assertEquals("English", page.subtitlesNow)
+        // Over a habit too.
+        assertEquals("English", CopyChoice.afterPlaying(c, listOf(c), "English", Picked(habitSound = "French"), "English", "Off").sound)
+        // Subtitles turned off in the player stay off.
+        assertEquals("Off", CopyChoice.afterPlaying(c, listOf(c), "English", Picked(subtitles = "English"), "English", "Off").subtitles)
+        // Left as it opens: nothing is pinned.
+        val same = CopyChoice.afterPlaying(c, listOf(c), "English", Picked(), "English", "Off")
+        assertNull(same.sound); assertNull(same.subtitles)
+        // An episode whose file has no Arabic subtitles does not lose the pick.
+        assertEquals("Arabic", CopyChoice.afterPlaying(c, listOf(c), "English", Picked(subtitles = "Arabic"), "English", "Off").subtitles)
+        // The copy played has not the sound the page says from another copy: the page follows what was heard.
+        val fr = Copy("b", fileSounds = listOf("French"))
+        assertEquals("French", CopyChoice.afterPlaying(fr, listOf(c, fr), "English", Picked(sound = "English"), "French", "Off").sound)
+    }
 }

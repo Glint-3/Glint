@@ -185,6 +185,7 @@ class SoundPanel(private val context: Context, private val root: FrameLayout) {
                     alpha = faint
                 })
                 if (l.note != null) addView(TextView(context).apply {
+                    TextViewCompat.setTextAppearance(this, R.style.GText_Label)
                     setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label))
                     text = l.note
                     maxLines = 1
@@ -194,6 +195,7 @@ class SoundPanel(private val context: Context, private val root: FrameLayout) {
                 })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (l.badge != null) addView(TextView(context).apply {
+                TextViewCompat.setTextAppearance(this, R.style.GText_Label)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label))
                 text = l.badge
                 isDuplicateParentStateEnabled = true

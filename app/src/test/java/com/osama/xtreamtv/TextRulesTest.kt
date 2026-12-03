@@ -288,4 +288,16 @@ class TextRulesTest {
         assertTrue("folding 30,000 names took $fold ms", fold < 3000)
         TextRules.clearCache()
     }
+
+    @Test fun anArabicNameKeepsTheNumbersBesideItInOrder() {
+        assertEquals("12  ·  News One  ·  Sport", TextRules.line(listOf("12", "News One", "Sport")))
+        assertEquals("", TextRules.line(emptyList()))
+        // Read as the screen reads it: the line runs left to right, and the hours stay in order.
+        val name = "الأخبار"
+        val line = TextRules.line(listOf(name, "16:00 – 18:00", "5 min left"))
+        assertTrue(java.text.Bidi(line, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight())
+        val bidi = java.text.Bidi(line, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
+        for (c in "16:00 – 18:00".indices) assertEquals(0, bidi.getLevelAt(line.indexOf("16:00") + c) % 2)
+        assertEquals(name, TextRules.own(name).trim('⁨', '⁩'))
+    }
 }

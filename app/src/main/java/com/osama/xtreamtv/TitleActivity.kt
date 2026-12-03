@@ -185,7 +185,7 @@ class TitleActivity : AppCompatActivity() {
             }
             schedulePreview()
         }
-        if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory }
+        if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.onSeasonHold = ::openSeasonList }
         showLoadingRows()
         loadDetails()
         loadCopies()
@@ -1031,6 +1031,30 @@ class TitleActivity : AppCompatActivity() {
     // ---- The More menu (tp-movie-below inset): the quick menu's lines ----
 
     private var menuList: View? = null
+    /** Where the highlight returns when the list closes, when it is not the More button (a season's list). */
+    private var menuBack: View? = null
+
+    /** Hold OK on a season: its short list under its tab (approved 3 Dec). */
+    private fun openSeasonList(anchor: View, head: String, lines: List<TitleSeries.SeasonLine>) {
+        closeCopies(refocus = false)
+        closeMore(refocus = false)
+        val column = GlintList.column(this)
+        GlintList.add(column, TextView(this).apply {
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label)
+            text = head
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+        })
+        for (l in lines) {
+            val line = GlintList.line(this, l.text, l.note, symbol = l.symbol) { closeMore(); l.act() }
+            closeWhenLeft(line, column) { closeMore(refocus = false) }
+            GlintList.add(column, line)
+        }
+        placeUnder(anchor, column, dp(360))
+        menuList = column
+        menuBack = anchor
+        column.getChildAt(1)?.let { v -> v.post { v.requestFocus() } }
+    }
 
     private fun openMore(anchor: View) {
         val root = findViewById<android.widget.FrameLayout>(R.id.home_root)
@@ -1073,6 +1097,7 @@ class TitleActivity : AppCompatActivity() {
             androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
             text = findViewById<TextView>(R.id.hero_story).text
             setLineSpacing(0f, 1.2f)
+            ArabicLines.follow(this)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             isFocusable = true
             textAlignment = View.TEXT_ALIGNMENT_TEXT_START
@@ -1099,7 +1124,10 @@ class TitleActivity : AppCompatActivity() {
         val holder = list.parent as? View
         ((holder?.parent) as? ViewGroup)?.removeView(holder)
         menuList = null
-        if (refocus) (0 until buttons.childCount).map { buttons.getChildAt(it) }.lastOrNull { it !== quick }?.requestFocus()
+        val back = menuBack
+        menuBack = null
+        if (refocus && back?.isAttachedToWindow == true) back.requestFocus()
+        else if (refocus) (0 until buttons.childCount).map { buttons.getChildAt(it) }.lastOrNull { it !== quick }?.requestFocus()
         return true
     }
 
@@ -1122,7 +1150,7 @@ class TitleActivity : AppCompatActivity() {
                 view.postDelayed({
                     if (!previewOn) return@postDelayed
                     view.visibility = View.VISIBLE
-                    view.animate().alpha(1f).setDuration(600).start()
+                    view.animate().alpha(1f).setDuration(GlintMotion.TITLE_PREVIEW_IN).start()
                     findViewById<View>(R.id.title_preview_hint).visibility = View.VISIBLE
                 }, PREVIEW_FADE_IN_MS)
             }
@@ -1498,7 +1526,7 @@ class TitleActivity : AppCompatActivity() {
         if (folded == on) return
         folded = on
         val page = findViewById<ViewGroup>(R.id.title_page)
-        android.transition.TransitionManager.beginDelayedTransition(page, android.transition.AutoTransition().setDuration(220))
+        android.transition.TransitionManager.beginDelayedTransition(page, android.transition.AutoTransition().setDuration(GlintMotion.FOLD))
         for (v in foldingParts()) {
             if (v.id == R.id.title_scores_row && !hasScores) continue
             // The line under Continue keeps its own rule when shown again (shown, or its place kept).
@@ -1660,7 +1688,7 @@ class TitleActivity : AppCompatActivity() {
         trailerView.play(v.key, muted = false, zoom = 1.02f, listener = object : TrailerView.Listener {
             // The cover goes once YouTube's own name and buttons have gone (they show for its first
             // seconds: the same wait as Home's previews).
-            override fun onPlaying() { cover.postDelayed({ if (playingAt == i) cover.animate().alpha(0f).setDuration(300).withEndAction { cover.visibility = View.GONE; cover.alpha = 1f }.start() }, PREVIEW_FADE_IN_MS) }
+            override fun onPlaying() { cover.postDelayed({ if (playingAt == i) cover.animate().alpha(0f).setDuration(GlintMotion.TRAILER_COVER_OUT).withEndAction { cover.visibility = View.GONE; cover.alpha = 1f }.start() }, PREVIEW_FADE_IN_MS) }
             override fun onTime(seconds: Float, length: Float) {
                 if (playingAt != i || length <= 0f) return
                 findViewById<View>(R.id.trailer_time).visibility = View.VISIBLE

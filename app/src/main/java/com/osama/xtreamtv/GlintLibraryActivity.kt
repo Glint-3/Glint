@@ -197,7 +197,7 @@ class GlintLibraryActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         left.addView(row)
         text(row, "GLINT", R.style.GText_Body, 15f)
-        text(row, if (afterUpdate) "   New in this update" else "   Setting up · step 2 of 3", R.style.GText_Label, 12f).visibility = if (setup) View.VISIBLE else View.GONE
+        text(row, if (afterUpdate) "   New in this update" else "   Setting up · step 2 of 3", R.style.GText_Label, 13f).visibility = if (setup) View.VISIBLE else View.GONE
         titleText = text(left, title, R.style.GText_Display, 36f, top = 36)
         subText = text(left, sub, R.style.GText_Body, 16f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(560) }
     }
@@ -301,7 +301,7 @@ class GlintLibraryActivity : AppCompatActivity() {
         val p = panel()
         right.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
         if (url == null || !page.start()) {
-            text(p, "Type it with the remote: the phone page needs the TV on your home Wi-Fi.", R.style.GText_Label, 12f)
+            text(p, "Type it with the remote: the phone page needs the TV on your home Wi-Fi.", R.style.GText_Label, 13f)
             return
         }
         phone = page

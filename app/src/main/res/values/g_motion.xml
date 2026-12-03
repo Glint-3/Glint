@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Page changes, in ms: the one place for what XML animations need (the rest is GlintMotion.kt). -->
+<resources>
+    <integer name="g_page_in">260</integer>
+    <integer name="g_page_out">220</integer>
+</resources>

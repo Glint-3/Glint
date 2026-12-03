@@ -44,7 +44,7 @@ object KeyboardGuard {
         fun place() {
             val f = fields.firstOrNull { it.hasFocus() }
             if (!openNow || f == null) {
-                content.animate().translationY(0f).setDuration(160).start()
+                content.animate().translationY(0f).setDuration(GlintMotion.KEYBOARD_LIFT).start()
                 hideLine()
                 return
             }
@@ -59,7 +59,7 @@ object KeyboardGuard {
             val need = fieldBottom - (top - margin)
             // Up by what's needed, but never so far that the field goes off the top.
             val shift = need.coerceAtMost(fieldTop - (24 * d)).coerceAtLeast(0f)
-            content.animate().translationY(-shift).setDuration(160).start()
+            content.animate().translationY(-shift).setDuration(GlintMotion.KEYBOARD_LIFT).start()
             if (fieldBottom - shift > top - margin / 2) {
                 val tv = line ?: TextView(content.context).also { t ->
                     t.textSize = 16f

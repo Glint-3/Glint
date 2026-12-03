@@ -42,6 +42,13 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Picture check: the TV's own settings pages, offered only where the TV has them. -->
+        <intent>
+            <action android:name="android.settings.DISPLAY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SOUND_SETTINGS" />
+        </intent>
     </queries>
 
     <application
@@ -91,6 +98,10 @@
         <activity android:name=".GlintLibraryActivity" android:screenOrientation="landscape" android:exported="${libraryExported}" />
         <activity android:name=".GuideActivity" android:screenOrientation="landscape" />
         <activity android:name=".SettingsActivity" android:screenOrientation="landscape" />
+        <activity
+            android:name=".PictureCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="landscape" />
         <activity
             android:name=".SearchActivity"
             android:screenOrientation="landscape"

@@ -9,16 +9,11 @@ import android.view.animation.PathInterpolator
  * animation speed (0.6 on the owner's TV) still applies to them. The remote always wins: a key during
  * a motion moves on at once (DESIGN.md "Motion").
  *
- * Started with the library page (library by code); the rest of the app's motions move here at Polish.
+ * Every screen's motions are here since 3 Dec 2026 (pp12); GlintMotionTest finds a timing written anywhere else.
  */
 object GlintMotion {
     // ---- Pages ----
-    /** A page fades in over the one before. (res/anim/g_page_in.xml, g_page_out.xml and g_page_hold.xml hold the same
-     *  numbers for now: XML cannot read these; at Polish they get @integer values with a test that they are equal.) */
-    const val PAGE_IN = 220L
-    const val PAGE_OUT = 180L
-    /** The white highlight travels from the card left to the card reached (FocusGlide). */
-    const val FOCUS_GLIDE = 220L
+    // A page fading in over the one before, and closing: res/values/g_motion.xml (the XML animations read it there).
     /** The page moves in one glide of its own (FocusScrollView.glideTo). */
     const val GLIDE = 260L
 
@@ -81,4 +76,116 @@ object GlintMotion {
     const val TOP_BAR_QUIET_MS = 220L
     /** The top bar back to full at the first row (approved 18 Nov). */
     const val TOP_BAR_FULL_MS = 180L
+
+    // ---- Moved here at Polish (3 Dec, pp12): the values the screens already had ----
+    // CatalogActivity
+    const val ROWS_IN = 220L   // a page's rows fade in
+    const val PAGE_SETTLE = 260L   // the page settles after a jump
+    const val POSTERS_SETTLE = 360L   // posters settling as a page opens
+    // CatalogActivity, FilterUi, TitleSeries
+    const val SCRIM_IN = 200L   // the dimmed page behind a side panel
+    // CatalogActivity
+    const val BEST_IN = 250L   // the best titles in the categories panel
+    const val PICTURE_OUT = 300L   // a panel's picture leaves
+    const val PICTURE_IN = 350L   // a panel's picture comes
+    // Common
+    const val CARD_DIM = 140L   // a watched card dims or clears
+    // FilterUi
+    const val SIDE_OUT = 200L   // the Filter panel leaves
+    const val FILTER_IN = 260L   // the Filter panel comes
+    // FocusFx
+    const val GROW = 140L   // a card grows under the highlight
+    const val BUTTON_GROW = 150L   // a button grows
+    const val LINE_GROW = 120L   // a line or tile grows and returns
+    const val JUMP_OUT = 110L   // a long jump: the rows fade out
+    const val JUMP_IN = 220L   // and back in
+    const val JUMP_WAIT = 30L   // with this wait between
+    // FocusGlide
+    const val RING_GLIDE = 180L   // the white ring travels to the next card
+    // GlintIdle
+    const val SLEEP_FADE = 3_000L   // fade to black before the TV sleeps
+    // GlintList
+    const val LIST_IN = 160L   // a list opening from a button
+    // GlintPulse
+    const val SPARKLE_BREATH = 700L   // the loading sparkle, one breath
+    // HomeActivity
+    const val PROVIDER_NOTE_IN = 250L   // the note beside the clock comes
+    const val PROVIDER_NOTE_OUT = 300L   // and goes
+    const val PROVIDER_NOTE_BACK = 2_000L   // "Connected again" stays this long
+    const val BANNER_IN = 400L   // a banner card's picture
+    // HomeIdle
+    const val PREVIEW_IN = 700L   // a trailer preview fades in
+    const val PREVIEW_ROWS = 500L   // the rows step down for it
+    const val PREVIEW_OUT = 300L   // it fades out when it stalls
+    const val PREVIEW_BELOW = 250L   // the rows below the highlighted one hide and return
+    const val DRIFT_ROWS = 900L   // the rows step down for the moving picture
+    const val DRIFT_SHADE = 1_200L   // the shade eases for it
+    const val PREVIEW_END = 220L   // everything back when a preview ends
+    const val DRIFT_BACK = 300L   // the picture back to its place
+    const val FRAME_NIGHT = 1_500L   // the night veil of the picture frame
+    const val FRAME_CROSS = 1_800L   // one picture of the frame into the next
+    const val FRAME_WORDS = 900L   // its title and scores
+    // KeyboardGuard
+    const val KEYBOARD_LIFT = 160L   // a page lifts for the keyboard
+    // LibraryLine, QuickMenu
+    const val BAR_FILL = 600L   // a progress bar fills
+    // LoginActivity
+    const val FORM_LIFT = 180L   // the login form lifts for the keyboard
+    // LookEffects
+    const val BACKDROP_OUT = 150L   // a page's soft picture changes: out
+    const val BACKDROP_IN = 350L   // and in
+    const val SCENE_DRIFT = 3_000L   // a background scene, one way
+    // MessagePill
+    const val PILL_IN = 150L   // a message pill comes
+    const val PILL_OUT = 200L   // and goes
+    // MissingTitleActivity, TitleActivity
+    const val FOLD = 220L   // a title page folds to its small top
+    const val TITLE_PREVIEW_IN = 600L   // the preview on a title page
+    const val TRAILER_COVER_OUT = 300L   // the cover over a trailer lifts
+    // PinLock
+    const val PIN_SHAKE_1 = 50L   // a wrong PIN shakes: three parts
+    const val PIN_SHAKE_2 = 70L
+    const val PIN_SHAKE_3 = 60L
+    // PlayCard, PlayerActivity, PlayerNotes
+    const val PANEL_IN = 200L   // a card or panel over the video comes
+    const val PANEL_OUT = 150L   // and goes
+    // PlayerActivity
+    const val VIDEO_IN = 600L   // the video's first picture
+    const val END_WAIT = 520L   // the end screen waits for the video to leave
+    const val END_IN = 300L   // then comes
+    const val END_VIDEO_OUT = 250L   // the video leaves
+    const val SIGN_OUT = 200L   // and goes
+    const val SIGN_IN = 80L   // a small sign over the video (pause, seek)
+    // QuickMenu
+    const val MENU_SCRIM_IN = 220L   // the page dims behind the quick menu
+    const val MENU_IN = 320L   // the quick menu slides in
+    const val MENU_OUT = 180L   // and out
+    const val MENU_BAR_WAIT = 300L   // its progress line waits, then fills
+    // SearchActivity
+    const val SEARCH_DIM = 150L   // old results dim while new ones are looked for
+    // SettingsActivity
+    const val SETTINGS_IN = 180L   // a Settings group's lines
+    // SettingsBackdrop
+    const val SETTINGS_BACKDROP_IN = 900L   // the picture behind Settings
+    // TitleSeries
+    const val EPISODES_IN = 180L   // episode cards of another season
+    const val SEASONS_IN = 300L   // the seasons panel slides in
+    // VideoCorner
+    const val CORNER_IN = 600L   // the video shrinks to its corner
+    const val CORNER_OUT = 450L   // and back
+    // HomeHero
+    const val HERO_FADE = 300L   // one hero picture into the next
+    const val HERO_WORDS_OUT = 140L   // the hero's words leave
+    const val HERO_WORDS_IN = 340L   // and arrive
+    const val HERO_WORDS_STEP = 50L   // line by line, this far apart
+    const val HERO_GLIDE = 600L   // the hero grows or shrinks
+    // HomeActivity
+    const val LOGO_GLIDE = 800L   // the start logo travels to its place
+    // HomeIdle
+    const val DRIFT = 40_000L   // the moving picture, one way
+    const val FRAME_IN = 2_200L   // the picture frame comes
+    // PageFade
+    const val TAB_CHANGE = 340L   // one page of the top bar into another
+    // VodControls
+    const val CONTROLS_FADE = 200L   // the player's controls
 }

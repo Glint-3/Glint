@@ -45,7 +45,7 @@ CHECKS = {
     "screens":     ("Every screen in Default and Glass: highlight cut off, crashes, changes from the saved pictures, text contrast",
                     ["run.py", "push"], "1.1C-1.1Z"),
     "screens-few": ("The named screens only, Glass with Lift", ["run.py", "quick"], ""),
-    "sizes":       ("Every screen at the biggest interface and text sizes: cut text", ["size_check.py"], "size rule"),
+    "sizes":       ("Every screen at the one size Glint uses: cut text", ["size_check.py"], "size rule"),
     "focus":       ("Where the highlight lands on Home, Settings, Movies and the avatar picker", ["focus_checks.py"], "1.1C, 1.1S-1.1Z"),
     "home-rows":   ("Recently added switches: one case per Home layout and the Settings switch", ["recent_rows.py", "--short"], "1.1T(a)"),
     "home-rows-all": ("Recently added switches: every combination in H1-H4, also after a restart", ["recent_rows.py"], "1.1T(a)"),

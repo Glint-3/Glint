@@ -140,7 +140,7 @@ class PlayCard(private val context: Context, private val root: FrameLayout) {
         holder = card
         card.alpha = 0f
         card.translationY = dp(20).toFloat()
-        card.animate().alpha(1f).translationY(0f).setDuration(200).withLayer().start()
+        card.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
         main.post { main.requestFocus() }
         ring = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = c.ringMs.coerceAtLeast(1_000)
@@ -185,7 +185,7 @@ class PlayCard(private val context: Context, private val root: FrameLayout) {
         ring = null
         if (!animate) { root.removeView(card); return }
         card.animate().cancel()
-        card.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(150).withLayer().withEndAction { root.removeView(card) }.start()
+        card.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction { root.removeView(card) }.start()
     }
 
     /** Every key while the card is up. [pass]: what OK and the rest do (the screen's own handling: it presses the button highlighted). */

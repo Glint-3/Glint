@@ -111,9 +111,9 @@ object SearchUi {
         box.addView(View(c).apply { background = GradientDrawable().apply { cornerRadius = c.dp(2).toFloat(); setColor(edge ?: 0x40FFFFFF) } },
             LinearLayout.LayoutParams(c.dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = c.dp(12) })
         val words = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; isDuplicateParentStateEnabled = true }
-        words.addView(focusText(c, whenLine, R.style.GText_Label, 12f, dim = true).apply { isSingleLine = true })
+        words.addView(focusText(c, whenLine, R.style.GText_Label, 13f, dim = true).apply { isSingleLine = true })
         words.addView(focusText(c, title, R.style.GText_Body, 15f).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, c.dp(2), 0, c.dp(2)) })
-        words.addView(focusText(c, okLine, R.style.GText_Label, 12f, dim = true).apply { isSingleLine = true })
+        words.addView(focusText(c, okLine, R.style.GText_Label, 13f, dim = true).apply { isSingleLine = true })
         if (progress != null) words.addView(FrameLayout(c).apply {
             setBackgroundColor(0x33FFFFFF)
             isDuplicateParentStateEnabled = true
@@ -159,9 +159,9 @@ object SearchUi {
         }
         face.addView(inner)
         box.addView(face)
-        box.addView(text(c, name, R.style.GText_Body, TEXT, 14f).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(0, c.dp(6), 0, 0) },
+        box.addView(text(c, name, R.style.GText_Body, TEXT, 14f).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(0, c.dp(6), 0, 0); ArabicLines.follow(this) },
             LinearLayout.LayoutParams(c.dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
-        box.addView(text(c, role, R.style.GText_Label, DIM, 12f).apply { gravity = Gravity.CENTER; isSingleLine = true },
+        box.addView(text(c, role, R.style.GText_Label, DIM, 13f).apply { gravity = Gravity.CENTER; isSingleLine = true },
             LinearLayout.LayoutParams(c.dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
         return box
     }
@@ -185,7 +185,7 @@ object SearchUi {
         }
         val words = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(c.dp(16), c.dp(12), c.dp(8), 0) }
         words.addView(text(c, name, R.style.GText_Title, TEXT, 18f))
-        if (note != null) words.addView(text(c, note, R.style.GText_Label, 0x99FFFFFF.toInt(), 12f))
+        if (note != null) words.addView(text(c, note, R.style.GText_Label, 0x99FFFFFF.toInt(), 13f))
         box.addView(words)
         if (big != null) box.addView(TextView(c).apply {
             text = big

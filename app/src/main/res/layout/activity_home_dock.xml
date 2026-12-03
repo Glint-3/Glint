@@ -107,7 +107,7 @@
                     android:layout_marginTop="1dp"
                     android:text=""
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -150,7 +150,7 @@
                     android:layout_marginTop="1dp"
                     android:text=""
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -193,7 +193,7 @@
                     android:layout_marginTop="1dp"
                     android:text=""
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
         </LinearLayout>
@@ -243,7 +243,7 @@
                     android:layout_marginTop="1dp"
                     android:text="Everything"
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -286,7 +286,7 @@
                     android:layout_marginTop="1dp"
                     android:text=""
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -328,7 +328,7 @@
                     android:layout_marginTop="1dp"
                     android:text="Look and colours"
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -370,7 +370,7 @@
                     android:layout_marginTop="1dp"
                     android:text="Refresh, updates, playlists"
                     android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
         </LinearLayout>

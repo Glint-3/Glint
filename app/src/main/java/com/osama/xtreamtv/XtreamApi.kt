@@ -867,7 +867,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             .apply { for ((k, v) in ListCheck.askHeaders(saved)) header(k, v) }
             .build()
         try {
-            Http.provider.newCall(request).execute().use { response ->
+            ask(request).use { response ->
                 val code = response.code
                 if (code == 401 || code == 403) throw IOException("Access denied by server (HTTP $code)")
                 if (code != 304 && code !in 200..299) throw IOException("Server error (HTTP $code)")
@@ -918,6 +918,14 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
         }
     }
 
+    /** The provider asked; the note beside the clock hears whether it answered (never the address). */
+    private fun ask(request: okhttp3.Request): okhttp3.Response = try {
+        Http.provider.newCall(request).execute().also { ProviderNote.answered(account, it.code) }
+    } catch (e: IOException) {
+        ProviderNote.failed(account)
+        throw e
+    }
+
     private fun httpGet(start: String, progress: ((Long, Float) -> Unit)? = null): String {
         // The shared connection pool (Http, fd18). Redirects (also http <-> https) are followed by OkHttp.
         // A bad address is an IOException, as it was with URL(start).
@@ -926,7 +934,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/json, */*")
             .build()
-        Http.provider.newCall(request).execute().use { response ->
+        ask(request).use { response ->
             val code = response.code
             if (code == 401 || code == 403) throw IOException("Access denied by server (HTTP $code)")
             if (code !in 200..299) throw IOException("Server error (HTTP $code)")

@@ -81,5 +81,5 @@
         android:paddingLeft="2dp"
         android:singleLine="true"
         android:textColor="?attr/appTextSecondary"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 </LinearLayout>

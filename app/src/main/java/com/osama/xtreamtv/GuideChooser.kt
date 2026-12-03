@@ -16,6 +16,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * "Choose guide" on Live TV (owner, 27 Nov): a channel's guide chosen by hand. A panel in the quick-menu
@@ -29,7 +33,10 @@ class GuideChooser(private val activity: Activity, private val channel: Channels
     private var holder: LinearLayout? = null
     private lateinit var column: LinearLayout
     private lateinit var note: TextView
-    private val all by lazy { GuideFixes.catalog(activity) }
+    /** Every guide's channels: read off the screen's thread (lc2: files of thousands of channels), null until then. */
+    private var all: List<GuideFixes.GuideChannel>? = null
+    private val scope = (activity as androidx.appcompat.app.AppCompatActivity).lifecycleScope
+    private var filling: kotlinx.coroutines.Job? = null
 
     private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
 
@@ -49,7 +56,7 @@ class GuideChooser(private val activity: Activity, private val channel: Channels
         val fix = GuideFixes.of(activity, channel.guideId)
         note = text(when {
             fix?.second == GuideFixes.NONE -> "Set by you: no guide"
-            fix != null -> "Set by you: ${all.firstOrNull { it.url == fix.first && it.id == fix.second }?.let { GuideFixes.shownName(it) } ?: fix.second}"
+            fix != null -> "Set by you: ${fix.second}"
             else -> "Pick the channel in the guide that is this channel"
         }, R.style.GText_Label, 0xFF9AA3B5.toInt()).apply { setPadding(0, dp(2), 0, dp(10)) }
         h.addView(note)
@@ -80,16 +87,33 @@ class GuideChooser(private val activity: Activity, private val channel: Channels
         })
         holder = h
         GlintList.appear(h)
-        fill("")
+        add("Reading the guides…", null, 0) { }
         column.getChildAt(0)?.requestFocus()
+        scope.launch {
+            val read = withContext(Dispatchers.IO) { runCatching { GuideFixes.catalog(activity) }.getOrDefault(emptyList()) }
+            if (holder !== h) return@launch
+            all = read
+            if (fix != null && fix.second != GuideFixes.NONE) read.firstOrNull { it.url == fix.first && it.id == fix.second }?.let { note.text = "Set by you: ${GuideFixes.shownName(it)}" }
+            fill(search.text?.toString().orEmpty())
+        }
     }
 
     private fun resources() = activity.resources
 
     /** The lines: search results when text is typed, else the suggestions; then the two fixed choices. */
     private fun fill(query: String) {
+        val list = all ?: return
+        filling?.cancel()
+        filling = scope.launch {
+            val found = withContext(Dispatchers.Default) { if (query.trim().length >= 2) GuideFixes.search(query, list) else GuideFixes.suggest(channel.name, list) }
+            if (holder != null) show(query, found)
+        }
+    }
+
+    private fun show(query: String, found: List<GuideFixes.GuideChannel>) {
+        // The highlight was on a line that goes now: it stays in the panel, on the first new one.
+        val onLine = column.focusedChild != null
         column.removeAllViews()
-        val found = if (query.trim().length >= 2) GuideFixes.search(query, all) else GuideFixes.suggest(channel.name, all)
         found.forEachIndexed { i, g ->
             val quiet = (GuideFixes.titlesNote(g) ?: GuideSources.label(g.url).substringAfter("·").trim()) + if (g.programmes == 0) "  ·  no programmes" else ""
             add(GuideFixes.shownName(g), quiet, i) { choose(g.url, g.id) }
@@ -97,6 +121,7 @@ class GuideChooser(private val activity: Activity, private val channel: Channels
         if (found.isEmpty()) add(if (query.isBlank()) "No suggestions: search the guides above" else "Nothing found", null, 0) { }
         add("No guide for this channel", null, column.childCount) { choose(null, GuideFixes.NONE) }
         if (GuideFixes.of(activity, channel.guideId) != null) add("Back to automatic", null, column.childCount) { clear() }
+        if (onLine) column.getChildAt(0)?.requestFocus()
     }
 
     private fun add(label: String, quiet: String?, i: Int, act: () -> Unit) {

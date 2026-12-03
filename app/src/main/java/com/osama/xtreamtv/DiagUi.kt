@@ -214,7 +214,7 @@ object DiagUi {
                 }
                 addView(TextView(activity).apply {
                     text = label
-                    textSize = 12f
+                    textSize = 13f
                     setTextColor(color(R.attr.appTextSecondary))
                 })
                 addView(valueView)

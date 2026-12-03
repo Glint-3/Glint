@@ -156,7 +156,7 @@ object Diag {
         val theme = Appearance.THEMES.firstOrNull { it.first == p.themeIndex }?.second ?: "theme ${p.themeIndex}"
         val scene = if (p.themeIndex == Appearance.THEME_GLASS) "·" + Appearance.SCENE_NAMES.getOrElse(p.glassScene) { "?" } else ""
         val player = if (screen == "Player") "·decoder ${p.decoderMode}·buffer ${p.bufferSize}" else ""
-        "$theme$scene·home ${p.homeStyle}·browse ${p.browseStyle}·size ${p.uiSize}·text ${p.textSize}·focus ${p.focusStyle}$player"
+        "$theme$scene·home ${p.homeStyle}·browse ${p.browseStyle}·focus ${p.focusStyle}$player"
     }.getOrDefault("?")
 
     /** How long a screen took to show a part of its content ("Details: scores ready after 1.2 s"). */
@@ -375,7 +375,7 @@ object Diag {
         val out = StringBuilder()
         out.append("$name\n")
         out.append("App ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · TV: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n")
-        out.append("Look: theme ${prefs.themeIndex}, background ${prefs.glassScene}, home ${prefs.homeStyle}, interface ${prefs.uiSize}, text ${prefs.textSize}\n")
+        out.append("Look: theme ${prefs.themeIndex}, background ${prefs.glassScene}, home ${prefs.homeStyle}\n")
         out.append("Player: decoder ${prefs.decoderMode}, buffer ${prefs.bufferSize}, menu ${prefs.playerMenuStyle}, picture ${prefs.pictureSize}\n")
         out.append("Storage: $free MB free, cache $cache MB · Titles ${if (includeTitles) "included" else "hidden"} · Kept $keepDays days\n")
         out.append("Entries: ${if (seqs.isEmpty()) "none" else "#${seqs.minOrNull()}–#$last"} · ${seqs.count { it > since }} new since the last share\n")
@@ -607,7 +607,7 @@ object Diag {
                     ?: if ("decode" in m.lowercase() || "bitmap" in m.lowercase()) "not a picture" else error.javaClass.simpleName
             }
         }
-        posterReasons.merge("$from · $why", 1, Int::plus)
+        synchronized(posterReasons) { val k = "$from · $why"; posterReasons[k] = (posterReasons[k] ?: 0) + 1 }   // merge() needs Android 7
     }
 
     /** The list (RecyclerView) a view is in, or null. */

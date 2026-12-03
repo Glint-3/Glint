@@ -33,11 +33,12 @@ class NamePoster(context: Context, private val name: String) : Drawable() {
     private val top = tone(name, 0.85f)
     private val foot = tone(name, 0.10f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val words = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    // Made when first drawn: every poster asks for one of these, and almost none is ever shown.
+    private val words by lazy(LazyThreadSafetyMode.NONE) { TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xF2FFFFFF.toInt()
         typeface = ResourcesCompat.getFont(context, R.font.glint_sans_medium)
-    }
-    private val mark = ResourcesCompat.getDrawable(context.resources, R.drawable.ic_g_sparkle, null)?.mutate()?.apply { setTint(0x66FFFFFF) }
+    } }
+    private val mark by lazy(LazyThreadSafetyMode.NONE) { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_g_sparkle, null)?.mutate()?.apply { setTint(0x66FFFFFF) } }
     private var layout: StaticLayout? = null
     private var laidFor = 0
 
@@ -57,7 +58,7 @@ class NamePoster(context: Context, private val name: String) : Drawable() {
             var made: StaticLayout
             do {
                 words.textSize = size
-                made = StaticLayout.Builder.obtain(name, 0, name.length, words, room).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.08f)
+                made = StaticLayout.Builder.obtain(name, 0, name.length, words, room).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, ArabicLines.spacing(name, 1.08f))
                     .setMaxLines(4).setEllipsize(android.text.TextUtils.TruncateAt.END).build()
                 size *= 0.9f
             } while ((made.lineCount > 3 || (0 until made.lineCount).any { made.getLineWidth(it) > room }) && size > b.width() / 11f)

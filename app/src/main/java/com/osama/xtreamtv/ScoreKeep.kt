@@ -22,12 +22,28 @@ object ScoreKeep {
 
     /** Scores by work, filled as answers come; a later answer's score wins, a missing one never erases. */
     class Best {
-        private val byRef = HashMap<String, Pair<String?, Int?>>()
+        // Read by the screen while a background thread notes: never a lock.
+        private val byRef = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, Int?>>()
 
         fun note(ref: String?, imdb: String?, critics: Int?) {
             if (ref == null || (imdb == null && critics == null)) return
-            val now = byRef[ref]
-            byRef[ref] = (imdb ?: now?.first) to (critics ?: now?.second)
+            change(ref) { now -> (imdb ?: now?.first) to (critics ?: now?.second) }
+        }
+
+        /** As [note] for a saved answer that may be older than what is here: it only adds what is missing. */
+        fun fill(ref: String?, imdb: String?, critics: Int?) {
+            if (ref == null || (imdb == null && critics == null)) return
+            change(ref) { now -> (now?.first ?: imdb) to (now?.second ?: critics) }
+        }
+
+        /** Tried again when another thread changed it meanwhile (compute() needs Android 7). */
+        private inline fun change(ref: String, make: (Pair<String?, Int?>?) -> Pair<String?, Int?>) {
+            while (true) {
+                val now = byRef[ref]
+                val next = make(now)
+                if (next == now) return
+                if (now == null) { if (byRef.putIfAbsent(ref, next) == null) return } else if (byRef.replace(ref, now, next)) return
+            }
         }
 
         /** [imdb] and [critics] of one copy, completed from the others of the same work. */
@@ -36,7 +52,5 @@ object ScoreKeep {
             val all = byRef[ref] ?: return imdb to critics
             return (imdb ?: all.first) to (critics ?: all.second)
         }
-
-        fun clear() = byRef.clear()
     }
 }

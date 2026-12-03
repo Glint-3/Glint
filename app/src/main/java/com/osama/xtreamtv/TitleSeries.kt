@@ -55,6 +55,7 @@ class TitleSeries(
 
     private val tabs = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val counter = TextView(activity).apply {
+        androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
         // Body size and brighter: it says where you are in the season (owner, 21 Nov).
         setTextSize(TypedValue.COMPLEX_UNIT_PX, activity.resources.getDimension(R.dimen.g_text_body))
         setTextColor(0xD9FFFFFF.toInt())
@@ -277,7 +278,9 @@ class TitleSeries(
     private fun continueSeason(): Int {
         val w = prefs.continueWatching(ContentType.SERIES).firstOrNull { it.seriesId == copyId || it.seriesId == item.id }
         val ep = w?.let { e -> seasons.values.flatten().firstOrNull { it.id == e.id } }
-        return ep?.season?.takeIf { it in seasons } ?: seasons.keys.first()
+        val at = ep?.season?.takeIf { it in seasons } ?: seasons.keys.first()
+        // A season seen to its end goes on to the next one (its button offered its last episode again, 3 Dec).
+        return EpisodeRow.seasonToPlay(at, seasons.keys.sorted()) { s -> seasons[s].orEmpty().let { l -> l.isNotEmpty() && l.all { prefs.isWatched(key(it)) } } }
     }
 
     /** "Fri 20 Nov" for the next episode of [season] when TMDB gives a date still to come. */
@@ -336,12 +339,8 @@ class TitleSeries(
     private fun showFailed() {
         box.removeAllViews()
         box.tag = null
-        box.addView(TextView(activity).apply {
-            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
-            text = "The episodes can't be loaded now. Press OK on Try again."
-            alpha = 0.75f
-            setPadding(0, dp(10), 0, dp(10))
-        })
+        val (head, line) = if (Net.online(activity)) "The episodes can't be loaded now" to "The provider isn't answering. Try again in a moment." else "No internet on this TV" to "Check the Wi-Fi. What is saved on this TV still works."
+        box.addView(GlintState.problem(activity, head, line) { playMain() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         box.visibility = View.VISIBLE
         failed = true
     }
@@ -427,7 +426,7 @@ class TitleSeries(
         set = set.coerceIn(0, (r.sets - 1).coerceAtLeast(0))
         drawTabs()
         drawSet(if (focusCard) r.focus - set * EpisodeRow.SET else -1)
-        if (changed) { cards.alpha = 0f; cards.animate().alpha(1f).setDuration(180).start() }
+        if (changed) { cards.alpha = 0f; cards.animate().alpha(1f).setDuration(GlintMotion.EPISODES_IN).start() }
         // Not measured yet (the data came before the first layout): drawn again at its real width.
         if (box.width == 0) box.post { drawTabs(); drawSet(-1) }
     }
@@ -449,6 +448,7 @@ class TitleSeries(
                 for ((n, label0) in layout.tabs) tabs.addView(tab(tabWords(label0, all.firstOrNull { it.number == n }?.hasNew == true), n == shown).apply {
                     tag = n
                     setOnClickListener { show(n, focusCard = false) }
+                    if (onSeasonHold != null) setOnLongClickListener { v -> seasonList(n, v); true }
                     // Resting on a tab shows its season (the row follows the highlight).
                     setOnFocusChangeListener { v, has -> scaleOnFocus.onFocusChange(v, has); if (has && n != shown && !holdTabs && panelColumn == null) v.post { if (v.isFocused && !holdTabs) { show(n, focusCard = false); tabs.findViewWithTag<View>(n)?.requestFocus() } } }
                 })
@@ -459,6 +459,45 @@ class TitleSeries(
         for (i in 0 until tabs.childCount) tabs.getChildAt(i).apply { id = View.generateViewId(); if (up != null) nextFocusUpId = up.id.takeIf { it != View.NO_ID } ?: View.NO_ID }
         focusedSeason?.let { t -> tabs.findViewWithTag<View>(t)?.requestFocus() }
         counter.text = counterWords(row?.counter(set))
+    }
+
+    /** Hold OK on a season (approved 3 Dec): the page shows this short list under its tab. */
+    var onSeasonHold: ((View, String, List<SeasonLine>) -> Unit)? = null
+
+    class SeasonLine(val symbol: Int, val text: String, val note: String?, val act: () -> Unit)
+
+    private fun seasonList(season: Int, tab: View) {
+        val list = seasons[season]?.takeIf { it.isNotEmpty() } ?: return
+        val keys = list.map { key(it) }
+        val all = keys.all { prefs.isWatched(it) }
+        fun follow() {
+            holdTabs = true
+            show(season, focusCard = false, keepSet = true)
+            tabs.findViewWithTag<View>(season)?.requestFocus()
+            tabs.post { holdTabs = false }
+            onMainChanged()
+        }
+        onSeasonHold?.invoke(tab, "Season $season", listOf(
+            SeasonLine(R.drawable.ic_g_check, if (all) "Mark season not watched" else "Mark season watched", if (list.size == 1) "1 episode" else "${list.size} episodes") {
+                val before = prefs.setWatchedAll(keys, !all)
+                if (all) set = 0
+                follow()
+                MessagePill.showWithUndo(activity, "Season $season marked " + (if (all) "not watched" else "watched"), R.drawable.ic_g_check) { prefs.restoreWatched(before); follow() }
+            },
+            // Every episode as if not seen, from the first one.
+            SeasonLine(R.drawable.ic_g_replay, "Start the season over", null) {
+                val places = keys.associateWith { prefs.position(it) }.filterValues { it > 0 }
+                val before = prefs.setWatchedAll(keys, false)
+                places.keys.forEach { prefs.savePosition(it, 0) }
+                set = 0
+                follow()
+                MessagePill.showWithUndo(activity, "Season $season starts over", R.drawable.ic_g_replay) {
+                    prefs.restoreWatched(before)
+                    places.forEach { (k, at) -> prefs.savePosition(k, at) }
+                    follow()
+                }
+            },
+        ))
     }
 
     /** The shown season's year, then the episodes in sight ("2011 · Episodes 1 – 5 of 10"). */
@@ -493,7 +532,7 @@ class TitleSeries(
      * it reads on the lit tab and on the quiet ones.
      */
     private class Badge(private val d: Float) : android.text.style.ReplacementSpan() {
-        private fun small(p: android.graphics.Paint) = android.graphics.Paint(p).apply { textSize = p.textSize * 0.68f }
+        private fun small(p: android.graphics.Paint) = android.graphics.Paint(p).apply { textSize = p.textSize * 0.82f }
         override fun getSize(p: android.graphics.Paint, text: CharSequence, start: Int, end: Int, fm: android.graphics.Paint.FontMetricsInt?): Int =
             (small(p).measureText(text, start, end) + 16 * d + 8 * d).toInt()
         override fun draw(c: android.graphics.Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, p: android.graphics.Paint) {
@@ -569,10 +608,15 @@ class TitleSeries(
             // Long OK marks it watched or not watched (the remote table).
             v.setOnLongClickListener {
                 val ep = eps.getOrNull(index)?.takeIf { c.mark != EpisodeRow.Mark.COMING } ?: return@setOnLongClickListener true
-                prefs.setWatched(key(ep), !prefs.isWatched(key(ep)))
-                show(shown, focusCard = false, keepSet = true)
-                cards.getChildAt(i)?.requestFocus()
-                onMainChanged()
+                val to = !prefs.isWatched(key(ep))
+                prefs.setWatchedAll(listOf(key(ep)), to)
+                fun follow() {
+                    show(shown, focusCard = false, keepSet = true)
+                    cards.getChildAt(i)?.requestFocus()
+                    onMainChanged()
+                }
+                follow()
+                MessagePill.say(activity, "Episode ${c.number} marked " + (if (to) "watched" else "not watched"), R.drawable.ic_g_check)
                 true
             }
             v.id = View.generateViewId()
@@ -823,9 +867,9 @@ class TitleSeries(
         panelColumn = column
         // It slides in from the left, the side it lives on.
         scrim.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(200).start()
+        scrim.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
         side.translationX = -dp(48).toFloat()
-        side.animate().translationX(0f).setDuration(300).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        side.animate().translationX(0f).setDuration(GlintMotion.SEASONS_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         val first = focus ?: column.getChildAt(0)
         first?.post { first.requestFocus(); GlintList.showLine(column, column.indexOfChild(first)) }
     }

@@ -396,7 +396,7 @@ object Versions {
 
     private fun shownNameNow(item: StreamItem): String {
         val year = item.year ?: runCatching { Ratings.knownYear(item.type, item.ratingId ?: item.id)?.toString() }.getOrNull()
-        val own = clean(item.name, year)
+        val own by lazy(LazyThreadSafetyMode.NONE) { clean(item.name, year) }
         // Owner, 28 Nov: an English, Turkish or Arabic work always under its own name, whatever a copy is called
         // (an Arabic-named dubbed copy of a Turkish series showed the English name); English when it is not known.
         runCatching { Ratings.originalName(item.type, item.ratingId ?: item.id) }.getOrNull()?.let { return clean(it, year) }

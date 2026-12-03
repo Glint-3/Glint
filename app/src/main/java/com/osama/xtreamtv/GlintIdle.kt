@@ -126,7 +126,7 @@ object GlintIdle {
             isClickable = true
         }
         root.addView(black, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        black.animate().alpha(1f).setDuration(3_000).start()
+        black.animate().alpha(1f).setDuration(GlintMotion.SLEEP_FADE).start()
         curtain = black
         GlintSound.muted = true
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

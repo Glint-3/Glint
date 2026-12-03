@@ -28,7 +28,7 @@ object TitleRows {
     ) : RecyclerView.Adapter<WideAdapter.VH>() {
         class VH(v: View) : RecyclerView.ViewHolder(v) {
             val image: ImageView = v.findViewById(R.id.image)
-            val title: TextView = v.findViewById(R.id.title)
+            val title: TextView = v.findViewById<TextView>(R.id.title).also { ArabicLines.follow(it) }
             val subtitle: TextView = v.findViewById(R.id.subtitle)
         }
 
@@ -55,7 +55,7 @@ object TitleRows {
         class VH(v: View) : RecyclerView.ViewHolder(v) {
             val image: ImageView = v.findViewById(R.id.image)
             val initials: TextView = v.findViewById(R.id.person_initials)
-            val title: TextView = v.findViewById(R.id.title)
+            val title: TextView = v.findViewById<TextView>(R.id.title).also { ArabicLines.follow(it) }
             val subtitle: TextView = v.findViewById(R.id.subtitle)
         }
 

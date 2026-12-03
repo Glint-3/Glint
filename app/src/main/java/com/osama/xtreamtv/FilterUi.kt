@@ -249,7 +249,7 @@ class FilterUi(
         head.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val countBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
         val bigCount = text(29f, white, -1).apply { isSingleLine = true; ellipsize = null; gravity = Gravity.END }
-        val countWord = text(11f, grey).apply { this.text = "$noun match" }
+        val countWord = text(13f, grey).apply { this.text = "$noun match" }
         countBox.addView(bigCount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         countBox.addView(countWord, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         head.addView(countBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16) })
@@ -268,7 +268,7 @@ class FilterUi(
         // The first posters of the result.
         // (In from the sheet's soft left edge, under the choices, and only as many as fit: the first
         // poster looked cut by the edge, owner 17 Nov.)
-        val previewWord = text(10f, grey).apply { this.text = "First of them" }
+        val previewWord = text(13f, grey).apply { this.text = "First of them" }
         sheet.addView(previewWord, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10); leftMargin = dp(176) })
         val preview = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         sheet.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(8); leftMargin = dp(176) })
@@ -282,7 +282,7 @@ class FilterUi(
                 addState(intArrayOf(), GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(accent) })
             }
         }
-        val clear = text(12f, white).apply {
+        val clear = text(13f, white).apply {
             this.text = "Clear all"; gravity = Gravity.CENTER; isFocusable = true; isClickable = true; setTag(R.id.focus_fx, true)
             setTextColor(ContextCompat.getColorStateList(activity, R.color.g_seg_text))
             background = android.graphics.drawable.StateListDrawable().apply {
@@ -292,7 +292,7 @@ class FilterUi(
         }
         buttons.addView(show, LinearLayout.LayoutParams(dp(190), dp(36)))
         buttons.addView(clear, LinearLayout.LayoutParams(dp(92), dp(36)).apply { leftMargin = dp(10) })
-        buttons.addView(text(10f, dim).apply { this.text = "Back closes without changing" }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16) })
+        buttons.addView(text(13f, dim).apply { this.text = "Back closes without changing" }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16) })
         sheet.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
 
         val popup = PopupWindow(root, screenW, screenH, true)
@@ -315,7 +315,7 @@ class FilterUi(
                 tag = "sec_${s.name}"
             }
             val name = text(13f, white).apply { this.text = TitleFilter.panelLabel(s); tag = "name" }
-            val value = text(10f, grey).apply { tag = "value" }
+            val value = text(13f, grey).apply { tag = "value" }
             val mark = View(activity).apply { tag = "mark"; background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(white) }; visibility = View.INVISIBLE }
             item.addView(name); item.addView(value, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
             item.setOnFocusChangeListener { v, has ->
@@ -344,7 +344,7 @@ class FilterUi(
             for (s in TitleFilter.sections(type)) {
                 val v = pending.get(s)
                 if (v.isEmpty()) continue
-                chosenLine.addView(text(10f, white).apply {
+                chosenLine.addView(text(13f, white).apply {
                     this.text = TitleFilter.lineLabel(s, v)
                     setPadding(dp(10), dp(5), dp(10), dp(5))
                     background = GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(0xFF16181E.toInt()); setStroke(dp(1), 0xFF50545F.toInt()) }
@@ -421,8 +421,8 @@ class FilterUi(
                     tile.addView(View(activity).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x3307080B, 0x6607080B, 0xF207080B.toInt())) },
                         android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     val words = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, dp(6), dp(8)) }
-                    words.addView(text(12f, white, 1).apply { this.text = g; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    words.addView(text(9.5f, 0xFFC8CCD6.toInt()).apply { this.text = fmt(n) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+                    words.addView(text(13f, white, 1).apply { this.text = g; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    words.addView(text(13f, 0xFFC8CCD6.toInt()).apply { this.text = fmt(n) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
                     tile.addView(words, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
                     if (chosen) tile.addView(android.widget.ImageView(activity).apply {
                         setImageResource(R.drawable.ic_g_check); imageTintList = android.content.res.ColorStateList.valueOf(0xFF0C0D11.toInt())
@@ -434,7 +434,7 @@ class FilterUi(
                 }
                 // the last row filled to three, so the tiles stay the same size
                 rowBox?.let { while (it.childCount < 3) it.addView(View(activity), LinearLayout.LayoutParams(0, dp(84), 1f).apply { setMargins(0, 0, dp(7), dp(7)) }) }
-                if (named.size > top.size) choicesBox.addView(text(10f, grey).apply {
+                if (named.size > top.size) choicesBox.addView(text(13f, grey).apply {
                     this.text = "More genres  ›"; tag = "more"; isFocusable = true; isClickable = true; setTag(R.id.focus_fx, true)
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                     background = android.graphics.drawable.StateListDrawable().apply {
@@ -461,7 +461,7 @@ class FilterUi(
                         isActivated = chosen
                     }
                     val name = text(14f, white, 1).apply { this.text = v.ifEmpty { anyLabel(s) }; id = View.generateViewId() }
-                    val many = text(10f, grey).apply { this.text = "${fmt(n)} $noun" }
+                    val many = text(13f, grey).apply { this.text = "${fmt(n)} $noun" }
                     step.addView(name)
                     step.addView(many, android.widget.RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { addRule(android.widget.RelativeLayout.BELOW, name.id); topMargin = dp(4) })
                     val track = android.widget.FrameLayout(activity).apply { background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(0xFF2C2F38.toInt()) } }
@@ -477,7 +477,7 @@ class FilterUi(
                     step.setOnClickListener { if (!chosen) choose(s, v, "c_${s.name}_$v") }
                     choicesBox.addView(step, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
                 }
-                if (s == TitleFilter.Section.IMDB || s == TitleFilter.Section.TOMATOES) choicesBox.addView(text(9.5f, dim).apply {
+                if (s == TitleFilter.Section.IMDB || s == TitleFilter.Section.TOMATOES) choicesBox.addView(text(13f, dim).apply {
                     this.text = "Scores are known for ${fmt(r.withFacts)} of ${fmt(r.shownTotal)} $noun"
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
             }
@@ -493,8 +493,8 @@ class FilterUi(
             if (closing) return
             closing = true
             then()
-            sheet.animate().translationX(dp(40).toFloat()).setDuration(200).setInterpolator(android.view.animation.AccelerateInterpolator(1.4f)).start()
-            root.animate().alpha(0f).setDuration(200).withEndAction { popup.dismiss() }.start()
+            sheet.animate().translationX(dp(40).toFloat()).setDuration(GlintMotion.SIDE_OUT).setInterpolator(android.view.animation.AccelerateInterpolator(1.4f)).start()
+            root.animate().alpha(0f).setDuration(GlintMotion.SIDE_OUT).withEndAction { popup.dismiss() }.start()
         }
         softClose = { leave {} }
         show.setOnClickListener { leave { apply(pending) } }
@@ -519,11 +519,11 @@ class FilterUi(
         fun bringIn() {
             if (shown) return
             shown = true
-            sheet.animate().alpha(1f).translationX(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+            sheet.animate().alpha(1f).translationX(0f).setDuration(GlintMotion.FILTER_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         }
         sheet.postDelayed({ bringIn() }, 350)
         sheet.translationX = dp(40).toFloat()
-        root.animate().alpha(1f).setDuration(200).start()
+        root.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
         count(pending) { r ->
             last = r
             refreshHead(r)

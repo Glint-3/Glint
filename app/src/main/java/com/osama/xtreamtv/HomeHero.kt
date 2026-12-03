@@ -73,19 +73,19 @@ class HomeHero(
          * One fade for every change of picture (owner, 2026-11-14: a picture already in memory
          * swapped at once, a new one came through the blurred poster, so each move felt different).
          */
-        private const val FADE_MS = 300
+        private const val FADE_MS = GlintMotion.HERO_FADE.toInt()
 
         /** The words leaving, and coming in. */
-        private const val TEXT_OUT_MS = 140L
+        private const val TEXT_OUT_MS = GlintMotion.HERO_WORDS_OUT
         private const val TEXT_IN_MS = FADE_MS.toLong()
         /** Animation 1: each block of words arrives in 340 ms, 50 ms after the one above it. */
-        private const val WORDS_IN_MS = 340L
-        private const val WORDS_STEP_MS = 50L
+        private const val WORDS_IN_MS = GlintMotion.HERO_WORDS_IN
+        private const val WORDS_STEP_MS = GlintMotion.HERO_WORDS_STEP
         /** Arrivals land softly (the curve every Glint arrival uses: cubic 0.2, 0, 0, 1). */
         private val ARRIVE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
 
         /** The sharp picture arriving after its title is shown: a slow, quiet glide over the blurred poster. */
-        private const val GLIDE_MS = 600
+        private const val GLIDE_MS = GlintMotion.HERO_GLIDE.toInt()
 
         /** How long the words, ready, wait for the picture so the two fade in together. */
         private const val TOGETHER_WAIT_MS = 180L
@@ -205,6 +205,7 @@ class HomeHero(
     private val story: TextView = activity.findViewById(R.id.hero_story)
     private val chips = FlowRow(activity).also { activity.findViewById<ViewGroup>(R.id.hero_chips).addView(it) }
     private val buttons: LinearLayout = activity.findViewById(R.id.hero_buttons)
+    init { ArabicLines.follow(story); ArabicLines.follow(title) }
 
     private val main = Glint.pill(activity, "Play", R.drawable.ic_g_play_fill, main = true)
     private val details = Glint.pill(activity, "Details", R.drawable.ic_g_info)
@@ -360,6 +361,8 @@ class HomeHero(
 
     /** False on a title's page: its scores are written in words above the chips (approved 18 Nov). */
     var scoreChips = true
+    /** The scores a row brought with the title itself (Top 10, not in the playlist): the ones its page shows. */
+    var broughtScores: (StreamItem) -> RatingBadges.Scores? = { null }
     /** True on a title's page: every quality is said (elsewhere only 4K and CAM). The facts are words on every page (2 Dec). */
     var plainFacts = false
     /** True where the page itself says Movies or Series: the line does not say it again. */
@@ -844,7 +847,7 @@ class HomeHero(
         fun badgeOf(q: String) = if (q == "CAM") Glint.chip(activity, "CAM", color = 0xFFF5B73D.toInt()) else Glint.chip(activity, q, bright = q == "4K")
 
         // The scores first, in their colours (a title's page writes them larger, on their own line).
-        val scores = if (scoreChips) Ratings.known(item.type, item.ratingId ?: item.id) else null
+        val scores = if (scoreChips) broughtScores(item) ?: Ratings.known(item.type, item.ratingId ?: item.id) else null
         class Score(val number: TextView, val name: TextView, val width: Int)
         fun score(n: String, color: Int, name: String): Score {
             val a = word(n, color, label * 1.45f); val b = word(name, 0xFF9AA3B5.toInt(), label)
@@ -885,6 +888,13 @@ class HomeHero(
         shown = null
         pictureFor = null
         pendingFill = null
+    }
+
+    /** The screen is in front again: a title the highlight had moved to just before it left (a quick OK) is shown (fd31). */
+    fun resume() {
+        if (waiting == null || pendingFill != null) return
+        art.removeCallbacks(follow)
+        art.postDelayed(follow, REST_MS)
     }
 
     /** The screen left the front: nothing is loaded for it any more. */

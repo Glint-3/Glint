@@ -92,7 +92,7 @@ class LibraryLine(context: Context) {
                 if (line.text != lastShown) { text.text = line.text; lastShown = line.text }
                 val to = (line.share * 1000).toInt().coerceIn(0, 1000)
                 if (to != bar.progress) ObjectAnimator.ofInt(bar, "progress", bar.progress, to).apply {
-                    duration = 600
+                    duration = GlintMotion.BAR_FILL
                     interpolator = DecelerateInterpolator()
                     start()
                 }

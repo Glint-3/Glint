@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -46,6 +47,8 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     companion object {
         const val START_LIMIT_PREVIEW_MS = 15_000L
         const val START_LIMIT_WATCH_MS = 15_000L
+        /** A preview whose picture hasn't moved for this long is closed: its page holds a lot of memory. */
+        private const val STUCK_PREVIEW_MS = 20_000L
 
         /** YouTube asks an app's embedded player to name the app this way. */
         private const val ORIGIN = "https://com.osama.xtreamtv"
@@ -64,6 +67,9 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private var token = 0
     private var started = false
     private val giveUp = Runnable { if (!started) fail("slow") }
+    private val stuck = Runnable { if (started) fail("slow") }
+    private var watchStuck = false
+    private var lastSeconds = -1f
 
     val isPlaying: Boolean get() = started
     private var ended = false
@@ -79,6 +85,8 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     fun play(id: String, muted: Boolean, listener: Listener?, zoom: Float = 1f) {
         stop()
         ended = false
+        watchStuck = muted
+        lastSeconds = -1f
         this.listener = listener
         val mine = ++token
         val view = try {
@@ -98,7 +106,14 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             mediaPlaybackRequiresUserGesture = false
         }
         view.webChromeClient = WebChromeClient()
-        view.webViewClient = WebViewClient()
+        view.webViewClient = object : WebViewClient() {
+            // The web engine's own process died (a TV short of memory ends it): without this answer
+            // Android closes the whole app with it.
+            override fun onRenderProcessGone(gone: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (web === gone) fail("webview") else runCatching { gone.destroy() }
+                return true
+            }
+        }
         view.addJavascriptInterface(
             object {
                 @JavascriptInterface
@@ -123,15 +138,27 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             "playing" -> if (!started) {
                 started = true
                 main.removeCallbacks(giveUp)
+                armStuck()
                 listener?.onPlaying()
             }
             "ended", "ending" -> if (!ended) { ended = true; listener?.onEnded() }
             "stall" -> if (started) listener?.onStall()
-            "time" -> if (started) value.split('|').let { p -> p.getOrNull(0)?.toFloatOrNull()?.let { c -> listener?.onTime(c, p.getOrNull(1)?.toFloatOrNull() ?: 0f) } }
+            "time" -> if (started) value.split('|').let { p -> p.getOrNull(0)?.toFloatOrNull()?.let { c -> moved(c); listener?.onTime(c, p.getOrNull(1)?.toFloatOrNull() ?: 0f) } }
             "resume" -> if (started) listener?.onResume()
             // 101 and 150: the uploader doesn't allow the video outside YouTube. 100: removed.
             "error" -> fail(if (value == "101" || value == "150" || value == "152" || value == "153") "embed" else "error $value")
         }
+    }
+
+    private fun armStuck() {
+        main.removeCallbacks(stuck)
+        if (watchStuck) main.postDelayed(stuck, STUCK_PREVIEW_MS)
+    }
+
+    private fun moved(seconds: Float) {
+        if (seconds == lastSeconds) return
+        lastSeconds = seconds
+        armStuck()
     }
 
     private fun fail(reason: String) {
@@ -155,6 +182,7 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         started = false
         listener = null
         main.removeCallbacks(giveUp)
+        main.removeCallbacks(stuck)
         web?.let {
             it.stopLoading()
             it.loadUrl("about:blank")

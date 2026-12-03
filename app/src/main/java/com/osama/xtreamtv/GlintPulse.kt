@@ -31,7 +31,7 @@ class GlintPulse @JvmOverloads constructor(context: Context, attrs: AttributeSet
             android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.35f, 1f),
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.86f, 1f),
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.86f, 1f)).apply {
-            duration = 700
+            duration = GlintMotion.SPARKLE_BREATH
             repeatMode = android.animation.ValueAnimator.REVERSE
             repeatCount = android.animation.ValueAnimator.INFINITE
             interpolator = android.view.animation.AccelerateDecelerateInterpolator()

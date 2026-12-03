@@ -212,10 +212,10 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         this.panel = panel
         fill(panel)
         // A little longer than before: the TV drew only three frames of a 0.24 s slide (measured).
-        scrim.animate().alpha(1f).setDuration(220).start()
+        scrim.animate().alpha(1f).setDuration(GlintMotion.MENU_SCRIM_IN).start()
         // It slides in from the side it lives on.
         panel.translationX = dp(48).toFloat()
-        panel.animate().translationX(0f).setDuration(320).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        panel.animate().translationX(0f).setDuration(GlintMotion.MENU_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         GlintSound.muted = false
     }
 
@@ -263,8 +263,8 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         (view as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         if (animated) {
             view.isClickable = false
-            column?.animate()?.translationX(dp(48).toFloat())?.setDuration(180)?.setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))?.start()
-            view.animate().alpha(0f).setDuration(180).withEndAction { (view.parent as? ViewGroup)?.removeView(view) }.start()
+            column?.animate()?.translationX(dp(48).toFloat())?.setDuration(GlintMotion.MENU_OUT)?.setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))?.start()
+            view.animate().alpha(0f).setDuration(GlintMotion.MENU_OUT).withEndAction { (view.parent as? ViewGroup)?.removeView(view) }.start()
         } else (view.parent as? ViewGroup)?.removeView(view)
     }
 
@@ -366,7 +366,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         val episode = entry.subtitle?.let { sub -> Regex("S0*([0-9]+)[ .]*E0*([0-9]+)", RegexOption.IGNORE_CASE).find(sub)?.let { "S${it.groupValues[1]} · E${it.groupValues[2]}" } ?: sub.substringBefore("  ") }
         val name = TextView(context).apply {
             TextViewCompat.setTextAppearance(this, R.style.GText_Body)
-            text = listOfNotNull(entry.title, episode).joinToString("  ·  ")
+            text = TextRules.line(listOfNotNull(entry.title, episode))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(0xFFF2F4F8.toInt())
@@ -407,7 +407,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
                     lastProgressFill = now
                     val bar = this
                     android.animation.ValueAnimator.ofInt(dp(4), full).apply {
-                        startDelay = 300; duration = 600
+                        startDelay = GlintMotion.MENU_BAR_WAIT; duration = GlintMotion.BAR_FILL
                         interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
                         addUpdateListener { a -> bar.layoutParams?.let { lp -> lp.width = a.animatedValue as Int; bar.layoutParams = lp } }
                         // Starts short (the menu is still sliding in), then grows.

@@ -63,18 +63,18 @@ object WhatsNew {
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(a.dp(40), a.dp(34), a.dp(40), a.dp(30))
-            background = GradientDrawable().apply { cornerRadius = a.dp(26).toFloat(); setColor(0xF2141822.toInt()); setStroke(1, 0x1FFFFFFF) }
+            background = GradientDrawable().apply { cornerRadius = a.dp(26).toFloat(); setColor(GlintInk.CARD); setStroke(1, 0x1FFFFFFF) }
         }
         val accent = a.themeColor(R.attr.appAccent)
         box.addView(TextView(a).apply {
             text = (if (all) "ALL CHANGES" else "UPDATED") + "  ·  " + BuildConfig.VERSION_NAME.uppercase()
             letterSpacing = 0.14f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(accent)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(accent)
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular)
         })
         box.addView(TextView(a).apply {
             text = "What's new"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f); setTextColor(0xFFF2F4F8.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f); setTextColor(GlintInk.TEXT)
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_light); setPadding(0, a.dp(4), 0, a.dp(14))
         })
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -108,11 +108,11 @@ object WhatsNew {
         addView(LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(a).apply {
-                text = n.title; setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTextColor(0xFFF2F4F8.toInt())
+                text = n.title; setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTextColor(GlintInk.TEXT)
                 typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular)
             })
             addView(TextView(a).apply {
-                text = n.text; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTextColor(0xFF9AA3B5.toInt())
+                text = n.text; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTextColor(GlintInk.SUB)
                 typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular); setPadding(0, a.dp(3), 0, 0); setLineSpacing(0f, 1.25f)
             })
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

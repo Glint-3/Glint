@@ -111,7 +111,7 @@ class PlayerActivity : AppCompatActivity() {
             return java.util.Locale.getAvailableLocales().firstOrNull { it.getDisplayLanguage(java.util.Locale.ENGLISH).equals(n, ignoreCase = true) }?.language
         }
         private const val EXTRA_CATCHUP = "catchup"
-        private val SUBTITLE_SIZES = listOf("Small" to 0.8f, "Medium" to 1.0f, "Large" to 1.3f, "Extra large" to 1.6f)
+        val SUBTITLE_SIZES = listOf("Small" to 0.8f, "Medium" to 1.0f, "Large" to 1.3f, "Extra large" to 1.6f)
         // On a 16:9 video and a 16:9 TV the first three look the same, which is why the setting seemed
         // broken; the last two change the picture on every video.
         val PICTURE_SIZES = listOf(
@@ -127,9 +127,50 @@ class PlayerActivity : AppCompatActivity() {
         private const val PICTURE_4_3 = 3
         private const val PICTURE_ZOOM = 4
 
+        /** The picture's box for [index] of [PICTURE_SIZES] in a view of [width] by [height]: MATCH_PARENT when the view itself. */
+        fun pictureBox(index: Int, width: Int, height: Int, ratio: Float): Pair<Int, Int> {
+            var w = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            var h = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            if (width > 0 && height > 0) when (index) {
+                PICTURE_4_3 -> {
+                    w = minOf(width, height * 4 / 3)
+                    h = w * 3 / 4
+                }
+                PICTURE_ZOOM -> {
+                    // The Fit picture, 25% bigger; what goes past the screen edges is cut.
+                    val fits = width.toFloat() / height > ratio
+                    w = ((if (fits) height * ratio else width.toFloat()) * 1.25f).toInt()
+                    h = ((if (fits) height.toFloat() else width / ratio) * 1.25f).toInt()
+                }
+            }
+            return w to h
+        }
+
+        /** The subtitles' look, as chosen (the player and the Picture check). */
+        fun subtitleStyle(sv: SubtitleView, prefs: Prefs) {
+            sv.setApplyEmbeddedFontSizes(false)
+            sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUBTITLE_SIZES[prefs.subtitleSize.coerceIn(0, 3)].second)
+            // Normal sits where every player puts subtitles; Higher lifts them above words printed at the foot
+            // of a copy's picture (approved 24 Nov).
+            sv.setBottomPaddingFraction(if (prefs.subtitlePosition == 1) 0.2f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+            sv.setStyle(
+                CaptionStyleCompat(
+                    if (prefs.subtitleColour == 1) 0xFFFFE14D.toInt() else Color.WHITE,
+                    if (prefs.subtitleBackground) SUBTITLE_BOX else Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                    Color.BLACK,
+                    // Glint's own letters; Arabic ones come from the TV's, as everywhere.
+                    runCatching { androidx.core.content.res.ResourcesCompat.getFont(sv.context, R.font.glint_sans_medium) }.getOrNull(),
+                ),
+            )
+        }
+
         /** Resume Watching only changes after this much real playback (not from opening an item). */
         private const val WATCHED_MS = 30_000L
         private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+        /** The soft box behind the words (approved 3 Dec): half black, with the outline round each letter. */
+        const val SUBTITLE_BOX = 0x80000000.toInt()
         const val SUBTITLES_OFF = "off"
         /** The player on screen (full or mini); a new video closes the old one first. */
         private var current: java.lang.ref.WeakReference<PlayerActivity>? = null
@@ -527,6 +568,8 @@ class PlayerActivity : AppCompatActivity() {
             if (isLive) channelIndex = index.coerceIn(0, (Session.zapList.size - 1).coerceAtLeast(0))
         }
         initPlayer()
+        playerView.removeCallbacks(nightTick)
+        nightTick.run()
         if (!isLive) {
             playerView.postDelayed(autoSave, 30_000)
             playerView.post(ticker)
@@ -537,11 +580,12 @@ class PlayerActivity : AppCompatActivity() {
         super.onPause()
         // Save here, not only in onStop: the previous screen resumes before this one stops.
         val p = player
-        if (p != null && !isLive) saveVodPosition(p)
+        if (p != null && !isLive) { saveVodPosition(p); keepPlayed(p) }
     }
 
     override fun onStop() {
         super.onStop()
+        if (::playerView.isInitialized) playerView.removeCallbacks(nightTick)
         if (GlintIdle.onSleepTimer === sleepTimerEnded) GlintIdle.onSleepTimer = null
         RatingsFill.player(false, false, false)
         // The mini player was closed (or the TV went to its home screen): stop for good.
@@ -569,6 +613,7 @@ class PlayerActivity : AppCompatActivity() {
         p.addAnalyticsListener(diagVideo)
         applyTrackPreferences(p)
         SoundStep.offsetUs = prefs.soundOffsetMs * 1000L
+        loadWordsStep()
         // pe3: the player's own place (it never waits; the lower kinds let go when it starts).
         if (!holdsStream) { Streams.tryOpen(Streams.Kind.PLAYER); holdsStream = true }
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintPlayer", "connections: account allows ${Streams.limit()}, in use ${Streams.inUse()}")
@@ -669,7 +714,7 @@ class PlayerActivity : AppCompatActivity() {
         val ep = episodes.getOrNull(episodeIndex)
         val left = total?.let { ((it - pos).coerceAtLeast(0) + 59_999) / 60_000 }
         val line = "Stopped at ${formatDuration(pos)}" + (left?.let { "  ·  $it min left" } ?: "")
-        val name = if (ep != null) listOfNotNull(ep.number?.toString(), EpisodeRow.realName(ep.title)).joinToString("  ·  ").ifEmpty { vodTitle } else vodTitle
+        val name = if (ep != null) TextRules.line(listOfNotNull(ep.number?.toString(), EpisodeRow.realName(ep.title))).ifEmpty { vodTitle } else vodTitle
         if (::controls.isInitialized) controls.showTitleOnly()
         playCard.show(PlayCard.Content(
             what = "Continue watching", name = name, line = line,
@@ -702,7 +747,7 @@ class PlayerActivity : AppCompatActivity() {
         val number = next.number
         playCard.show(PlayCard.Content(
             what = "Next episode",
-            name = listOfNotNull(number?.toString(), EpisodeRow.realName(next.title)).joinToString("  ·  ").ifEmpty { next.label() },
+            name = TextRules.line(listOfNotNull(number?.toString(), EpisodeRow.realName(next.title))).ifEmpty { next.label() },
             line = null, picture = next.image, watched = null,
             main = "Play now", second = "Watch credits", secondSymbol = 0, ringMs = 10_000,
             onMain = {
@@ -1647,7 +1692,7 @@ class PlayerActivity : AppCompatActivity() {
         val line = TextView(this).apply { androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body); setTextColor(0xFFFFFFFF.toInt()); setPadding(0, dp(8), 0, 0)
             text = ep?.let { e -> listOfNotNull("S${e.season}", e.number?.let { "E$it" }, EpisodeRow.realName(e.title)).joinToString("  \u00b7  ") } ?: ""; visibility = if (ep == null) View.GONE else View.VISIBLE }
         box.addView(line)
-        val story = TextView(this).apply { androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label); setTextColor(0xD9FFFFFF.toInt()); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(560); setPadding(0, dp(8), 0, 0); visibility = View.GONE }
+        val story = TextView(this).apply { androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label); setTextColor(0xD9FFFFFF.toInt()); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(560); setPadding(0, dp(8), 0, 0); visibility = View.GONE; ArabicLines.follow(this) }
         // Its own width, half the screen as in the approved picture player-13 (owner, 24 Nov: the block is only as
         // wide as the logo, so two lines held a few words).
         box.addView(story, android.widget.LinearLayout.LayoutParams(resources.displayMetrics.widthPixels / 2, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1688,7 +1733,7 @@ class PlayerActivity : AppCompatActivity() {
         } }
         view.alpha = 0f
         view.visibility = View.VISIBLE
-        view.animate().alpha(1f).setDuration(600).start()
+        view.animate().alpha(1f).setDuration(GlintMotion.VIDEO_IN).start()
     }
 
     /** True when the paused picture is (nearly) black: between scenes or in dark credits. False when it cannot be read. */
@@ -2054,6 +2099,12 @@ class PlayerActivity : AppCompatActivity() {
         override fun beforeAction() = closePanels(refocus = false)
         override fun onControlsHidden() {
             playerView.requestFocus()
+        }
+        override fun onBottomShown(shown: Boolean) {
+            // Words over words (3 Dec): the lines stand above the timeline while it shows; Higher already does.
+            val sv = playerView.subtitleView ?: return
+            val up = if (shown && prefs.subtitlePosition != 1) -playerView.height * 0.2f else 0f
+            sv.animate().translationY(up).setDuration(GlintMotion.PILL_OUT).start()
         }
     }
 
@@ -2635,7 +2686,7 @@ class PlayerActivity : AppCompatActivity() {
         // "S1 · E1 · Winter Is Coming": the episode's own name only when the provider gives a real one,
         // never its file's name ("Chernobyl s01e01" on the emulator, 23 Nov).
         val episodeText = if (isEpisode) episodes.getOrNull(episodeIndex)?.let { e ->
-            listOfNotNull("S${e.season}", e.number?.let { "E$it" }, EpisodeRow.realName(e.title)).joinToString("  ·  ")
+            TextRules.line(listOfNotNull("S${e.season}", e.number?.let { "E$it" }, EpisodeRow.realName(e.title)))
         } ?: entry?.subtitle else null
         val upNext = if (hasNextEpisode) episodes[episodeIndex + 1].label() else null
         controls.bind(titleText, episodeText, episodes.isNotEmpty(), hasPreviousEpisode, hasNextEpisode, upNext)
@@ -2792,7 +2843,7 @@ class PlayerActivity : AppCompatActivity() {
         holder.visibility = View.VISIBLE
         holder.alpha = 0f
         holder.translationY = 20 * d
-        holder.animate().alpha(1f).translationY(0f).setDuration(200).withLayer().start()
+        holder.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
         shelfRow?.let { focusFirstPoster(it) }
         holder.removeCallbacks(closeShelfLater)
         holder.postDelayed(closeShelfLater, SHELF_IDLE_MS)
@@ -2979,7 +3030,7 @@ class PlayerActivity : AppCompatActivity() {
         countAsWatched()
         screen.visibility = View.VISIBLE
         videoToCorner(true)
-        screen.animate().alpha(1f).setStartDelay(520).setDuration(300).withLayer().start()
+        screen.animate().alpha(1f).setStartDelay(GlintMotion.END_WAIT).setDuration(GlintMotion.END_IN).withLayer().start()
         endRow?.let { focusFirstPoster(it) } ?: endAgain?.post { endAgain?.requestFocus() }
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintPlayer", "end screen: ${if (episodes.isNotEmpty()) "series" else "film"} (prepared), ${moreLike.size} like it, next to come ${nextToCome()?.first}")
     }
@@ -3008,7 +3059,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun endVideoEnded() {
         endEarly = false
         playerView.animate().cancel()
-        playerView.animate().alpha(0f).setDuration(250).start()
+        playerView.animate().alpha(0f).setDuration(GlintMotion.END_VIDEO_OUT).start()
         endVideoBox?.visibility = View.GONE
         endLeft?.visibility = View.GONE
         val credits = endCredits
@@ -3033,7 +3084,7 @@ class PlayerActivity : AppCompatActivity() {
         // Early: the page lies under the video, which covers it as it grows; it goes once the video is full,
         // so nothing else is drawn while the video moves (measured 23 Nov).
         if (wasEarly) screen.postDelayed({ (screen.parent as? android.view.ViewGroup)?.removeView(screen) }, 480)
-        else screen.animate().alpha(0f).setDuration(150).withLayer().withEndAction { (screen.parent as? android.view.ViewGroup)?.removeView(screen) }.start()
+        else screen.animate().alpha(0f).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction { (screen.parent as? android.view.ViewGroup)?.removeView(screen) }.start()
         playerView.requestFocus()
     }
 
@@ -3093,7 +3144,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun playEpisodeAt(index: Int) {
         val ep = episodes.getOrNull(index) ?: return
         airsOn(ep)?.let { showToast(this, "Airs $it · not available yet", Toast.LENGTH_SHORT); return }
-        player?.let { saveVodPosition(it) }
+        player?.let { saveVodPosition(it); keepPlayed(it) }
         playedMs = 0
         if (playingSince > 0) playingSince = android.os.SystemClock.elapsedRealtime()
         vodRetries = 0
@@ -3102,6 +3153,7 @@ class PlayerActivity : AppCompatActivity() {
         val label = ep.label()
         resumeKey = "ep_${ep.id}"
         vodUrl = api.episodeUrl(ep.id, ep.ext)
+        loadWordsStep()
         vodTitle = "$seriesName  ·  $label"
         titleShown = false
         watchEntry = WatchEntry(resumeKey, ContentType.SERIES, ep.id, ep.ext, seriesName, label, seriesCover, seriesId = seriesId)
@@ -3189,7 +3241,7 @@ class PlayerActivity : AppCompatActivity() {
         holder.alpha = 0f
         holder.translationY = dp(20).toFloat()
         // Drawn once and then only moved and faded as one piece: light for a weak TV.
-        holder.animate().alpha(1f).translationY(0f).setDuration(200).withLayer().start()
+        holder.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
         holder.removeCallbacks(closeShelfLater)
         holder.postDelayed(closeShelfLater, SHELF_IDLE_MS)
     }
@@ -3200,7 +3252,7 @@ class PlayerActivity : AppCompatActivity() {
         shelfOpen = false
         holder.removeCallbacks(closeShelfLater)
         holder.animate().cancel()
-        holder.animate().alpha(0f).translationY((20 * resources.displayMetrics.density)).setDuration(150).withLayer().withEndAction {
+        holder.animate().alpha(0f).translationY((20 * resources.displayMetrics.density)).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction {
             if (!shelfOpen) holder.visibility = View.GONE
         }.start()
         // Back on the video, the controls hidden: the shelf was for finding an episode.
@@ -3290,7 +3342,50 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---- Audio & subtitles ----
 
+    /**
+     * A film or episode opened without its title page (Continue watching, the phone) starts as the page
+     * says it will: the same rules, from what was picked for this title and the viewer's habit (3 Dec, on
+     * the TV: the page said French with subtitles off, Continue played English with English subtitles).
+     */
+    private fun picksOfTitle() {
+        if (isLive || isCatchup || intent.hasExtra(EXTRA_AUDIO)) return
+        val item = pickItem() ?: return
+        val picked = CopyChoice.Picked(
+            sound = prefs.chosenAudio(item), subtitles = prefs.chosenSubtitles(item),
+            habitSound = prefs.habit("sound"), habitSubtitles = prefs.habit("subs"),
+        )
+        val known = titleItem()?.let { CopyTracks.known(this, it) }
+        val own = runCatching { Ratings.refOf(item.type, item.ratingId ?: item.id)?.let { Ratings.db.originalLanguage(it) } }.getOrNull()?.let(Versions::languageName)
+        val copy = CopyChoice.Copy(item.id, fileSounds = known?.audio?.distinct()?.takeIf { it.isNotEmpty() },
+            fileSubs = known?.takeIf { !it.fromDetails }?.subtitles?.distinct(), onPicture = titleItem()?.let { CopyTracks.onPicture(this, it) })
+        val sound = if (copy.fileSounds != null) CopyChoice.soundOf(listOf(copy), own, picked) else picked.sound ?: picked.habitSound
+        sound?.let { intent.putExtra(EXTRA_AUDIO, CopyChoice.base(it)) }
+        if (intent.hasExtra(EXTRA_SUBS)) return
+        // Not read yet: only what was picked is asked of the file; the rest is left to [autoSubtitles].
+        val subs = if (!copy.fileSubs.isNullOrEmpty()) CopyChoice.subtitlesOf(copy, sound, picked) else picked.subtitles
+        subs?.let { intent.putExtra(EXTRA_SUBS, it) }
+    }
+
+    /** The sound and subtitles of this playing become the title's ([CopyChoice.afterPlaying]): its page and Continue follow them. */
+    private fun keepPlayed(p: Player) {
+        // A copy moved to because others failed says nothing about what the viewer wants.
+        if (isLive || isCatchup || triedCopies.isNotEmpty() || p.playbackState != Player.STATE_READY || p.currentTracks.isEmpty) return
+        val item = pickItem() ?: return
+        val live = liveTracks() ?: return
+        val picked = CopyChoice.Picked(
+            sound = prefs.chosenAudio(item), subtitles = prefs.chosenSubtitles(item),
+            habitSound = prefs.habit("sound"), habitSubtitles = prefs.habit("subs"),
+        )
+        val own = versions?.let { ChoiceSource.own(this, it) } ?: runCatching { Ratings.refOf(item.type, item.ratingId ?: item.id)?.let { Ratings.db.originalLanguage(it) } }.getOrNull()?.let(Versions::languageName)
+        val copy = CopyChoice.Copy(item.id, fileSounds = live.audio.takeIf { it.isNotEmpty() }, fileSubs = live.subtitles,
+            onPicture = titleItem()?.let { CopyTracks.onPicture(this, it) })
+        val next = CopyChoice.afterPlaying(copy, panelCopies().first.ifEmpty { listOf(copy) }, own, picked, liveSound(), liveSubtitles())
+        if (next.sound != picked.sound) prefs.setChosenAudio(item, next.sound)
+        if (next.subtitles != picked.subtitles) prefs.setChosenSubtitles(item, next.subtitles)
+    }
+
     private fun applyTrackPreferences(p: ExoPlayer) {
+        picksOfTitle()
         val builder = p.trackSelectionParameters.buildUpon()
         prefs.audioLanguage?.let { builder.setPreferredAudioLanguage(it) }
         // What the title page picked for this title comes first (owner, 21 Nov: French chosen, English heard).
@@ -3325,7 +3420,7 @@ class PlayerActivity : AppCompatActivity() {
     // ---- Quick seek: arrows / mouse side buttons, with a small pill instead of the full controls ----
 
     private val hidePlayFlash = Runnable {
-        playFlash.animate().alpha(0f).setDuration(200).withLayer().withEndAction {
+        playFlash.animate().alpha(0f).setDuration(GlintMotion.SIGN_OUT).withLayer().withEndAction {
             playFlash.visibility = View.GONE
             redrawWholeScreen()
         }.start()
@@ -3345,7 +3440,7 @@ class PlayerActivity : AppCompatActivity() {
         v.animate().cancel()
         if (v.visibility != View.VISIBLE) v.alpha = 0f
         v.visibility = View.VISIBLE
-        v.animate().alpha(1f).setDuration(80).withLayer().start()
+        v.animate().alpha(1f).setDuration(GlintMotion.SIGN_IN).withLayer().start()
         redrawWholeScreen()
     }
 
@@ -3361,7 +3456,7 @@ class PlayerActivity : AppCompatActivity() {
     private var seekTotal = 0L
     private val hideSeekRipple = Runnable {
         for (v in listOf(seekForward, seekBack)) {
-            if (v.visibility == View.VISIBLE) v.animate().alpha(0f).setDuration(200).withLayer().withEndAction {
+            if (v.visibility == View.VISIBLE) v.animate().alpha(0f).setDuration(GlintMotion.SIGN_OUT).withLayer().withEndAction {
                 v.visibility = View.GONE
                 redrawWholeScreen()
             }.start()
@@ -3879,7 +3974,7 @@ class PlayerActivity : AppCompatActivity() {
         channelsTitle.text = android.text.SpannableStringBuilder(Session.zapTitle ?: "Channels").apply {
             append("  ")
             val at = length
-            append("${java.text.NumberFormat.getIntegerInstance().format(list.size)} channels")
+            append(TextRules.counted(list.size, "channel"))
             setSpan(android.text.style.ForegroundColorSpan(themeColor(R.attr.appTextSecondary)), at, length, 0)
             setSpan(android.text.style.AbsoluteSizeSpan(resources.getDimensionPixelSize(R.dimen.g_text_label)), at, length, 0)
         }
@@ -4036,7 +4131,7 @@ class PlayerActivity : AppCompatActivity() {
             })
             addView(TextView(context).apply {
                 text = label
-                textSize = 11f
+                textSize = 13f
                 gravity = android.view.Gravity.CENTER
                 maxLines = 2
                 isDuplicateParentStateEnabled = true
@@ -4073,7 +4168,7 @@ class PlayerActivity : AppCompatActivity() {
                     })
                     addView(TextView(context).apply {
                         text = subtitle
-                        textSize = 11f
+                        textSize = 13f
                         isDuplicateParentStateEnabled = true
                         setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.on_focus_secondary))
                     })
@@ -4180,22 +4275,76 @@ class PlayerActivity : AppCompatActivity() {
 
     private var settingsHolder: View? = null
     private var settingsColumn: android.widget.LinearLayout? = null
-    /** 0: the list itself; 1: the subtitle style lines. */
+    /** 0: the list itself; 1: the subtitle style lines; 2: night comfort. */
     private var settingsPage = 0
     private val settingsOpen get() = settingsHolder != null
 
     private class Line(val symbol: Int, val name: String, val value: String?, val act: (Int) -> Unit)
 
-    private fun settingsLines(): List<Line> = if (settingsPage == 1) listOf(
+    /** Words early or late, for the copy playing: its own value, or in step. A key that is an address is never kept. */
+    private var wordsMs = 0
+
+    private fun loadWordsStep() {
+        wordsMs = if (isLive || isCatchup || resumeKey.isEmpty() || resumeKey == vodUrl) 0 else prefs.wordsOffsetMs(resumeKey)
+        WordsStep.offsetUs = wordsMs * 1000L
+    }
+
+    private fun moveWords(direction: Int) {
+        wordsMs = WordsStep.next(wordsMs, if (direction == 0) 1 else direction)
+        WordsStep.offsetUs = wordsMs * 1000L
+        if (!isCatchup && resumeKey.isNotEmpty() && resumeKey != vodUrl) prefs.setWordsOffsetMs(resumeKey, wordsMs)
+        // The real words in place of the sample: they are what is being matched.
+        playerView.subtitleView?.setCues(player?.currentCues?.cues ?: emptyList())
+    }
+
+    // ---- Night comfort ----
+
+    private var nightSheet: NightComfort.Sheet? = null
+    private val nightTick = object : Runnable { override fun run() { showNight(); playerView.postDelayed(this, 30_000) } }
+
+    /** The sheet over the video (under every control and panel) and the moon beside the clock. */
+    private fun showNight() {
+        val sheet = nightSheet ?: NightComfort.Sheet(this).also { s ->
+            val root = playerView.parent as android.view.ViewGroup
+            root.addView(s, root.indexOfChild(playerView) + 1, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+            nightSheet = s
+        }
+        val on = sheet.set(NightComfort.active(prefs), prefs.nightStrength)
+        findViewById<TextView?>(R.id.vc_clock)?.let { Glint.moon(it, on) }
+        liveOverlay?.moon(on)
+    }
+
+    /** The Picture check (approved 3 Dec): the video stops and goes on from its place after it. */
+    private fun checkLine() = Line(R.drawable.ic_g_sparkle, "Picture check", null) { _ ->
+        closeSettingsList()
+        startActivity(Intent(this, PictureCheckActivity::class.java))
+    }
+
+    private fun nightLine() = Line(R.drawable.ic_g_moon, "Night comfort", NightComfort.NAMES[NightComfort.active(prefs)]) { _ -> settingsPage = 2; fillSettings(0) }
+
+    private fun nightLines(): List<Line> = listOf(
+        Line(R.drawable.ic_g_moon, "Comfort", NightComfort.NAMES[NightComfort.active(prefs)]) { d ->
+            NightComfort.pick(prefs, (NightComfort.active(prefs) + d + 4) % 4); showNight() },
+        Line(R.drawable.ic_g_sparkle, "Strength", NightComfort.STRENGTHS[prefs.nightStrength.coerceIn(0, 2)]) { d ->
+            prefs.nightStrength = (prefs.nightStrength.coerceIn(0, 2) + d + 3) % 3; showNight() },
+        Line(R.drawable.ic_g_clock, "By itself", NightComfort.fromWords(prefs.nightState.from)) { d ->
+            val hours = NightComfort.HOURS
+            prefs.nightState = prefs.nightState.let { it.copy(from = hours[(hours.indexOf(it.from).coerceAtLeast(0) + d + hours.size) % hours.size], skip = NightComfort.NONE) }
+            showNight() },
+    )
+
+    private fun settingsLines(): List<Line> = if (settingsPage == 2) nightLines() else if (settingsPage == 1) listOfNotNull(
         Line(R.drawable.ic_g_subtitles, "Size", SUBTITLE_SIZES[prefs.subtitleSize.coerceIn(0, 3)].first) { d ->
             prefs.subtitleSize = (prefs.subtitleSize.coerceIn(0, 3) + d + 4) % 4; applySubtitleStyle(); showSubtitleSample() },
-        Line(R.drawable.ic_g_eye, "Background", if (prefs.subtitleBackground) "Soft" else "None") { _ ->
+        Line(R.drawable.ic_g_eye, "Background", if (prefs.subtitleBackground) "Soft box" else "None") { _ ->
             prefs.subtitleBackground = !prefs.subtitleBackground; applySubtitleStyle(); showSubtitleSample() },
         // Approved 24 Nov: Position (Normal / Higher) and Colour (White / Yellow).
         Line(R.drawable.ic_g_position, "Position", if (prefs.subtitlePosition == 1) "Higher" else "Normal") { _ ->
             prefs.subtitlePosition = 1 - prefs.subtitlePosition.coerceIn(0, 1); applySubtitleStyle(); showSubtitleSample() },
         Line(R.drawable.ic_g_colour, "Colour", if (prefs.subtitleColour == 1) "Yellow" else "White") { _ ->
             prefs.subtitleColour = 1 - prefs.subtitleColour.coerceIn(0, 1); applySubtitleStyle(); showSubtitleSample() },
+        // Approved 3 Dec: Left and Right move this copy's words by 0.25 s.
+        if (!isLive) Line(R.drawable.ic_g_clock, "Words early or late", WordsStep.words(wordsMs)) { d -> moveWords(d) } else null,
     ) else if (isLive) listOfNotNull(
         lastChannel?.let { last -> Line(R.drawable.ic_g_replay, "Last channel", LiveOverlay.displayName(last.second.name)) { _ -> closeSettingsList(); switchToLastChannel() } },
         Line(R.drawable.ic_g_play_fill, "Jump to live", "now") { _ -> closeSettingsList(); playChannel(channelIndex) },
@@ -4204,17 +4353,19 @@ class PlayerActivity : AppCompatActivity() {
             val at = offered.indexOf(prefs.pictureSize.coerceIn(0, PICTURE_SIZES.size - 1)).coerceAtLeast(0)
             prefs.pictureSize = offered[(at + d + offered.size) % offered.size]
             applyPictureSize() },
+        checkLine(),
         Line(R.drawable.ic_g_audio, "Sound in step", SoundStep.words(prefs.soundOffsetMs)) { d ->
             prefs.soundOffsetMs = SoundStep.next(prefs.soundOffsetMs, if (d == 0) 1 else d)
             SoundStep.offsetUs = prefs.soundOffsetMs * 1000L },
         Line(R.drawable.ic_g_subtitles, "Subtitle style", SUBTITLE_SIZES[prefs.subtitleSize.coerceIn(0, 3)].first) { _ ->
             settingsPage = 1; fillSettings(0); showSubtitleSample() },
-        Line(R.drawable.ic_g_moon, "Sleep timer", sleepLabel()) { d ->
+        Line(R.drawable.ic_g_clock, "Sleep timer", sleepLabel()) { d ->
             // Off, 30, 60, 90, 120 minutes (a channel has no end to stop at).
             val steps = listOf(0, 30, 60, 90, 120)
             val now = if (sleepAt > 0) ((sleepAt - SystemClock.uptimeMillis()) / 60_000 / 30 + 1).toInt().coerceIn(1, 4) else 0
             sleepAtEnd = false
             setSleepTimer(steps[(now + d + steps.size) % steps.size]) },
+        nightLine(),
         Line(R.drawable.ic_g_info, "Stream info", null) { _ -> closeSettingsList(); showStreamInfo() },
         if (Diag.enabled) Line(R.drawable.ic_g_flag, "Problem with this channel", null) { _ -> closeSettingsList(); DiagUi.mark("the player menu", this) } else null,
     ) else listOfNotNull(
@@ -4234,11 +4385,12 @@ class PlayerActivity : AppCompatActivity() {
             val at = offered.indexOf(prefs.pictureSize.coerceIn(0, PICTURE_SIZES.size - 1)).coerceAtLeast(0)
             prefs.pictureSize = offered[(at + d + offered.size) % offered.size]
             applyPictureSize() },
+        checkLine(),
         Line(R.drawable.ic_g_subtitles, "Subtitle style", listOfNotNull(SUBTITLE_SIZES[prefs.subtitleSize.coerceIn(0, 3)].first,
-                if (prefs.subtitleBackground) "soft background" else null, if (prefs.subtitlePosition == 1) "higher" else null,
+                if (prefs.subtitleBackground) "soft box" else null, if (prefs.subtitlePosition == 1) "higher" else null,
                 if (prefs.subtitleColour == 1) "yellow" else null).joinToString("  \u00b7  ")) { _ ->
             settingsPage = 1; fillSettings(0); showSubtitleSample() },
-        Line(R.drawable.ic_g_moon, "Sleep timer", sleepLabel()) { d ->
+        Line(R.drawable.ic_g_clock, "Sleep timer", sleepLabel()) { d ->
             // Off, 30, 60, 90, 120 minutes, then the end of this episode or film.
             val steps = listOf(0, 30, 60, 90, 120, -1)
             val now = when { sleepAtEnd -> 5; sleepAt > 0 -> ((sleepAt - SystemClock.uptimeMillis()) / 60_000 / 30 + 1).toInt().coerceIn(1, 4); else -> 0 }
@@ -4246,6 +4398,7 @@ class PlayerActivity : AppCompatActivity() {
                 -1 -> { setSleepTimer(0); sleepAtEnd = true }
                 else -> setSleepTimer(next)
             } },
+        nightLine(),
         if (Diag.enabled) Line(R.drawable.ic_g_flag, "Problem with this video", null) { _ -> closeSettingsList(); DiagUi.mark("the player menu", this) } else null,
     )
 
@@ -4274,7 +4427,7 @@ class PlayerActivity : AppCompatActivity() {
         settingsPage = 0
         fillSettings(0)
         holder.alpha = 0f
-        holder.animate().alpha(1f).setDuration(200).withLayer().start()
+        holder.animate().alpha(1f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
     }
 
     /** The lines drawn again where they are, the highlight on line [focusAt]: a value changed in place. */
@@ -4283,7 +4436,7 @@ class PlayerActivity : AppCompatActivity() {
         column.removeAllViews()
         column.addView(TextView(this).apply {
             androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label)
-            text = if (settingsPage == 1) "Subtitle style" else if (isLive) "More" else "Player settings"
+            text = if (settingsPage == 2) "Night comfort" else if (settingsPage == 1) "Subtitle style" else if (isLive) "More" else "Player settings"
             val p = (14 * resources.displayMetrics.density).toInt()
             setPadding(p, p / 4, 0, p / 2)
         })
@@ -4294,6 +4447,13 @@ class PlayerActivity : AppCompatActivity() {
             GlintList.add(column, line)
             if (i == focusAt) line.post { line.requestFocus() }
         }
+        if (settingsPage == 2) column.addView(TextView(this).apply {
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label)
+            text = "It changes the picture's colours." + System.lineSeparator() + "Off gives the film as it is."
+            setLineSpacing(0f, 1.2f)
+            val p = (14 * resources.displayMetrics.density).toInt()
+            setPadding(p, p / 2, p, p / 2)
+        })
     }
 
     private fun closeSettingsList() {
@@ -4303,7 +4463,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.subtitleView?.setCues(emptyList())
         applySubtitleStyle()
         holder.animate().cancel()
-        holder.animate().alpha(0f).setDuration(150).withLayer().withEndAction { (holder.parent as? android.view.ViewGroup)?.removeView(holder) }.start()
+        holder.animate().alpha(0f).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction { (holder.parent as? android.view.ViewGroup)?.removeView(holder) }.start()
         controls.hold(false)
         if (controlsShown()) findViewById<View?>(R.id.vc_settings)?.requestFocus() else playerView.requestFocus()
     }
@@ -4321,7 +4481,8 @@ class PlayerActivity : AppCompatActivity() {
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (event.action == KeyEvent.ACTION_UP) {
                 // Back from the subtitle style goes to the list, on its own line; Back from the list closes it.
-                if (settingsPage == 1) { settingsPage = 0; playerView.subtitleView?.setCues(emptyList()); applySubtitleStyle(); fillSettings(settingsLines().indexOfFirst { it.name == "Subtitle style" }.coerceAtLeast(0)) } else closeSettingsList()
+                if (settingsPage == 2) { settingsPage = 0; fillSettings(settingsLines().indexOfFirst { it.name == "Night comfort" }.coerceAtLeast(0)) }
+                else if (settingsPage == 1) { settingsPage = 0; playerView.subtitleView?.setCues(emptyList()); applySubtitleStyle(); fillSettings(settingsLines().indexOfFirst { it.name == "Subtitle style" }.coerceAtLeast(0)) } else closeSettingsList()
             }
             return true
         }
@@ -4335,7 +4496,7 @@ class PlayerActivity : AppCompatActivity() {
             // Left and Right change the value of the line highlighted, back and forward.
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 val l = f?.tag as? Line
-                if (event.action == KeyEvent.ACTION_DOWN && l != null && l.value != null && l.name != "Start over" && l.name != "Subtitle style") {
+                if (event.action == KeyEvent.ACTION_DOWN && l != null && l.value != null && l.name != "Start over" && l.name != "Subtitle style" && l.name != "Night comfort") {
                     l.act(if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
                     if (settingsOpen) fillSettings(column.indexOfChild(f) - 1)
                 }
@@ -4362,23 +4523,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun applySubtitleStyle() {
-        val sv = playerView.subtitleView ?: return
-        val bg = prefs.subtitleBackground
-        sv.setApplyEmbeddedFontSizes(false)
-        sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * SUBTITLE_SIZES[prefs.subtitleSize.coerceIn(0, 3)].second)
-        // Normal sits where every player puts subtitles; Higher lifts them above words printed at the foot
-        // of a copy's picture (approved 24 Nov).
-        sv.setBottomPaddingFraction(if (prefs.subtitlePosition == 1) 0.2f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
-        sv.setStyle(
-            CaptionStyleCompat(
-                if (prefs.subtitleColour == 1) 0xFFFFE14D.toInt() else Color.WHITE,
-                if (bg) 0xB3000000.toInt() else Color.TRANSPARENT,
-                Color.TRANSPARENT,
-                if (bg) CaptionStyleCompat.EDGE_TYPE_NONE else CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                Color.BLACK,
-                null,
-            ),
-        )
+        playerView.subtitleView?.let { subtitleStyle(it, prefs) }
     }
 
     private fun speedLabel(s: Float): String {
@@ -4424,21 +4569,7 @@ class PlayerActivity : AppCompatActivity() {
         val height = playerView.height
         val video = player?.videoSize
         val ratio = if (video != null && video.width > 0 && video.height > 0) video.width * video.pixelWidthHeightRatio / video.height else 16f / 9f
-        var w = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-        var h = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-        if (width > 0 && height > 0) when (index) {
-            PICTURE_4_3 -> {
-                h = height
-                w = minOf(width, height * 4 / 3)
-                h = w * 3 / 4
-            }
-            PICTURE_ZOOM -> {
-                // The Fit picture, 25% bigger; what goes past the screen edges is cut.
-                val fits = width.toFloat() / height > ratio
-                w = ((if (fits) height * ratio else width.toFloat()) * 1.25f).toInt()
-                h = ((if (fits) height.toFloat() else width / ratio) * 1.25f).toInt()
-            }
-        }
+        val (w, h) = pictureBox(index, width, height, ratio)
         val lp = frame.layoutParams as android.widget.FrameLayout.LayoutParams
         if (lp.width != w || lp.height != h || lp.gravity != android.view.Gravity.CENTER) {
             lp.width = w

@@ -88,6 +88,16 @@ object Glint {
         }
     }
 
+    /** The moon beside a clock over the video while Night comfort is on. */
+    fun moon(clock: TextView, on: Boolean) {
+        if ((clock.getTag(R.id.night_moon) == true) == on) return
+        clock.setTag(R.id.night_moon, on)
+        val d = clock.resources.displayMetrics.density
+        val moon = if (!on) null else ContextCompat.getDrawable(clock.context, R.drawable.ic_g_moon)?.mutate()?.apply { setBounds(0, 0, (18 * d).toInt(), (18 * d).toInt()); setTint(clock.currentTextColor) }
+        clock.compoundDrawablePadding = (9 * d).toInt()
+        clock.setCompoundDrawables(moon, null, null, null)
+    }
+
     /** The symbol before a pill's or chip's word, in the word's colour. */
     fun setSymbol(view: TextView, symbol: Int, colors: ColorStateList?) {
         val size = view.resources.getDimensionPixelSize(R.dimen.g_symbol)

@@ -275,28 +275,6 @@ class T08_ThemesTest : QaTest() {
         }
     }
 
-    // ui_size values: 3 Small, 0 Compact, 1 Normal, 2 Large. text_size: 0 Small .. 3 Extra large.
-    private fun sizes(ui: Int, text: Int) {
-        tag = "size_ui${ui}_text$text"
-        Qa.reset(settings = mapOf("ui_size" to ui, "text_size" to text))
-        home()
-        browse(ContentType.MOVIE, "movies")
-        browse(ContentType.LIVE, "live")
-        detailsScreens()
-        Qa.start(Intent(Qa.ctx, SettingsActivity::class.java))
-        Qa.expect(SettingsActivity::class.java, "Settings")
-        Qa.focusId(R.id.menu_player, "Player")
-        Qa.shot("${tag}_settings_player", "$tag · settings")
-        Qa.finishAll()
-        playerScreens()
-    }
-
-    @Test fun sizesSmallSmall() = sizes(3, 0)
-    @Test fun sizesLargeExtraLarge() = sizes(2, 3)
-    @Test fun sizesCompactExtraLarge() = sizes(0, 3)
-    @Test fun sizesNormalLarge() = sizes(1, 2)
-    @Test fun sizesLargeLarge() = sizes(2, 2)
-
     @Test
     fun effects() {
         val combos = listOf(

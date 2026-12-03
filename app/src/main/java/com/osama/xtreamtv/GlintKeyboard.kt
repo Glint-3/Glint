@@ -171,11 +171,11 @@ class GlintKeyboard(
             setPadding(dp(18), 0, dp(6), 0)
         }
         top.addView(TextView(a).apply {
-            text = f.label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(0xFF9AA3B5.toInt())
+            text = f.label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(GlintInk.SUB)
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular); setPadding(0, 0, dp(12), 0)
         })
         val value = TextView(a).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); setTextColor(0xFFF2F4F8.toInt()); isSingleLine = true
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); setTextColor(GlintInk.TEXT); isSingleLine = true
             ellipsize = TextUtils.TruncateAt.START
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular)
         }

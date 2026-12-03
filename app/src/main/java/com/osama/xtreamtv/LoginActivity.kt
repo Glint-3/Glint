@@ -89,12 +89,12 @@ class LoginActivity : AppCompatActivity() {
                 field.getLocationOnScreen(at)
                 (at[1] + field.height - form.translationY - line).coerceAtLeast(0f)
             }
-            form.animate().translationY(-lift).setDuration(180).start()
+            form.animate().translationY(-lift).setDuration(GlintMotion.FORM_LIFT).start()
         }
         fun setKeyboard(open: Boolean) {
             if (open == keyboardOpen) return
             keyboardOpen = open
-            phonePanel.animate().alpha(if (open) 0.18f else 1f).setDuration(180).start()
+            phonePanel.animate().alpha(if (open) 0.18f else 1f).setDuration(GlintMotion.FORM_LIFT).start()
             scroll.post { place() }
         }
         val fields = listOf(name, server, username, password)
@@ -119,7 +119,7 @@ class LoginActivity : AppCompatActivity() {
         loginButton.setOnClickListener { fromPhone = false; submit() }
         password.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                form.animate().translationY(0f).setDuration(180).start()
+                form.animate().translationY(0f).setDuration(GlintMotion.FORM_LIFT).start()
                 submit()
                 true
             } else {
@@ -561,7 +561,7 @@ class LoginActivity : AppCompatActivity() {
             } else TextView(this).apply {
                 gravity = android.view.Gravity.CENTER
                 includeFontPadding = false
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTextColor(if (on) 0xFFFFFFFF.toInt() else 0xFF8D94A5.toInt())
                 text = n.toString()
                 background = ring

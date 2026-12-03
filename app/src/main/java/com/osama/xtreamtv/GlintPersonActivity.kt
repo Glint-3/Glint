@@ -113,7 +113,7 @@ class GlintPersonActivity : AppCompatActivity() {
         note = findViewById(R.id.person_note)
 
         findViewById<TextView>(R.id.person_trail).text = "‎" + PersonPage.trail(from?.let { TitleArt.name(it) }) + "‎"
-        findViewById<TextView>(R.id.person_name).text = name
+        findViewById<TextView>(R.id.person_name).also { ArabicLines.follow(it) }.text = name
         findViewById<TextView>(R.id.person_initials).text = TitleRows.initials(name)
         showPhoto(cardPhoto)
         // The picture of the title they came from, at once when it is known.
@@ -135,7 +135,9 @@ class GlintPersonActivity : AppCompatActivity() {
         row.visibility = View.VISIBLE
         FocusGlide(this)
 
-        showNote("Looking for their titles…")
+        // While their titles are looked for: the row's own loading shapes.
+        row.background = SkeletonRowDrawable(resources.displayMetrics.density, 6f, 112f, 168f, 124f, 16f, 12f)
+        row.minimumHeight = (200 * resources.displayMetrics.density).toInt()
         load()
     }
 
@@ -172,9 +174,23 @@ class GlintPersonActivity : AppCompatActivity() {
         findViewById<ImageView>(R.id.person_art).load(url) { crossfade(true) }
     }
 
-    private fun showNote(text: String?) {
-        note.text = text.orEmpty()
-        note.visibility = if (text == null) View.GONE else View.VISIBLE
+    /** The loading shapes go; with nothing to show, one shape says why (null: there are titles). */
+    private fun showState(box: LinearLayout?) {
+        row.background = null
+        row.minimumHeight = 0
+        row.visibility = if (box == null) View.VISIBLE else View.GONE
+        val parent = note.parent as ViewGroup
+        parent.findViewWithTag<View>("state")?.let { parent.removeView(it) }
+        if (box == null) return
+        box.tag = "state"
+        parent.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (24 * resources.displayMetrics.density).toInt()
+            // The middle of the screen: the same room on both sides.
+            var left = parent.paddingLeft; var v: View? = parent
+            while (v != null && v.parent is ViewGroup && v.id != R.id.person_scroll) { left += v.left; v = v.parent as? View }
+            marginEnd = (left - parent.paddingRight).coerceAtLeast(0)
+        })
+        GlintState.firstPill(box)?.let { it.post { if (currentFocus == null) it.requestFocus() } }
     }
 
     /** The person (kept, else asked), then their titles in the playlist. */
@@ -185,13 +201,14 @@ class GlintPersonActivity : AppCompatActivity() {
             val person = person()
             if (person == null) {
                 showChips(null, null)
-                showNote(if (Tmdb.hasKey) "TMDB can't be asked now. Try again in a moment." else "Add a TMDB key in Settings to see their titles.")
+                showState(if (Tmdb.hasKey) GlintState.problem(this@GlintPersonActivity, "TMDB can't be asked now", "Try again in a moment.") { recreate() }
+                    else GlintState.box(this@GlintPersonActivity, R.drawable.ic_g_key, "No TMDB key on this TV", "Add one in Settings to see their titles."))
                 return@launch
             }
             if (cardPhoto == null) showPhoto(Tmdb.photoUrl(person.photo))
             if (from == null) PersonPage.bestKnownBackdrop(person)?.let { Tmdb.backdropUrl(it) }?.let { showArt(it) }
             PersonPage.shortBio(person.bio)?.let { bio ->
-                findViewById<TextView>(R.id.person_bio).apply { text = bio; visibility = View.VISIBLE }
+                findViewById<TextView>(R.id.person_bio).apply { ArabicLines.follow(this); text = bio; visibility = View.VISIBLE }
             }
             showChips(person, null)
             launch { showAwards(person) }
@@ -201,7 +218,7 @@ class GlintPersonActivity : AppCompatActivity() {
             showChips(person, found.size)
             buildTabs()
             show()
-            if (found.isEmpty()) showNote("None of their titles is in your playlist.") else showNote(null)
+            showState(if (found.isEmpty()) GlintState.box(this@GlintPersonActivity, R.drawable.ic_g_movies, "Nothing in your playlist", "None of their titles is in your playlist.") else null)
             // The highlight opens on the first card (drawing, note 6).
             // Once the cards are laid out (the first card is not there yet right after the list is given).
             row.post { row.post { row.layoutManager?.findViewByPosition(0)?.requestFocus() ?: tabs.getChildAt(0)?.requestFocus() } }

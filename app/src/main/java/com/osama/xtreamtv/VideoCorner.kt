@@ -17,11 +17,11 @@ object VideoCorner {
             video.pivotX = video.width.toFloat(); video.pivotY = 0f
             // Slow enough for the eye to follow the picture into the corner (owner, 23 Nov: slower).
             video.animate().scaleX(share).scaleY(share).translationX(-edge).translationY(top)
-                .alpha(1f).setDuration(600).setInterpolator(FastOutSlowInInterpolator()).start()
+                .alpha(1f).setDuration(GlintMotion.CORNER_IN).setInterpolator(FastOutSlowInInterpolator()).start()
         } else {
             // A little quicker back: the viewer asked for the video.
             video.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).alpha(1f)
-                .setDuration(450).setInterpolator(FastOutSlowInInterpolator()).start()
+                .setDuration(GlintMotion.CORNER_OUT).setInterpolator(FastOutSlowInInterpolator()).start()
         }
     }
 }

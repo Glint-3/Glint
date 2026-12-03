@@ -111,6 +111,16 @@ object PlaybackTuning {
                 if (i >= 0) out[i] = SoundStepRenderer(context, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink)
             }
 
+            // Words early or late (approved 3 Dec): each words renderer draws the lines of a shifted moment.
+            override fun buildTextRenderers(
+                context: Context, output: androidx.media3.exoplayer.text.TextOutput, outputLooper: android.os.Looper,
+                extensionRendererMode: Int, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                val from = out.size
+                super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+                for (i in from until out.size) out[i] = WordsStepRenderer(out[i])
+            }
+
             // Green frames (24 Nov): a video opened ahead and handed to the player's screen is started
             // again on that screen on chips that draw a moved video wrongly (SurfaceSafeVideoRenderer).
             override fun buildVideoRenderers(

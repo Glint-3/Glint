@@ -20,19 +20,20 @@ import androidx.core.content.ContextCompat
  */
 object GlintWindow {
     private fun android.content.Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private const val TEXT = 0xFFF2F4F8.toInt()
-    private const val SUB = 0xFF9AA3B5.toInt()
-    private const val DANGER = 0xFFFF8A8D.toInt()
-    private const val DANGER_ON_WHITE = 0xFFC2343A.toInt()
+    private const val TEXT = GlintInk.TEXT
+    private const val SUB = GlintInk.SUB
+    private const val DANGER = GlintInk.DANGER
+    private const val DANGER_ON_WHITE = GlintInk.DANGER_ON_WHITE
     const val AMBER = 0xFFE0A340.toInt()
 
     /** A question: [yes] does it, [keep] (highlighted first) leaves everything as it is. */
-    fun confirm(a: Activity, title: String, message: String?, yes: String, danger: Boolean = false, keep: String = "Cancel", onYes: () -> Unit): Dialog {
+    fun confirm(a: Activity, title: String, message: String?, yes: String, danger: Boolean = false, keep: String = "Cancel", yesSymbol: Int = 0, onYes: () -> Unit): Dialog {
         lateinit var d: Dialog
         val keepPill = Glint.pill(a, keep).apply { setOnClickListener { d.dismiss() } }
-        val yesPill = Glint.pill(a, yes).apply {
+        val yesPill = Glint.pill(a, yes, yesSymbol).apply {
             setOnClickListener { d.dismiss(); onYes() }
             if (danger) setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(DANGER_ON_WHITE, DANGER)))
+            if (danger && yesSymbol != 0) Glint.setSymbol(this, yesSymbol, textColors)
         }
         d = show(a, card(a, 0, 0, title, message, listOf(keepPill, yesPill)))
         keepPill.post { keepPill.requestFocus() }
@@ -85,7 +86,7 @@ object GlintWindow {
             orientation = LinearLayout.VERTICAL
             gravity = if (left) Gravity.START else Gravity.CENTER_HORIZONTAL
             setPadding(a.dp(30), a.dp(26), a.dp(30), a.dp(24))
-            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(0xF2141822.toInt()); setStroke(1, 0x1FFFFFFF) }
+            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(GlintInk.CARD); setStroke(1, 0x1FFFFFFF) }
             elevation = a.dp(16).toFloat()
             if (symbol != 0) addView(android.widget.ImageView(a).apply {
                 setImageDrawable(ContextCompat.getDrawable(a, symbol)?.mutate()?.apply { setTint(symbolColor) })
@@ -107,8 +108,10 @@ object GlintWindow {
                 gravity = if (left) Gravity.START else Gravity.CENTER_HORIZONTAL
                 setPadding(0, a.dp(8), 0, 0)
             })
-            if (pills.isNotEmpty()) addView(FlowRow(a).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
+            // The buttons in the middle, under the words (a FlowRow takes the whole width: they stood on the left); too wide for one line: they wrap.
+            val wide = pills.sumOf { it.measure(0, 0); it.measuredWidth + a.dp(12) } > a.dp(420)
+            if (pills.isNotEmpty()) addView((if (wide) FlowRow(a) else LinearLayout(a)).apply {
+                if (this is LinearLayout) gravity = Gravity.CENTER_HORIZONTAL
                 pills.forEach { addView(it, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = a.dp(6); leftMargin = a.dp(6) }) }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(20); gravity = Gravity.CENTER_HORIZONTAL })
         }

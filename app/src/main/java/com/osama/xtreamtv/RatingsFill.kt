@@ -722,13 +722,7 @@ object RatingsFill {
                 if (item.id !in unsure) ref?.takeIf { it.startsWith("tmdb/") }?.let { teachers.add(item to it) }
                 val key = "${type.name}:${item.id}"
                 if (item.id in toCheck && type == ContentType.MOVIE) ref?.let { verify.add(Job(type, item.id, it, item.year, 0L, name = item.name, image = item.image, verify = true)) }
-                val tier = when {
-                    key in first -> 0L
-                    key in home -> 1L
-                    else -> 3L - (item.categoryIds.maxOfOrNull { opened["${type.name}:$it"] ?: 0 }?.coerceAtMost(1) ?: 0)
-                }
-                // Newest first inside each group (Home's "recently added" rows come from there).
-                val rank = tier * 100_000_000_000L + (99_999_999_999L - item.added.coerceIn(0, 99_999_999_999L))
+                val rank = FillOrder.rank(key in first, key in home, item.categoryIds.any { (opened["${type.name}:$it"] ?: 0) > 0 }, item.added)
                 // Its id is known and TMDB has not been asked about it yet: once per work, whatever its scores.
                 if (tmdb && ref != null && ref !in fullRefs && wanted.add(ref)) more.add(Job(type, item.id, ref, null, rank))
                 if (saved == 2) { all++; done++; continue }
@@ -1329,5 +1323,14 @@ object RatingsFill {
         if (fails > RETRY_MS.size) { stopped = true; stoppedAt = SystemClock.uptimeMillis(); state = State.STOPPED; return }
         retryAt = SystemClock.uptimeMillis() + RETRY_MS[fails - 1]
         state = State.OFFLINE
+    }
+}
+
+/** Which title the fill asks for first: the smaller number. */
+internal object FillOrder {
+    /** On screen, then on Home, then in a category the user opens, then the rest; newest first inside each group (Home's "recently added" rows come from there). */
+    fun rank(onScreen: Boolean, onHome: Boolean, openedCategory: Boolean, added: Long): Long {
+        val tier = when { onScreen -> 0L; onHome -> 1L; openedCategory -> 2L; else -> 3L }
+        return tier * 100_000_000_000L + (99_999_999_999L - added.coerceIn(0, 99_999_999_999L))
     }
 }

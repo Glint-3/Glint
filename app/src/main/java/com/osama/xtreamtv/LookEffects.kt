@@ -24,21 +24,15 @@ object Look {
     val BACKGROUND_NAMES = listOf("Glow", "Pure black (OLED)", "Ocean", "Sunset")
     private val BACKGROUND_STYLES = intArrayOf(R.style.Bg_Glow, R.style.Bg_Black, R.style.Bg_Ocean, R.style.Bg_Sunset)
 
-    /** Interface sizes in the order Settings lists them, with the stored value of each. */
-    val UI_SIZES = listOf(3 to "Small", 0 to "Compact", 1 to "Normal", 2 to "Large")
-    /** How many dp fit across the screen for each stored value (more = everything smaller). */
-    private val UI_WIDTHS_DP = intArrayOf(1080, 960, 860, 1200)
-
-    val TEXT_SIZE_NAMES = listOf("Small", "Normal", "Large", "Extra large")
-    private val TEXT_SCALES = floatArrayOf(0.9f, 1f, 1.12f, 1.25f)
-
     /**
-     * The size rule, for every theme and screen. Interface size and text size multiply each other,
-     * and layouts are built to fit up to this much bigger than Normal interface with Normal text. Beyond it,
-     * the app's text setting gives way; the TV's own text setting still counts.
+     * One size on every TV (owner, 3 Dec 2026): Normal text, and this many dp across the screen. A size
+     * saved by an older version and the TV's own text size change nothing.
      */
-    private const val MAX_COMBINED_SIZE = 1.25f
-    private const val BASE_WIDTH_DP = 960f
+    const val WIDTH_DP = 1200
+    const val FONT_SCALE = 1f
+
+    /** The density that puts [WIDTH_DP] across a screen [longSide] pixels wide. */
+    fun densityFor(longSide: Int): Int = longSide * 160 / WIDTH_DP
 
     /** In onCreate before setContentView (with the theme colour). */
     fun applyBackground(activity: Activity) {
@@ -160,24 +154,18 @@ object Look {
     /** Performance was changed in Settings: read it again. */
     fun performanceChanged() { performance = null }
 
-    /** In attachBaseContext: the chosen text size on top of the TV's own. */
+    /** In attachBaseContext: Glint's one size, whatever density or text size the TV reports. */
     fun wrap(base: Context): Context {
-        val index = Prefs(base).textSize.coerceIn(0, TEXT_SCALES.size - 1)
         val config = Configuration(base.resources.configuration)
         var changed = false
-        val interfaceScale = BASE_WIDTH_DP / UI_WIDTHS_DP[Prefs(base).uiSize.coerceIn(0, UI_WIDTHS_DP.size - 1)]
-        val textScale = minOf(TEXT_SCALES[index], MAX_COMBINED_SIZE / interfaceScale)
-        if (textScale != 1f) {
-            config.fontScale = config.fontScale * textScale
+        if (config.fontScale != FONT_SCALE) {
+            config.fontScale = FONT_SCALE
             changed = true
         }
-        // Scale to the screen width, whatever density the TV reports (720p sets, 4K sets), and
-        // to Settings > Look > Interface size.
         val dm = base.resources.displayMetrics
         val longSide = maxOf(dm.widthPixels, dm.heightPixels)
         if (longSide > 0) {
-            val widthDp = UI_WIDTHS_DP[Prefs(base).uiSize.coerceIn(0, UI_WIDTHS_DP.size - 1)]
-            val target = longSide * 160 / widthDp
+            val target = densityFor(longSide)
             if (Math.abs(target - config.densityDpi) > config.densityDpi / 50) {
                 config.densityDpi = target
                 changed = true
@@ -232,12 +220,12 @@ class FocusBackdrop private constructor(private val image: ImageView, private va
         val url = next ?: return
         shown = url
         image.animate().cancel()
-        image.animate().alpha(0f).setDuration(150).withEndAction {
+        image.animate().alpha(0f).setDuration(GlintMotion.BACKDROP_OUT).withEndAction {
             image.load(url) {
                 crossfade(false)
                 // Older TVs have no blur: a tiny picture scaled up gives the same softness.
                 if (blurred && android.os.Build.VERSION.SDK_INT < 31) size(32, 48)
-                listener(onSuccess = { _, _ -> image.animate().alpha(strength).setDuration(350).start() })
+                listener(onSuccess = { _, _ -> image.animate().alpha(strength).setDuration(GlintMotion.BACKDROP_IN).start() })
             }
         }.start()
     }
@@ -348,7 +336,7 @@ object GlassDrift {
             android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, v.translationY, v.translationY + dy),
             android.animation.PropertyValuesHolder.ofFloat(View.ROTATION, fromRotation, toRotation),
         ).apply {
-            duration = 3000
+            duration = GlintMotion.SCENE_DRIFT
             repeatCount = android.animation.ValueAnimator.INFINITE
             repeatMode = android.animation.ValueAnimator.REVERSE
             interpolator = android.view.animation.AccelerateDecelerateInterpolator()

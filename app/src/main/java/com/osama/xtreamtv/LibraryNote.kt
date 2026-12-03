@@ -21,7 +21,7 @@ object LibraryNote {
             TextViewCompat.setTextAppearance(this, R.style.GText_Body)
             // Two lines, clear from the sofa (owner, 25 Nov): what happened, then the numbers.
             val first = "Library ready"
-            val second = if (films > 0) "%,d titles found  ·  details in Settings".format(films) else "Details in Settings"
+            val second = if (films > 0) TextRules.counted(films, "title") + " found  ·  details in Settings" else "Details in Settings"
             text = android.text.SpannableString(first + "\n" + second).apply {
                 setSpan(android.text.style.RelativeSizeSpan(1.2f), 0, first.length, 0)
                 setSpan(android.text.style.ForegroundColorSpan(0xFFB8C0D0.toInt()), first.length + 1, first.length + 1 + second.length, 0)

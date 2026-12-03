@@ -70,9 +70,9 @@ class HomeIdle(
         /** Videos tried for one preview before giving up (uploaders who block other apps). */
         private const val PREVIEW_TRIES = 3
         /** The picture's movement when there is no trailer. */
-        private const val DRIFT_MS = 40_000L
+        private const val DRIFT_MS = GlintMotion.DRIFT
         /** The ambient frame's soft arrival, and how long it waits for its first picture at most. */
-        private const val FRAME_FADE_MS = 2_200L
+        private const val FRAME_FADE_MS = GlintMotion.FRAME_IN
         private const val FRAME_WAIT_MS = 4_000L
         /** The words stay readable; the trailer is seen. */
         private const val SHADE_OVER_TRAILER = 0.62f
@@ -222,11 +222,11 @@ class HomeIdle(
                 // animation speed, and YouTube's pause sign was still there: owner, 2026-11-15).
                 trailer.postDelayed({
                     if (!previewing || !trailer.isPlaying || stalled) return@postDelayed
-                    trailer.animate().alpha(1f).setStartDelay(0).setDuration(700).start()
+                    trailer.animate().alpha(1f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_IN).start()
                     // The rows step down to the bottom of the screen: the trailer shows whole
                     // above them (it looked cut with the rows across its lower half).
-                    rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(500).start()
-                    shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(700).start()
+                    rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(GlintMotion.PREVIEW_ROWS).start()
+                    shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(GlintMotion.PREVIEW_IN).start()
                 }, OPENING_MS)
                 Diag.log("idle", "trailer preview playing")
             }
@@ -235,14 +235,14 @@ class HomeIdle(
             override fun onStall() {
                 stalled = true
                 trailer.animate().cancel()
-                trailer.animate().alpha(0f).setStartDelay(0).setDuration(300).start()
+                trailer.animate().alpha(0f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_OUT).start()
             }
             override fun onResume() {
                 stalled = false
                 trailer.animate().cancel()
-                trailer.animate().alpha(1f).setStartDelay(0).setDuration(500).start()
-                rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(500).start()
-                shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(700).start()
+                trailer.animate().alpha(1f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_ROWS).start()
+                rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(GlintMotion.PREVIEW_ROWS).start()
+                shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(GlintMotion.PREVIEW_IN).start()
             }
             override fun onFailed(reason: String) {
                 Diag.log("idle", "trailer preview ${at + 1} gave up: $reason")
@@ -294,12 +294,12 @@ class HomeIdle(
         if (at < 0) return
         for (i in at + 1 until column.childCount) column.getChildAt(i).takeIf { it.visibility == View.VISIBLE }?.let { v ->
             if (v !in hiddenBelow) hiddenBelow.add(v)
-            v.animate().alpha(0f).setStartDelay(0).setDuration(250).start()
+            v.animate().alpha(0f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_BELOW).start()
         }
     }
 
     private fun showBelow() {
-        for (v in hiddenBelow) v.animate().alpha(1f).setStartDelay(0).setDuration(250).start()
+        for (v in hiddenBelow) v.animate().alpha(1f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_BELOW).start()
         hiddenBelow.clear()
     }
 
@@ -323,10 +323,10 @@ class HomeIdle(
         if (art.drawable == null) return
         drift?.cancel()
         rows.animate().cancel()
-        rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(900)
+        rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(GlintMotion.DRIFT_ROWS)
             .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         shade.animate().cancel()
-        shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(1_200).start()
+        shade.animate().alpha(SHADE_OVER_TRAILER).setStartDelay(0).setDuration(GlintMotion.DRIFT_SHADE).start()
         val pan = art.width * 0.04f
         drift = ObjectAnimator.ofPropertyValuesHolder(
             art,
@@ -369,10 +369,10 @@ class HomeIdle(
 
     private fun hideTrailer() {
         rows.animate().cancel()
-        rows.animate().translationY(0f).setStartDelay(0).setDuration(220).start()
+        rows.animate().translationY(0f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_END).start()
         showBelow()
         shade.animate().cancel()
-        shade.animate().alpha(1f).setStartDelay(0).setDuration(220).start()
+        shade.animate().alpha(1f).setStartDelay(0).setDuration(GlintMotion.PREVIEW_END).start()
         trailer.animate().cancel()
         trailer.stop()
         trailer.visibility = View.GONE
@@ -392,7 +392,7 @@ class HomeIdle(
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f),
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f),
             android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f),
-        ).apply { duration = 300; start() }
+        ).apply { duration = GlintMotion.DRIFT_BACK; start() }
     }
 
     // ---- 2. Ambient picture frame ----
@@ -484,7 +484,7 @@ class HomeIdle(
         val now = Date()
         f.findViewWithTag<TextView>("time").text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         f.findViewWithTag<TextView>("date").text = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now)
-        f.findViewWithTag<View>("veil").animate().alpha(if (night) 0.55f else 0f).setDuration(1_500).start()
+        f.findViewWithTag<View>("veil").animate().alpha(if (night) 0.55f else 0f).setDuration(GlintMotion.FRAME_NIGHT).start()
         // Night: the clock moves a little with every picture, so nothing sits in one place for hours.
         f.findViewWithTag<View>("clock").let { c ->
             c.translationX = if (night) -dp((slideAt % 5) * 14).toFloat() else 0f
@@ -508,8 +508,8 @@ class HomeIdle(
                         hide.alpha = 0f
                         fadeInFrame(f)
                     } else {
-                        showOn.animate().alpha(target).setDuration(1_800).start()
-                        hide.animate().alpha(0f).setDuration(1_800).start()
+                        showOn.animate().alpha(target).setDuration(GlintMotion.FRAME_CROSS).start()
+                        hide.animate().alpha(0f).setDuration(GlintMotion.FRAME_CROSS).start()
                     }
                 }, onError = { _, _ -> if (frame === f) { f.removeCallbacks(advance); f.postDelayed(advance, 1_500) } })
             }
@@ -534,7 +534,7 @@ class HomeIdle(
             scores?.tomatoes?.let { add(Glint.tomatoChip(activity, it)) }
             row.visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
         }
-        fun reveal() = words.animate().alpha(1f).setDuration(900).start()
+        fun reveal() = words.animate().alpha(1f).setDuration(GlintMotion.FRAME_WORDS).start()
         if (logoUrl == null) {
             logo.visibility = View.GONE
             name.visibility = View.VISIBLE

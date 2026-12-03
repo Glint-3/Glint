@@ -158,14 +158,14 @@ object RatingsUi {
                 step(3, "Tap Send to TV. The TV tests it straight away.")
                 steps.addView(TextView(activity).apply {
                     text = "No camera? Open $url on a phone or computer on the same Wi-Fi."
-                    textSize = 12f
+                    textSize = 13f
                     setTextColor(card.color(R.attr.appTextSecondary))
                     setPadding(0, card.dp(12), 0, 0)
                 })
                 steps.addView(TextView(activity).apply {
                     tag = "phone_time"
                     text = "Works once, for 5 minutes, only on your home Wi-Fi."
-                    textSize = 12f
+                    textSize = 13f
                     setTextColor(card.color(R.attr.appTextSecondary))
                     setPadding(0, card.dp(4), 0, 0)
                 })
@@ -399,7 +399,7 @@ object RatingsUi {
                     })
                     addView(TextView(activity).apply {
                         this.text = text
-                        textSize = 12.5f
+                        textSize = 13f
                         setLineSpacing(0f, 1.15f)
                         setTextColor(c.color(R.attr.appTextSecondary))
                     })

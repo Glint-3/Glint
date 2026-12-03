@@ -64,6 +64,9 @@ class XtreamApp : Application(), ImageLoaderFactory {
             // Test builds: how full the picture store is.
             if (BuildConfig.GLINT_TEST && store != null && used != null) android.util.Log.i("GlintSpeed", "picture store: ${used / 1048576} MB of ${store.maxSize / 1048576} MB")
         }, "picture-store").start()
+        // The category words are put in order once (over a second on the TV when the hero asked first): now, off the screen's thread.
+        Thread({ runCatching { CategoryMap.read("Drama", ContentType.MOVIE) } }, "category-words").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+        ProviderNote.init(this)
         Ratings.init(this)
         // Moving to 3.0 (fd15): the library can now be handed to Glint on the same TV.
         LibraryShare.appReady = true
@@ -107,7 +110,11 @@ class XtreamApp : Application(), ImageLoaderFactory {
                     HomeHero.trim()
                     runCatching { coil.Coil.imageLoader(this@XtreamApp).memoryCache?.clear() }
                 }
-                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Session.streamCache.clear()
+                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                    Session.streamCache.clear()
+                    CatalogActivity.releaseRows()
+                    TextRules.clearCache()
+                }
             }
             override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
             @Deprecated("Deprecated in Java") override fun onLowMemory() = Ratings.trimMemory()

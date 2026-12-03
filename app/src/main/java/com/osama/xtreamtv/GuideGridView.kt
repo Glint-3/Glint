@@ -36,6 +36,8 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         fun focused(row: Int, programme: Guide.Programme?)
         /** OK on a programme (or on a row with no guide). */
         fun picked(row: Int, programme: Guide.Programme?)
+        /** Hold OK. */
+        fun held(row: Int, programme: Guide.Programme?)
         /** Up from the first row. */
         fun leaveTop()
         /** These rows are about to show: read their programmes if not yet. */
@@ -142,11 +144,26 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
                 // A long programme just entered: keep its start in sight when it fits.
                 windowStart = windowStart.coerceIn(earliest, latest)
             }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { host.picked(focusRow, current()); return true }
+            // OK acts when it is let go, so Hold OK can be told from it; a held key acts once.
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (event.repeatCount == 0) okDown = true
+                else if (okDown && event.eventTime - event.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) { okDown = false; host.held(focusRow, current()) }
+                return true
+            }
             else -> return super.onKeyDown(keyCode, event)
         }
         invalidate(); report()
         return true
+    }
+
+    private var okDown = false
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (okDown) { okDown = false; host.picked(focusRow, current()) }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     /** The page's top told what the highlight is on (also when a row's programmes arrive). */

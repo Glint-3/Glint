@@ -25,9 +25,9 @@ import androidx.core.content.res.ResourcesCompat
  * own password resets it (no email, no account). Only a salted hash is kept, never the PIN itself.
  */
 object PinLock {
-    private const val TEXT = 0xFFF2F4F8.toInt()
-    private const val SUB = 0xFF9AA3B5.toInt()
-    private const val WRONG = 0xFFFF8A8D.toInt()
+    private const val TEXT = GlintInk.TEXT
+    private const val SUB = GlintInk.SUB
+    private const val WRONG = GlintInk.DANGER
     /** After a right PIN, Settings and playlist changes don't ask again for this long (one errand, one PIN). */
     private const val GRACE_MS = 3 * 60_000L
 
@@ -156,8 +156,8 @@ object PinLock {
         fun wrong(text: String) {
             typed.clear(); drawDots()
             sub.text = text; sub.setTextColor(WRONG)
-            sub.animate().translationX(18f).setDuration(50).withEndAction {
-                sub.animate().translationX(-14f).setDuration(70).withEndAction { sub.animate().translationX(0f).setDuration(60).start() }.start()
+            sub.animate().translationX(18f).setDuration(GlintMotion.PIN_SHAKE_1).withEndAction {
+                sub.animate().translationX(-14f).setDuration(GlintMotion.PIN_SHAKE_2).withEndAction { sub.animate().translationX(0f).setDuration(GlintMotion.PIN_SHAKE_3).start() }.start()
             }.start()
         }
         internal fun reset() { sub.text = subText; sub.setTextColor(SUB) }
@@ -173,7 +173,7 @@ object PinLock {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(a.dp(34), a.dp(20), a.dp(34), a.dp(18))
-            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(0xF2141822.toInt()); setStroke(1, 0x1FFFFFFF) }
+            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(GlintInk.CARD); setStroke(1, 0x1FFFFFFF) }
         }
         box.addView(android.widget.ImageView(a).apply {
             setImageDrawable(ContextCompat.getDrawable(a, R.drawable.ic_g_lock)?.mutate()?.apply { setTint(TEXT) })
@@ -236,7 +236,7 @@ object PinLock {
         }
         box.addView(TextView(a).apply {
             text = "Number keys on the remote work too"; gravity = Gravity.CENTER_HORIZONTAL
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(SUB)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(SUB)
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular); setPadding(0, a.dp(10), 0, 0)
         })
         if (forgot) box.addView(Glint.pill(a, "Forgot the PIN?").apply {
@@ -267,7 +267,7 @@ object PinLock {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(a.dp(30), a.dp(26), a.dp(30), a.dp(24))
-            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(0xF2141822.toInt()); setStroke(1, 0x1FFFFFFF) }
+            background = GradientDrawable().apply { cornerRadius = a.dp(24).toFloat(); setColor(GlintInk.CARD); setStroke(1, 0x1FFFFFFF) }
         }
         box.addView(TextView(a).apply {
             text = "Forgot the PIN?"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f); setTextColor(TEXT); gravity = Gravity.CENTER_HORIZONTAL

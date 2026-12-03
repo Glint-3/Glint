@@ -165,8 +165,17 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             java.util.concurrent.Executors.newSingleThreadExecutor { job -> Thread(job, "catalog-all").apply { priority = Thread.MIN_PRIORITY } }.asCoroutineDispatcher()
         }
 
+        // By what the provider wrote, not by its number: two playlists use the same numbers for different titles.
+        private fun nameKey(item: StreamItem) = item.name + "\t" + item.year.orEmpty()
+
+        /** Another playlist was opened: its names are made again. */
+        fun forgetNames() { nameMemo.clear(); letterMemo.clear() }
+
+        /** Glint is in the background and the TV is short of memory: the pages' kept rows go too. */
+        fun releaseRows() { forgetNames(); android.os.Handler(android.os.Looper.getMainLooper()).post { memo.clear() } }
+
         // The clean name as shown (the text rules fold it for comparing and filing: fd12).
-        private fun nameOf(item: StreamItem): String = nameMemo.getOrPut("${item.type.name}:${item.id}") { Versions.clean(item.name, item.year) }
+        private fun nameOf(item: StreamItem): String = nameMemo.getOrPut(nameKey(item)) { Versions.clean(item.name, item.year) }
 
         /** Each work's language and film series: read once, kept while the scores stay the same. */
         private fun extras(): Map<String, Pair<String?, Int>> {
@@ -396,7 +405,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 val banners = (series.take(3) + daily(series.drop(3), 0)).map { list ->
                     val inOrder = list.sortedBy { fact(it)?.year?.takeIf { y -> y > 0 } ?: 9999 }
                     val first = inOrder.first()
-                    Tile(seriesName(inOrder.map { Versions.shownName(it) }), "${list.size} movies", first, "more:series:${extra[fact(first)!!.ref]?.second ?: 0}")
+                    Tile(seriesName(inOrder.map { Versions.shownName(it) }), TextRules.counted(list.size, "movie"), first, "more:series:${extra[fact(first)!!.ref]?.second ?: 0}")
                 }
                 if (banners.size >= 2) rows += Row("Collections", 0, null, emptyList(), kind = BANNERS, tiles = banners, note = "movie series, in story order", key = "collections")
             }
@@ -578,7 +587,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         fun allRows(list: List<StreamItem>, from: Int = 0): List<Row> = list.drop(from).chunked(ACROSS).map { Row("", 0, null, it, all = true) }
 
         /** The letter a title is filed under: always the first letter of its A to Z key (text rules, fd12). */
-        fun letterOf(item: StreamItem): String = letterMemo.getOrPut("${item.type.name}:${item.id}") { TextRules.letterOf(cleanName(item)) }
+        fun letterOf(item: StreamItem): String = letterMemo.getOrPut(nameKey(item)) { TextRules.letterOf(cleanName(item)) }
 
     }
 
@@ -708,7 +717,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 leftMargin = resources.getDimensionPixelSize(R.dimen.g_edge); bottomMargin = dp(120)
             })
             // Whatever happens, the page shows after 45 s (the jump still comes when the list is ready).
-            column.postDelayed({ if (column.alpha < 1f) { dropAllBestNote(); column.animate().alpha(1f).setDuration(220).start() } }, 45_000)
+            column.postDelayed({ if (column.alpha < 1f) { dropAllBestNote(); column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start() } }, 45_000)
         }
         // The page moves by follow() alone, in one glide. (The view's own scroll to the highlight
         // and ours, started a moment apart, made the second one a jump: owner, 2026-11-16,
@@ -954,7 +963,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     choices = memo["${type.name}:${Scope().key}"]?.choices.orEmpty()
                     memo[slot] = Made(key, rows, choices)
                     when {
-                        rows.isEmpty() -> { clearRows(); showMessage("Nothing here yet.") }
+                        rows.isEmpty() -> { clearRows(); showNothing() }
                         shownEarly == 0 -> show(rows)
                         // The first rows are on screen already: the "All of ..." rows join behind them.
                         else -> {
@@ -1014,7 +1023,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     }
                     val everyRow = withContext(Dispatchers.Default) { maker.everyRows(all, bestSort()) }
                     android.util.Log.i("GlintSpeed", "catalog ${type.name} see all ${took()} ms (${everyRow.size} rows)")
-                    if (everyRow.isEmpty()) { pendingAllBest = false; dropAllBestNote(); column.alpha = 1f; clearRows(); showMessage("Nothing here yet."); return@launch }
+                    if (everyRow.isEmpty()) { pendingAllBest = false; dropAllBestNote(); column.alpha = 1f; clearRows(); showNothing(); return@launch }
                     show(everyRow)
                     allSort = bestSort()   // made in that order: the jump only puts the rows in (no second sort)
                     return@launch
@@ -1050,7 +1059,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 allBase = allTitles
                 column.post { tryAllBest() }
                 choices = list
-                if (first.isEmpty() && genres.isEmpty() && rest.isEmpty()) { clearRows(); showMessage("Nothing here yet."); return@launch }
+                if (first.isEmpty() && genres.isEmpty() && rest.isEmpty()) { clearRows(); showNothing(); return@launch }
                 memo[slot] = Made(key, maker.arrange(first + genres + rest) + everyRow, list, HashMap(entries))
                 buildAhead()
                 landOnFirst()
@@ -1289,7 +1298,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             if (has) stops += v
         }
         val line = letterFoot ?: TextView(this).apply {
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8f)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(0x99FFFFFF.toInt())
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(3), 0, 0)
@@ -1512,7 +1521,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val first = built.firstOrNull { it in allLists }
         // Changed behind the quick menu (Sort there): the section's rows only cross-fade, the page stays.
         if (!focus && !inRows && first != null) {
-            for (row in built.filter { it in allLists }) { row.alpha = 0f; row.animate().alpha(1f).setDuration(220).start() }
+            for (row in built.filter { it in allLists }) { row.alpha = 0f; row.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start() }
             // Sorted from the quick menu: a new order starts at its beginning. The page behind goes to
             // the section's start, and closing the menu lands on its first poster. (It went back to
             // the old row number, the third row of the new order: owner, 2026-11-17.)
@@ -1531,7 +1540,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             column.alpha = 0f
             column.post {
                 if (header != null) scroll.scrollTo(0, (header.top - (header.layoutParams as ViewGroup.MarginLayoutParams).topMargin).coerceAtLeast(0))
-                column.animate().alpha(1f).setDuration(220).start()
+                column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start()
             }
         }
         // Back onto the first poster when the highlight came from the posters or the letters; it
@@ -1722,7 +1731,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             risen = true
             if (Look.isLightDevice(this)) {
                 column.translationY = dp(14).toFloat()
-                column.animate().translationY(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                column.animate().translationY(0f).setDuration(GlintMotion.PAGE_SETTLE).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
             } else {
                 // Approved animation 3 (2026-11-18): the first row's posters settle into place one after
                 // another, left to right, under the page's dissolve; the rows below follow last.
@@ -1742,7 +1751,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         fun settle(v: View, delay: Long) {
             v.alpha = 0f
             v.translationY = rise
-            v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(360).setInterpolator(ease).withLayer().start()
+            v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(GlintMotion.POSTERS_SETTLE).setInterpolator(ease).withLayer().start()
         }
         val cards = (0 until first.childCount).map { first.getChildAt(it) }
         cards.forEachIndexed { i, v -> settle(v, i * 35L) }
@@ -1998,11 +2007,30 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             view.setTag(R.id.focus_fx, true)
             view.findViewById<View>(R.id.tile_box).clipToOutline = true
             if (kind == BANNERS) view.findViewById<TextView>(R.id.title).textSize = 20f
+            if (kind == SMALL_TILES) view.findViewById<TextView>(R.id.title).apply { isSingleLine = false; maxLines = Int.MAX_VALUE; ellipsize = null; ArabicLines.follow(this) }
             return VH(view)
+        }
+
+        // A category's name is whole on its card: smaller when it needs more lines than fit; when even that is too
+        // long, every card of the row grows, so the row stays one height.
+        private var fitted: List<Tile>? = null
+        private var tall = 0
+        private val nameRoom = dp(92 - 8 - 9 - 20 - 4)
+        private val nameWidth = dp(150 - 8 - 22)
+
+        private fun fitNames(holder: VH, tile: Tile) {
+            if (fitted !== tiles) {
+                fitted = tiles
+                val over = tiles.maxOfOrNull { NameFit.height(holder.title, it.name, NameFit.SIZES.last(), nameWidth) } ?: 0
+                tall = dp(92) + (over - nameRoom).coerceAtLeast(0)
+            }
+            if (holder.itemView.layoutParams.height != tall) holder.itemView.layoutParams = holder.itemView.layoutParams.apply { height = tall }
+            holder.title.textSize = NameFit.size(NameFit.SIZES, nameRoom) { NameFit.height(holder.title, tile.name, it, nameWidth) }
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val tile = tiles[position]
+            if (kind == SMALL_TILES) fitNames(holder, tile)
             holder.title.text = tile.name
             holder.sub.text = tile.sub
             holder.job?.cancel()
@@ -2273,7 +2301,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             val under = View(this).apply { setBackgroundColor(0xFF07080D.toInt()); alpha = 0f }
             // Above the picture, the trailer and the shade; below the top bar and the rows.
             root.addView(under, 3.coerceAtMost(root.childCount), android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            under.animate().alpha(1f).setDuration(200).start()
+            under.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
             listDim = under
         }
         // Under the top bar, which stays as it is.
@@ -2313,10 +2341,9 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 54f)
             setTextColor(0xFFFFFFFF.toInt())
             includeFontPadding = false
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
             textDirection = View.TEXT_DIRECTION_LTR
             gravity = android.view.Gravity.LEFT
+            ArabicLines.follow(this)
         }
         val countLine = TextView(this).apply {
             androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Body)
@@ -2414,6 +2441,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
         fun preview(section: String, c: Choice) {
             kindLine.text = when (section) { "GENRES" -> "GENRE"; "LANGUAGES" -> "LANGUAGE"; "PINNED", "YOUR CATEGORIES" -> "CATEGORY"; else -> if (type == ContentType.SERIES) "SERIES" else "MOVIES" }
+            nameLine.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, NameFit.bigSize(c.name))
             nameLine.text = c.name
             countLine.text = if (c.count >= 0) "%,d %s".format(c.count, word) else ""
             previewJob?.cancel()
@@ -2428,12 +2456,12 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     if (item != null) loader.enqueue(coil.request.ImageRequest.Builder(this@CatalogActivity).data(TitleArt.posterNow(item))
                         .size(dp(200), dp(300)).precision(coil.size.Precision.INEXACT).crossfade(250).target(view).build())
                 }
-                bestBox.animate().alpha(if (best.isEmpty()) 0f else 1f).setDuration(250).start()
+                bestBox.animate().alpha(if (best.isEmpty()) 0f else 1f).setDuration(GlintMotion.BEST_IN).start()
                 val wide = best.firstNotNullOfOrNull { item -> TitleArt.art(this@CatalogActivity, item)?.backdropUrl }
-                if (wide == null) { picture.animate().alpha(0f).setDuration(300).start(); return@launch }
+                if (wide == null) { picture.animate().alpha(0f).setDuration(GlintMotion.PICTURE_OUT).start(); return@launch }
                 loader.enqueue(coil.request.ImageRequest.Builder(this@CatalogActivity).data(wide).size(resources.displayMetrics.widthPixels / 2, resources.displayMetrics.heightPixels / 2)
                     .precision(coil.size.Precision.INEXACT).crossfade(350)
-                    .target(onSuccess = { d -> picture.setImageDrawable(d); picture.animate().alpha(0.85f).setDuration(350).start() }).build())
+                    .target(onSuccess = { d -> picture.setImageDrawable(d); picture.animate().alpha(0.85f).setDuration(GlintMotion.PICTURE_IN).start() }).build())
             }
         }
 
@@ -2450,7 +2478,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
           for ((n, section) in shown.withIndex()) {
             if (section.first.isNotEmpty()) lines.addView(TextView(this).apply {
                 text = section.first
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label) * 0.85f)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label))
                 typeface = medium
                 letterSpacing = 0.16f
                 setTextColor(0x997FA2FF.toInt())
@@ -2462,8 +2490,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     text = c.name
                     setTextColor(0xFFFFFFFF.toInt())
                     includeFontPadding = false
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    // Whole, on as many lines as it needs (approved 3 Dec).
+                    ArabicLines.follow(this)
                     // Arabic names start at the left like the others (one straight column of names).
                     textDirection = View.TEXT_DIRECTION_LTR
                     gravity = android.view.Gravity.LEFT or android.view.Gravity.CENTER_VERTICAL
@@ -2519,7 +2547,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         panelPrev = { if (group > 0) showGroup(group - 1, null) }
         panelNext = { if (group < groups.size - 1) { showGroup(group + 1, null); true } else false }
         panelTop = { stops.firstOrNull()?.requestFocus() }
-        sheet.animate().alpha(1f).setDuration(200).start()
+        sheet.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
         // The group that holds the line it opens on.
         val wanted = focusOn ?: here
         showGroup(groups.indexOfFirst { g -> g.second.any { sec -> sec.second.any { it.id == wanted } } }.coerceAtLeast(0), wanted)
@@ -2652,11 +2680,17 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     private fun toggleFavourite(item: StreamItem) {
         if (item.id.startsWith("more:")) return
         if (!FavouriteHold.goOn(this, prefs, item)) return
+        val before = prefs.favorites(item.type)
         val added = prefs.toggleFavorite(item)
-        showToast(this, FavouriteHold.said(Versions.shownName(item), added), Toast.LENGTH_SHORT, name = Versions.shownName(item))
-        refreshStars()
         // My list follows at once, in place (no page rebuild).
-        (myList?.adapter as? ItemAdapter)?.let { a -> val mine = prefs.favorites(type).take(ROW_CARDS); if (mine.isNotEmpty()) a.submit(mine) }
+        fun follow() {
+            refreshStars()
+            (myList?.adapter as? ItemAdapter)?.let { a -> val mine = prefs.favorites(type).take(ROW_CARDS); if (mine.isNotEmpty()) a.submit(mine) }
+        }
+        val place = MessagePill.place(currentFocus)
+        val gone = !added && place.row != null && place.row === myList && prefs.favorites(type).isNotEmpty()
+        FavouriteHold.tell(this, prefs, item.type, added, before, gone) { follow(); window.decorView.postDelayed({ MessagePill.returnTo(place) }, GlintMotion.PILL_OUT) }
+        follow()
     }
 
     // ---- Surprise me ----
@@ -2674,7 +2708,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         surpriseJob = lifecycleScope.launch {
             val picks = withContext(Dispatchers.Default) {
                 val facts = TitleFilter.facts(this@CatalogActivity)
-                val from = allTitles.ifEmpty { if (scope.none) everything else emptyList() }
+                val from = allTitles.ifEmpty { if (scope.none || scope.mine) everything else emptyList() }
                 val seen = HashSet<String>()
                 from.filter { item ->
                     val f = facts["${item.type.name}:${item.id}"]
@@ -2766,17 +2800,23 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         Diag.log("error", "${type.name.lowercase()} list: ${e.javaClass.simpleName} ${e.message ?: ""}")
         // The highlight goes to Try again only when the page was still waiting with it (never taken from the top bar).
         val waits = currentFocus == null || currentFocus === lander || currentFocus === nameButton
-        showMessage("Couldn't load the list.\n${Problem.words(this, e)}")
-        val again = Glint.pill(this, "Try again", R.drawable.ic_g_refresh).apply { setOnClickListener { load() } }
-        column.addView(again, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
-        if (waits) again.post { again.requestFocus() }
+        val box = GlintState.problem(this, e) { load() }
+        showState(box)
+        if (waits) GlintState.firstPill(box)?.let { again -> again.post { again.requestFocus() } }
     }
 
-    private fun showMessage(text: String) {
+    /** Nothing on this page: My list says how to fill it, the others that nothing is here yet. */
+    private fun showNothing() = showState(
+        if (scope.mine) GlintState.box(this, R.drawable.ic_g_heart, "Your list is empty", "Hold OK on any film or series to keep it here.",
+            listOf(Glint.pill(this, "Surprise me", R.drawable.ic_g_shuffle).apply { setOnClickListener { surprise() } }))
+        else GlintState.box(this, if (type == ContentType.SERIES) R.drawable.ic_g_series else R.drawable.ic_g_movies, "Nothing here yet", "Your provider has no titles on this page."))
+
+    private fun showState(box: LinearLayout) {
         if (::hero.isInitialized) hero.loading(false)
         // Nothing to land on: the highlight shows on the page's button.
         if (currentFocus === lander) nameButton?.requestFocus()
-        column.addView(TextView(this, null, 0, R.style.GText_Body).apply { this.text = text; setPadding(0, (24 * resources.displayMetrics.density).toInt(), 0, 0) })
+        // In the middle of the screen's width: the column starts at the page's left margin.
+        column.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24) })
     }
 
     /** Back deep in the rows: to the first row (the usual TV way); from there Back leaves. */

@@ -49,7 +49,7 @@ class NotePill(private val context: Context, private val root: FrameLayout) {
         })
         view = pill
         pill.alpha = 0f
-        pill.animate().alpha(1f).setDuration(200).withLayer().start()
+        pill.animate().alpha(1f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
         pill.postDelayed({ if (view === pill) hide() }, ms)
     }
 
@@ -79,7 +79,7 @@ class NotePill(private val context: Context, private val root: FrameLayout) {
         root.addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         view = pill
         pill.alpha = 0f
-        pill.animate().alpha(1f).setDuration(200).withLayer().start()
+        pill.animate().alpha(1f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
     }
 
     fun hide(animate: Boolean = true) {
@@ -87,7 +87,7 @@ class NotePill(private val context: Context, private val root: FrameLayout) {
         view = null
         if (!animate) { root.removeView(v); return }
         v.animate().cancel()
-        v.animate().alpha(0f).setDuration(150).withLayer().withEndAction { root.removeView(v) }.start()
+        v.animate().alpha(0f).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction { root.removeView(v) }.start()
     }
 }
 
@@ -178,7 +178,7 @@ class NoteCard(private val context: Context, private val root: FrameLayout) {
         view = card
         card.alpha = 0f
         card.translationY = dp(20).toFloat()
-        card.animate().alpha(1f).translationY(0f).setDuration(200).withLayer().start()
+        card.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.PANEL_IN).withLayer().start()
         first?.post { first?.requestFocus() }
         val rv = ringView
         val rb = ringButton
@@ -207,7 +207,7 @@ class NoteCard(private val context: Context, private val root: FrameLayout) {
         ring?.cancel(); ring = null
         if (!animate) { root.removeView(v); return }
         v.animate().cancel()
-        v.animate().alpha(0f).translationY(20 * context.resources.displayMetrics.density).setDuration(150).withLayer().withEndAction { root.removeView(v) }.start()
+        v.animate().alpha(0f).translationY(20 * context.resources.displayMetrics.density).setDuration(GlintMotion.PANEL_OUT).withLayer().withEndAction { root.removeView(v) }.start()
     }
 
     fun key(event: KeyEvent, pass: (KeyEvent) -> Boolean): Boolean {

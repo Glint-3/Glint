@@ -64,7 +64,7 @@ object Ratings {
             // Low priority (27 Nov): 48,000 answers took about 7 s on the TV, side by side with Home
             // building its rows, and Home waited for the processor. Cards ask one by one meanwhile.
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            runCatching { cache.size }
+            runCatching { cache.size; buildBest() }
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT)
             loaded = true
             early.clear()
@@ -191,7 +191,7 @@ object Ratings {
         val tmdbOk = Tmdb.keyWorks
         sp.edit().clear().apply()
         if (tmdb != null) sp.edit().putString("tmdb_key", tmdb).putBoolean("tmdb_ok", tmdbOk).apply()
-        synchronized(cache) { cache.clear(); dirty.clear(); best.clear(); bestBuilt = false }
+        synchronized(cache) { cache.clear(); dirty.clear(); nextBest = null; best = ScoreKeep.Best() }
         scoresVersion++
         cacheFile.delete()
         saver.execute { runCatching { db.clearRatings() } }
@@ -386,7 +386,8 @@ object Ratings {
         val fresh = runCatching { db.loadRatings() }.getOrElse { return }
         // Answers put in memory but not written yet stay (and stay to be written): a fill answer that
         // arrives while the library is taken in is never lost (main session's review, 25 Nov).
-        synchronized(cache) { mergeAfterReload(cache, fresh, dirty); best.clear(); bestBuilt = false }
+        synchronized(cache) { mergeAfterReload(cache, fresh, dirty); nextBest = null; best = null }
+        buildBest()
         refIndex = null
         scoresVersion++
         synchronized(topLock) { topMemo = null }
@@ -458,7 +459,7 @@ object Ratings {
     @Volatile private var scoresVersion = 0L
 
     /**
-     * Each item's IMDb score and Rotten Tomatoes score (0 when none) in one pass: one lock and the
+     * Each item's IMDb score and Rotten Tomatoes score (0 when none) in one pass, with no lock and the
      * open playlist read once. Looking titles up one by one inside a sort read the playlist and made a
      * new name for every comparison: hundreds of thousands for 21,815 movies, which froze a TV that was
      * short of memory for 22 s (diagnostics report, 2026-11-07).
@@ -468,13 +469,11 @@ object Ratings {
         val rt = IntArray(items.size)
         if (!showScores) return imdb to rt
         val prefix = "${Prefs(app).activeId ?: "legacy"}:"
-        synchronized(cache) {
-            for (i in items.indices) {
-                val it = items[i]
-                val e = cache[prefix + it.type.name + ":" + (it.ratingId ?: it.id)] ?: continue
-                imdb[i] = e.imdb?.toDoubleOrNull() ?: 0.0
-                rt[i] = e.tomatoes ?: 0
-            }
+        for (i in items.indices) {
+            val it = items[i]
+            val e = cache[prefix + it.type.name + ":" + (it.ratingId ?: it.id)] ?: continue
+            imdb[i] = e.imdb?.toDoubleOrNull() ?: 0.0
+            rt[i] = e.tomatoes ?: 0
         }
         return imdb to rt
     }
@@ -518,10 +517,12 @@ object Ratings {
     fun idsByTmdb(type: ContentType): Map<String, String> {
         val prefix = "${Prefs(app).activeId ?: "legacy"}:${type.name}:"
         val kind = if (type == ContentType.MOVIE) "tmdb/movie/" else "tmdb/show/"
-        return synchronized(cache) {
-            cache.entries.filter { it.key.startsWith(prefix) && it.value.ref?.startsWith(kind) == true }
-                .associate { it.value.ref!!.removePrefix(kind) to it.key.removePrefix(prefix) }
+        val out = HashMap<String, String>()
+        for ((k, e) in cache) {
+            val ref = e.ref ?: continue
+            if (k.startsWith(prefix) && ref.startsWith(kind)) out[ref.removePrefix(kind)] = k.removePrefix(prefix)
         }
+        return out
     }
 
     /**
@@ -580,7 +581,7 @@ object Ratings {
     fun knownYear(type: ContentType, id: String): Int? = if (!loaded) null else entry(type, id)?.year?.takeIf { it > 0 }
 
     private fun put(type: ContentType, id: String, e: Entry) {
-        synchronized(cache) { val k = cacheKey(type, id); val kept = keepKnown(cache[k], e); cache[k] = kept; dirty.add(k); if (bestBuilt) best.note(kept.ref, kept.imdb, kept.tomatoes) }
+        synchronized(cache) { val k = cacheKey(type, id); val kept = keepKnown(cache[k], e); cache[k] = kept; dirty.add(k); noteBest(kept) }
         scoresVersion++
         save()
     }
@@ -588,7 +589,7 @@ object Ratings {
     private fun putAll(rows: Map<String, Entry>) {
         if (rows.isEmpty()) return
         synchronized(cache) {
-            for ((k, e) in rows) { val kept = keepKnown(cache[k], e); cache[k] = kept; if (bestBuilt) best.note(kept.ref, kept.imdb, kept.tomatoes) }
+            for ((k, e) in rows) { val kept = keepKnown(cache[k], e); cache[k] = kept; noteBest(kept) }
             dirty.addAll(rows.keys)
         }
         scoresVersion++
@@ -603,17 +604,32 @@ object Ratings {
         return Entry(imdb, critics, e.at, e.how, e.ref, e.trailer, e.trailerChecked, e.year, e.award, e.awardChecked, e.poster, e.posterChecked)
     }
 
-    /** What all copies of one work know together, built once the library is in memory (guarded by [cache]). */
-    private val best = ScoreKeep.Best()
-    private var bestBuilt = false
+    /**
+     * What all copies of one work know together: built off the screen's thread after the answers are read,
+     * published whole; null until then. Read without a lock (3 Dec: a poster waited 2.5 s for a walk of the map).
+     */
+    @Volatile private var best: ScoreKeep.Best? = null
+    /** The one being built: a change made meanwhile is noted in it too. Guarded by [cache]. */
+    private var nextBest: ScoreKeep.Best? = null
+
+    /** A change, noted at once (the caller holds [cache]'s lock). */
+    private fun noteBest(e: Entry) {
+        best?.note(e.ref, e.imdb, e.tomatoes)
+        nextBest?.note(e.ref, e.imdb, e.tomatoes)
+    }
+
+    /** Off the screen's thread. The walk holds no lock; an entry changed during it was noted by its change. */
+    private fun buildBest() {
+        val b = ScoreKeep.Best()
+        synchronized(cache) { nextBest = b }
+        for (v in cache.values) b.fill(v.ref, v.imdb, v.tomatoes)
+        synchronized(cache) { if (nextBest === b) { nextBest = null; best = b } }
+    }
 
     /** [e]'s scores, completed from the other copies of the same work (24 Nov: one version showed the critics score, another not). */
     private fun completed(e: Entry): RatingBadges.Scores? {
         if (e.ref == null || (e.imdb != null && e.tomatoes != null) || !loaded) return e.scores
-        val (imdb, critics) = synchronized(cache) {
-            if (!bestBuilt) { for (v in cache.values) best.note(v.ref, v.imdb, v.tomatoes); bestBuilt = true }
-            best.complete(e.ref, e.imdb, e.tomatoes)
-        }
+        val (imdb, critics) = (best ?: return e.scores).complete(e.ref, e.imdb, e.tomatoes)
         return RatingBadges.Scores(imdb, critics).takeIf { !it.isEmpty }
     }
 
@@ -628,9 +644,7 @@ object Ratings {
     /** Every fresh answer by its MDBList reference ("tmdb/movie/123"), from all playlists: for [sameTitle]. */
     internal fun freshByRef(): HashMap<String, Entry> {
         val map = HashMap<String, Entry>()
-        synchronized(cache) {
-            for (e in cache.values) if (e.ref != null && (e.how == How.ID || e.how == How.NAME || e.how == How.TMDB) && isFresh(e)) map[e.ref] = e
-        }
+        for (e in cache.values) if (e.ref != null && (e.how == How.ID || e.how == How.NAME || e.how == How.TMDB) && isFresh(e)) map[e.ref] = e
         return map
     }
 
@@ -882,9 +896,7 @@ object Ratings {
         if (!BuildConfig.DEBUG) return
         val k = key ?: return android.util.Log.d("BatchProbe", "no key").let { }
         Thread {
-            val saved = synchronized(cache) {
-                cache.values.mapNotNull { it.ref?.takeIf { r -> r.startsWith("tmdb/$kind/") }?.substringAfterLast('/')?.toLongOrNull() }
-            }
+            val saved = cache.values.mapNotNull { it.ref?.takeIf { r -> r.startsWith("tmdb/$kind/") }?.substringAfterLast('/')?.toLongOrNull() }
             val pool = (saved + (550L..2500L)).distinct()
             var offset = 0
             fun remaining() = sp.getInt("u_limit", 0) - sp.getInt("u_used", 0)
@@ -911,9 +923,7 @@ object Ratings {
     }
 
     /** Test builds: "SERIES:123" of the titles that found nothing. */
-    fun notFoundIdsForTests(): Set<String> = synchronized(cache) {
-        cache.filterValues { it.how == How.NONE }.keys.map { it.substringAfter(':') }.toSet()
-    }
+    fun notFoundIdsForTests(): Set<String> = cache.filterValues { it.how == How.NONE }.keys.map { it.substringAfter(':') }.toSet()
 
     /** Test builds: forget the answers that found nothing, so the sample can try them again. */
     fun forgetNotFoundForTests(): Int {
@@ -967,8 +977,10 @@ object Ratings {
 
     /** Refresh saved scores: every title is asked again the next time it is shown (matches are kept). */
     fun refreshAll() {
-        synchronized(cache) {
-            for ((k, e) in cache.entries.toList()) if (e.how != How.WRONG) cache[k] = Entry(e.imdb, e.tomatoes, 0L, e.how, e.ref, e.trailer, e.trailerChecked, e.year, e.award, e.awardChecked, e.poster, e.posterChecked)
+        // One short turn each: the walk itself holds no lock.
+        for (k in cache.keys) synchronized(cache) {
+            val e = cache[k]
+            if (e != null && e.how != How.WRONG) cache[k] = Entry(e.imdb, e.tomatoes, 0L, e.how, e.ref, e.trailer, e.trailerChecked, e.year, e.award, e.awardChecked, e.poster, e.posterChecked)
         }
         saver.execute { runCatching { db.expireRatings() } }
         RatingsFill.rebuild()
@@ -982,7 +994,7 @@ object Ratings {
     /** Check matching: the titles of the open playlist, by how they were matched. */
     fun matching(): Matching {
         val prefix = "${Prefs(app).activeId ?: "legacy"}:"
-        val list = synchronized(cache) { cache.filterKeys { it.startsWith(prefix) }.values.toList() }
+        val list = cache.filterKeys { it.startsWith(prefix) }.values.toList()
         // A title TMDB has named but MDBList has not answered for yet is not counted: it has no answer.
         return Matching(list.count { it.how == How.ID }, list.count { it.how == How.NAME }, list.count { it.how == How.NONE }, list.count { it.how == How.WRONG },
             list.count { it.how == How.TMDB && it.at > 0 })
