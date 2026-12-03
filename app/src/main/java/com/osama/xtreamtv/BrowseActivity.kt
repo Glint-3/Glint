@@ -33,7 +33,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
 
     companion object {
         const val EXTRA_TYPE = "type"
-        /** Dock Home's Favorites tile: open on the ★ Favorites category. */
+        /** Dock Home's Favorites tile: open on the ★ Favourites category. */
         const val EXTRA_OPEN_FAVORITES = "open_favorites"
         /** Opened from "and N more" in New since your last visit: newest first for this visit only. */
         const val EXTRA_NEWEST_FIRST = "newest_first"
@@ -668,7 +668,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
         val sorted = visible.sortedWith(compareBy { rank[it.id] ?: (order.size + visible.indexOf(it)) })
         val list = ArrayList<Category>()
         if (type != ContentType.LIVE) list.add(Category(CAT_CONTINUE, if (glint) "Continue watching" else "▶ Continue watching"))
-        list.add(Category(CAT_FAV, if (glint) "Favourites" else "★ Favorites"))
+        list.add(Category(CAT_FAV, if (glint) "Favourites" else "★ Favourites"))
         if (type != ContentType.LIVE && Ratings.showScores) list.add(Category(CAT_TOP, "Top rated"))
         list.add(Category(CAT_ALL, "All"))
         list.addAll(sorted)
@@ -994,7 +994,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
                 if (itemsView.hasFocus() || currentFocus == null) filterUi?.chipViews?.firstOrNull { it.isActivated }?.requestFocus()
             }
             list.isEmpty() && catId == CAT_FAV && query.isEmpty() ->
-                showMessage("No favorites yet.\nLong-press OK on an item to add it.")
+                showMessage("No favourites yet.\nLong-press OK on an item to add it.")
             list.isEmpty() && catId == CAT_TOP && query.isEmpty() ->
                 showMessage("No top rated titles yet.\nScores are added as you browse.")
             list.isEmpty() && catId == CAT_CONTINUE && query.isEmpty() ->
@@ -1252,7 +1252,7 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
         }
         val added = prefs.toggleFavorite(item)
         if (counts.isNotEmpty()) refreshLocalCounts()
-        showToast(this, if (added) "Added ${item.name} to favorites" else "Removed ${item.name} from favorites", Toast.LENGTH_SHORT)
+        showToast(this, if (added) "Added ${item.name} to favourites" else "Removed ${item.name} from favourites", Toast.LENGTH_SHORT, name = item.name)
         if (!added && currentCategory?.id == CAT_FAV) {
             allItems = localItems(CAT_FAV)
             applyFilter(scrollToTop = false)

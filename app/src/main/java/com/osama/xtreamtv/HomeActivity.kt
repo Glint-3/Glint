@@ -323,7 +323,7 @@ class HomeActivity : AppCompatActivity() {
         if (!FavouriteHold.goOn(this, prefs, item)) return
         val added = prefs.toggleFavorite(item)
         val name = runCatching { Versions.shownName(item) }.getOrDefault(item.name)
-        showToast(this, FavouriteHold.said(name, added), Toast.LENGTH_SHORT)
+        showToast(this, FavouriteHold.said(name, added), Toast.LENGTH_SHORT, name = name)
         askedByUser()
         refreshStars()
         // Only the Favourites row and the marks change (every row was drawn again before: the posters flashed).
@@ -1333,7 +1333,11 @@ class HomeActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // Still on the start screen: the remote waits (nothing moves unseen behind it).
-        if (cover != null) return true
+        // (Getting Home ready can take minutes: Back leaves Glint meanwhile, the lists go on loading.)
+        if (cover != null) {
+            if (cover?.findViewWithTag<View>("line_HOME") != null && event.keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled) moveTaskToBack(true)
+            return true
+        }
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             remoteUsed = true
             findViewById<android.view.ViewGroup?>(R.id.top_bar)?.descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS

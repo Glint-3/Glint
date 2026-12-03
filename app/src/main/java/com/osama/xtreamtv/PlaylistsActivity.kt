@@ -352,7 +352,7 @@ class PlaylistsActivity : AppCompatActivity() {
             "Change avatar" to { AvatarPicker.show(this, p) { showList(prefs.playlists()) } },
             (if (isDefault) "Stop opening at start" else "Open at start") to {
                 prefs.defaultPlaylistId = if (isDefault) null else p.id
-                showToast(this, if (isDefault) "Glint will ask which playlist to open" else "${p.name} will open at start", android.widget.Toast.LENGTH_SHORT)
+                showToast(this, if (isDefault) "Glint will ask which playlist to open" else "${p.name} will open at start", android.widget.Toast.LENGTH_SHORT, name = p.name, playlist = true)
                 showList(prefs.playlists())
             },
             (if (PinLock.isLocked(this, p.id)) "Unlock" else "Lock with the PIN") to { lockOrUnlock(p) },

@@ -423,7 +423,11 @@ class SearchActivity : AppCompatActivity() {
             val p0 = android.os.SystemClock.elapsedRealtime()
             val ppl = withContext(Dispatchers.IO) { prefs.activeId?.let { pl -> runCatching { Ratings.db.searchPeople(pl, text, 200) }.getOrDefault(emptyList()) }.orEmpty() }
             val peopleMs = android.os.SystemClock.elapsedRealtime() - p0
-            found = result.first; people = ppl; onTv = result.third
+            // Off the screen's thread (Long Run, 3 Dec: cleaning every name there stopped the screen for 1 to 1.5 s),
+            // and before anything of the new answer is shown.
+            val scores = scoreOf
+            val chosen = withContext(Dispatchers.Default) { chooseTop(text, result.first, ppl, result.third, scores) }
+            found = result.first; people = ppl; onTv = result.third; top = chosen
             if (result.first.values.all { it.isEmpty() } && result.second.isEmpty() && result.third.isEmpty()) {
                 val (near, live) = withContext(Dispatchers.Default) {
                     val job = coroutineContext[Job]
@@ -434,7 +438,6 @@ class SearchActivity : AppCompatActivity() {
                 }
                 nearWords = near; liveNow = live
             }
-            top = chooseTop(text)
             shownText = text
             Diag.log("search", "${text.length} letters · ${found.values.sumOf { it.size }} results · ${people.size} people · ${onTv.size} on TV${Diag.title(text)}")
             if (filter != Filter.ALL && count(filter) == 0) filter = Filter.ALL
@@ -549,7 +552,9 @@ class SearchActivity : AppCompatActivity() {
     }
 
     /** The top result: a channel number, a live match, a clear person, the best title, a channel (approved F, G, 18). */
-    private fun chooseTop(text: String): Top? {
+    private fun chooseTop(
+        text: String, found: Map<ContentType, List<StreamItem>>, people: List<RatingsDb.FoundPerson>, onTv: List<OnTv>, scoreOf: Map<String, Int>,
+    ): Top? {
         val now = Guide.now()
         if (text.all { it.isDigit() }) found[ContentType.LIVE]?.firstOrNull { it.num == text }?.let { ch ->
             val gid = channelByGuide.entries.firstOrNull { it.value.id == ch.id }?.key
@@ -557,11 +562,10 @@ class SearchActivity : AppCompatActivity() {
         }
         val titles = (found[ContentType.MOVIE].orEmpty() + found[ContentType.SERIES].orEmpty())
         val folded = TextRules.fold(text)
-        val exactTitle = titles.any { TextRules.fold(Versions.shownName(it)) == folded }
         val live = onTv.firstOrNull { it.p.start <= now && it.p.end > now }
         // A live match first only for a word that means something (owner's "juv"), never for "the" or "al".
         val common = folded.length < 3 || folded in COMMON_WORDS
-        if (live != null && !exactTitle && !common) return Top.Live(live)
+        if (live != null && !common && titles.none { TextRules.fold(Versions.shownName(it)) == folded }) return Top.Live(live)
         val person = people.firstOrNull()
         if (person != null && person.titles >= 3 && clearName(text, person.name)) return Top.Person(person)
         val tq = TextRules.query(text)
@@ -572,7 +576,7 @@ class SearchActivity : AppCompatActivity() {
             return listOfNotNull(Versions.shownName(it), runCatching { Ratings.tmdbName(it.type, id) }.getOrNull(), runCatching { Ratings.originalName(it.type, id) }.getOrNull())
                 .maxOf { n -> TextRules.score(tq, n) }
         }
-        val best = titles.maxWithOrNull(compareBy<StreamItem> { scoreOf[scoreKey(it)] ?: 0 }.thenBy { main(it) }.thenByDescending { titles.indexOf(it) })
+        val best = bestOf(titles, { scoreOf[scoreKey(it)] ?: 0 }, ::main)
         if (best != null) return Top.Title(best)
         found[ContentType.LIVE]?.firstOrNull()?.let { return Top.Channel(it, null) }
         return live?.let { Top.Live(it) } ?: onTv.firstOrNull()?.let { Top.Live(it) }
@@ -623,7 +627,7 @@ class SearchActivity : AppCompatActivity() {
                 setOnClickListener { focusResults = true; query.requestFocus(); query.setText(q); query.setSelection(q.length) }
                 // Hold OK: just this one goes (approved L); the highlight stays on the line (owner, 27 Nov: it jumped to Home).
                 setOnLongClickListener {
-                    prefs.forgetSearch(q); showToast(this@SearchActivity, "Removed \"$q\"", Toast.LENGTH_SHORT)
+                    prefs.forgetSearch(q); showToast(this@SearchActivity, "Removed \"$q\"", Toast.LENGTH_SHORT, name = q)
                     showStart(); keepFocus(if (prefs.recentSearches().isEmpty()) null else "recent:${i.coerceAtMost(prefs.recentSearches().size - 1)}")
                     if (prefs.recentSearches().isEmpty()) query.requestFocus()
                     true
@@ -1052,7 +1056,7 @@ class SearchActivity : AppCompatActivity() {
     private fun toggleFavourite(item: StreamItem) {
         val added = prefs.toggleFavorite(item)
         val list = if (item.type == ContentType.LIVE) "Favourites" else "My list"
-        showToast(this, if (added) "Added ${Versions.shownName(item)} to $list" else "Removed ${Versions.shownName(item)} from $list", Toast.LENGTH_SHORT)
+        showToast(this, if (added) "Added ${Versions.shownName(item)} to $list" else "Removed ${Versions.shownName(item)} from $list", Toast.LENGTH_SHORT, name = Versions.shownName(item))
     }
 
     private fun open(item: StreamItem, play: Boolean = false) {
@@ -1083,7 +1087,7 @@ class SearchActivity : AppCompatActivity() {
         val now = Guide.now()
         if (h.p.start <= now && h.p.end > now) { openChannel(h.channel, onTv.map { it.channel }.distinctBy { it.id }); return }
         val on = GuideReminders.toggle(this, GuideReminders.Reminder(h.channel.id, LiveOverlay.displayName(h.channel.name), h.p.title, h.p.start))
-        showToast(this, if (on) "Reminder set: ${ProgrammeTitle.name(h.p.title)}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT)
+        showToast(this, if (on) "Reminder set: ${ProgrammeTitle.name(h.p.title)}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT, name = ProgrammeTitle.name(h.p.title))
         if (shownText.isEmpty()) showStart() else showResults()
         keepFocus("prog:${h.channel.id}:${h.p.start}")
     }

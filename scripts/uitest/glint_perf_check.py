@@ -218,7 +218,9 @@ def percentile(hist, p):
 
 def launch_component():
     out = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LEANBACK_LAUNCHER", PKG)
-    comp = [l.strip() for l in out.splitlines() if "/" in l]
+    # Only Glint's own: with two launcher entries in the app, Android answers with its own "choose an app" window
+    # (3 Dec: the leak finder's entry, and the night's Speed run measured nothing).
+    comp = [l.strip() for l in out.splitlines() if l.strip().startswith(PKG + "/")]
     return comp[-1] if comp else None
 
 

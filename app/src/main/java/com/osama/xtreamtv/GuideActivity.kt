@@ -256,7 +256,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         val ch = channels.getOrNull(row) ?: return
         val item = itemOf(ch) ?: return
         val on = GuideReminders.toggle(this, GuideReminders.Reminder(item.id, ch.name, p.title, p.start))
-        showToast(this, if (on) "Reminder set: ${p.title}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT)
+        showToast(this, if (on) "Reminder set: ${p.title}, a minute before it starts" else "Reminder removed", Toast.LENGTH_SHORT, name = p.title)
         showTop(row, p)
     }
 

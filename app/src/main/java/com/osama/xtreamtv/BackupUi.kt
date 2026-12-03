@@ -716,8 +716,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             val row = c.row(c.dp(16))
             focusLater(c.pill(row, "Done") { c.dialog.dismiss() })
             c.pill(row, "Undo restore") {
-                c.dialog.dismiss()
-                if (Backup.undo(a)) { showToast(a, "Restore undone", android.widget.Toast.LENGTH_SHORT); done() }
+                undoNow(a, c, row) { ok -> if (ok) { showToast(a, "Restore undone", android.widget.Toast.LENGTH_SHORT); done() } }
             }
             val data = inc.libraryFile
             if (lib != null && data != null) a.lifecycleScope.launch {
@@ -732,6 +731,18 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         }
     }
 
+    /** Off the screen's thread (the library can be large); the card stays, without its buttons, until it is done. */
+    private fun undoNow(a: AppCompatActivity, c: DiagUi.Card, row: LinearLayout, then: (Boolean) -> Unit) {
+        c.dialog.setCancelable(false)
+        row.visibility = View.GONE
+        c.line("Putting everything back…", 15f, top = 14)
+        a.lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { Backup.undo(a) }.getOrDefault(false) }
+            c.dialog.dismiss()
+            then(ok)
+        }
+    }
+
     /** Playlists → Undo restore. */
     fun confirmUndo(a: AppCompatActivity, done: () -> Unit) {
         DiagUi.card(a, 600) { c ->
@@ -740,10 +751,10 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             val row = c.row(c.dp(18))
             focusLater(c.pill(row, "Cancel") { c.dialog.dismiss() })
             c.pill(row, "Undo") {
-                c.dialog.dismiss()
-                val ok = runCatching { Backup.undo(a) }.getOrDefault(false)
-                showToast(a, if (ok) "Restore undone" else "Nothing to undo", android.widget.Toast.LENGTH_SHORT)
-                done()
+                undoNow(a, c, row) { ok ->
+                    showToast(a, if (ok) "Restore undone" else "Nothing to undo", android.widget.Toast.LENGTH_SHORT)
+                    done()
+                }
             }
         }
     }

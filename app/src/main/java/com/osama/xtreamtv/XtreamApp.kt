@@ -91,6 +91,8 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 if (sp.getLong("cleaned_day", 0L) != day) { GuideStore.get(this).cleanUp(); sp.edit().putLong("cleaned_day", day).apply() }
             }
         }, "guide-clean").apply { priority = Thread.MIN_PRIORITY }.start()
+        // Left-over files go, long after the start (it must not slow it down).
+        Thread({ runCatching { Thread.sleep(180_000); TempFiles.sweep(this) } }, "temp-files").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
         StartSpeed.mark("app ready")
         // The TV is short of memory (2026-11-07: Android closed the app on a TV warning 5 times a minute):
         // let go of what can be made again. In the background, the downloaded lists go too (they are

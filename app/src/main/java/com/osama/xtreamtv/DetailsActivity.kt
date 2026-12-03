@@ -204,7 +204,7 @@ class DetailsActivity : AppCompatActivity() {
     private fun updateFavoriteButton() {
         buttons.post { alignButtons() }
         val fav = prefs.isFavorite(item)
-        favoriteButton.text = if (fav) "★  Favorite" else "☆  Add to favorites"
+        favoriteButton.text = if (fav) "★  Favourite" else "☆  Add to favourites"
     }
 
     /**
@@ -542,7 +542,7 @@ class DetailsActivity : AppCompatActivity() {
                 onLongClick = { pos, it ->
                     val added = prefs.toggleFavorite(it)
                     recosAdapter?.let { a -> a.favorites = prefs.favoriteIds(it.type); a.notifyItemChanged(pos) }
-                    showToast(this@DetailsActivity, if (added) "Added ${it.name} to favorites" else "Removed ${it.name} from favorites", Toast.LENGTH_SHORT)
+                    showToast(this@DetailsActivity, if (added) "Added ${it.name} to favourites" else "Removed ${it.name} from favourites", Toast.LENGTH_SHORT, name = it.name)
                 },
                 layout = R.layout.item_poster_mini,
             ).also { a ->

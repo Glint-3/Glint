@@ -36,9 +36,14 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
+/** [text] with [name] left out, for the report. */
+internal fun withoutName(text: String, name: String?): String = if (name.isNullOrBlank()) text else text.replace(name, "[name]")
+
 /** A message on screen, also kept in the diagnostics report (what the user was told). */
-fun showToast(context: Context, text: CharSequence, length: Int) {
-    Diag.log("message", "$text · on ${Diag.screen}")
+fun showToast(context: Context, text: CharSequence, length: Int, name: String? = null, playlist: Boolean = false) {
+    // A title said in the message is in the report only when the user allowed titles; a playlist's name never is.
+    val told = if (Diag.includeTitles && !playlist) text.toString() else withoutName(text.toString(), name)
+    Diag.log("message", "$told · on ${Diag.screen}")
     // On a screen: the themed pill (MessagePill). Without one (rare): Android's own message.
     var c: Context? = context
     while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext

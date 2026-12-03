@@ -110,14 +110,14 @@ class GuideChooser(private val activity: Activity, private val channel: Channels
         // Shared with the family (a scrambled key, never the name; public addresses only).
         runCatching { LibraryGuides.shareFix(activity, channel.guideId, url, if (url == null) null else id) }
         GuideSources.runNow(activity)
-        showToast(activity, if (url == null) "${channel.name}: no guide" else "Guide set. Its programmes come in a moment.", android.widget.Toast.LENGTH_SHORT)
+        showToast(activity, if (url == null) "${channel.name}: no guide" else "Guide set. Its programmes come in a moment.", android.widget.Toast.LENGTH_SHORT, name = channel.name)
         close()
     }
 
     private fun clear() {
         GuideFixes.set(activity, channel.guideId, null, null)
         GuideSources.runNow(activity)
-        showToast(activity, "${channel.name}: back to automatic", android.widget.Toast.LENGTH_SHORT)
+        showToast(activity, "${channel.name}: back to automatic", android.widget.Toast.LENGTH_SHORT, name = channel.name)
         close()
     }
 

@@ -1799,7 +1799,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val pins = prefs.pinnedCategories(type)
         val now = if (catId in pins) pins - catId else pins + catId
         prefs.setPinnedCategories(type, now)
-        showToast(this, "\u200E" + (if (catId in now) "Pinned: $name" else "Unpinned: $name"), Toast.LENGTH_SHORT)
+        showToast(this, "\u200E" + (if (catId in now) "Pinned: $name" else "Unpinned: $name"), Toast.LENGTH_SHORT, name = name)
         choices = choices.take(1) + pinnedFirst(choices.drop(1)) { it.id }
         loadedKey = pageKey()
         loadedBackKey = backKeyOf(prefs, type)
@@ -2653,7 +2653,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         if (item.id.startsWith("more:")) return
         if (!FavouriteHold.goOn(this, prefs, item)) return
         val added = prefs.toggleFavorite(item)
-        showToast(this, FavouriteHold.said(Versions.shownName(item), added), Toast.LENGTH_SHORT)
+        showToast(this, FavouriteHold.said(Versions.shownName(item), added), Toast.LENGTH_SHORT, name = Versions.shownName(item))
         refreshStars()
         // My list follows at once, in place (no page rebuild).
         (myList?.adapter as? ItemAdapter)?.let { a -> val mine = prefs.favorites(type).take(ROW_CARDS); if (mine.isNotEmpty()) a.submit(mine) }

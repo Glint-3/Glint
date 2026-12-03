@@ -115,6 +115,7 @@ class Prefs(context: Context) {
 
     fun deletePlaylist(id: String) {
         writePlaylists(playlists().filter { it.id != id })
+        NameStore.forget(id)
         if (activeId == id) activeId = null
         if (global.getString("default_playlist", null) == id) defaultPlaylistId = null
         if (id == LEGACY_ID) {
@@ -232,7 +233,8 @@ class Prefs(context: Context) {
     /** Audio language picked last time (ISO code), applied to the next videos. */
     // Settings > appearance (whole app, all playlists).
     var homeStyle: Int
-        get() = global.getInt("home_style", Appearance.HOME_TILES)
+        // Glint has one Home (code check fd31: a 2.x layout kept from before still changed it).
+        get() = Appearance.HOME_TILES
         set(value) = global.edit().putInt("home_style", value).apply()
 
     var browseStyle: Int
@@ -1191,7 +1193,7 @@ fun confirmRemoveProgress(activity: Activity, prefs: Prefs, item: StreamItem, on
 fun confirmRemoveFavorite(activity: Activity, prefs: Prefs, item: StreamItem, onRemoved: () -> Unit) {
     GlintWindow.confirm(activity, "Remove from My list?", item.name, "Remove", danger = true, keep = "Keep") {
         if (prefs.isFavorite(item)) prefs.toggleFavorite(item)
-        showToast(activity, "Removed ${item.name} from My list", android.widget.Toast.LENGTH_SHORT)
+        showToast(activity, "Removed ${item.name} from My list", android.widget.Toast.LENGTH_SHORT, name = item.name)
         onRemoved()
     }
 }

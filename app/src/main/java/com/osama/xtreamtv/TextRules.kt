@@ -371,3 +371,14 @@ object TextRules {
         return true
     }
 }
+
+/**
+ * Search's top title: the highest [score], among those the highest [main], among those the first in the list. [main] cleans
+ * names, so it is asked once, and only for the titles whose [score] is the highest.
+ */
+internal fun <T> bestOf(titles: List<T>, score: (T) -> Int, main: (T) -> Int): T? {
+    val scores = titles.map(score)
+    val high = scores.maxOrNull() ?: return null
+    val led = titles.filterIndexed { i, _ -> scores[i] == high }
+    return if (led.size == 1) led[0] else led.maxByOrNull(main)
+}

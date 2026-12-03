@@ -570,7 +570,7 @@ class LiveActivity : AppCompatActivity() {
         val item = itemOf(ch) ?: return
         val now = prefs.toggleFavorite(item)
         favourites = prefs.favoriteIds(ContentType.LIVE)
-        showToast(this, if (now) "${ch.name} added to favourites" else "${ch.name} removed from favourites", android.widget.Toast.LENGTH_SHORT)
+        showToast(this, if (now) "${ch.name} added to favourites" else "${ch.name} removed from favourites", android.widget.Toast.LENGTH_SHORT, name = ch.name)
         val at = channels.indexOf(ch)
         if (at >= 0) chList.adapter?.notifyItemChanged(at)
         if (previewed === ch) showPreview(ch, video = false)

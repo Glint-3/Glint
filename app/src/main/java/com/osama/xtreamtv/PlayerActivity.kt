@@ -1173,7 +1173,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.removeCallbacks(retryLive)
         playerView.removeCallbacks(keepTryingLive)
         errorView.visibility = View.GONE
-        showToast(this, "Trying another copy of ${LiveOverlay.displayName(ch.name)}…", Toast.LENGTH_SHORT)
+        showToast(this, "Trying another copy of ${LiveOverlay.displayName(ch.name)}…", Toast.LENGTH_SHORT, name = LiveOverlay.displayName(ch.name))
         Diag.log("play", "live: a copy failed, the next copy is tried")
         val hls = hlsAllowed()
         fallbackUrl = if (hls) api.liveUrl(next.id, "ts") else null

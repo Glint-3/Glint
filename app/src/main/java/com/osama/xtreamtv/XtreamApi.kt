@@ -308,10 +308,13 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
     /** When the saved lists were fetched (the oldest of them); 0 when none are saved. */
     fun listsSavedAt(): Long = runCatching { listCacheDir()?.listFiles()?.filter { it.isFile && it.length() > 0 }?.minOfOrNull { it.lastModified() } }.getOrNull() ?: 0L
 
+    /** The name of this account's folder of saved lists. */
+    val listId: String get() = md5(account.base + "|" + account.username)
+
     private fun listCacheDir(): File? {
         val root = cacheDir ?: return null
-        val id = md5(account.base + "|" + account.username)
-        return File(root, "lists/$id").apply { mkdirs() }
+        // ([listId]: one folder per account.)
+        return File(root, "lists/$listId").apply { mkdirs() }
     }
 
     private fun md5(text: String): String =

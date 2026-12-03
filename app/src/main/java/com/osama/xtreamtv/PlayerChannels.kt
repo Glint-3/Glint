@@ -49,6 +49,10 @@ class PlayerChannels(
 
     init { setHasStableIds(true) }
 
+    private var list: RecyclerView? = null
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) { list = recyclerView }
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) { list = null }
+
     fun submit(list: List<StreamItem>, playingAt: Int) {
         items = list
         playing = playingAt
@@ -113,8 +117,12 @@ class PlayerChannels(
             }
             asking.remove(gid)
             nowOf[gid] = now
-            val at = items.indexOfFirst { guideIds[it.id] == gid }
-            if (at >= 0) notifyItemChanged(at)
+            // After the list's own drawing (Long Run, 3 Dec: with the programme kept, the answer can come while the row
+            // is being made, and a change asked then stops the app; the Live page had the same, 27 Nov).
+            list?.post {
+                val at = items.indexOfFirst { guideIds[it.id] == gid }
+                if (at >= 0 && list?.isComputingLayout == false) notifyItemChanged(at)
+            }
         }
     }
 

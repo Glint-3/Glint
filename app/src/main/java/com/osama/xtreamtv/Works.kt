@@ -14,8 +14,49 @@ object Works {
 
     private val nameKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    /** What the answer depends on, and nothing else: the kind, the year the provider sends and the name. */
+    private fun asked(item: StreamItem) = "${item.type.name}|${item.year.orEmpty()}|${item.name}"
+
+    /** How many names were really cleaned (the rest came from memory or from [NameStore]); for the tests and the log. */
+    internal val cleanedNow = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Per file: what it held when it was read (or last written). */
+    private val loaded = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+    internal var playlistForTests: String? = null
+    private fun playlist(): String? = playlistForTests ?: runCatching { Prefs(XtreamApp.context).activeId }.getOrNull()
+
+    /** Tests: as after a new start. */
+    internal fun forgetForTests() { nameKeys.clear(); whole.clear(); memo = null; loaded.clear(); cleanedNow.set(0) }
+
+    /** The kept names of this playlist and kind, once a run. */
+    private fun loadNames(type: ContentType) {
+        val f = playlist()?.let { NameStore.file(it, type) } ?: return
+        if (loaded.containsKey(f.path)) return
+        val began = System.nanoTime()
+        val kept = NameStore.read(f, BuildConfig.VERSION_CODE).orEmpty()
+        for ((k, v) in kept) nameKeys.putIfAbsent(k, v)
+        loaded[f.path] = kept.keys
+        if (playlistForTests == null && BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "names ${type.name}: ${kept.size} kept, read in ${(System.nanoTime() - began) / 1_000_000} ms")
+    }
+
+    /** Kept again when the list brought new or renamed titles, or some left; on a quiet thread. */
+    private fun keepNames(type: ContentType, list: List<StreamItem>) {
+        val f = playlist()?.let { NameStore.file(it, type) } ?: return
+        val now = HashMap<String, String>(list.size * 4 / 3 + 16)
+        for (item in list) { val k = asked(item); if (!NameStore.bad(k)) nameKeys[k]?.let { now[k] = it } }
+        val before = loaded[f.path].orEmpty()
+        if (before.size == now.size && before.containsAll(now.keys)) return
+        loaded[f.path] = now.keys
+        if (playlistForTests != null) { NameStore.write(f, BuildConfig.VERSION_CODE, now); return }
+        Thread({
+            val ok = NameStore.write(f, BuildConfig.VERSION_CODE, now)
+            if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "names ${type.name}: ${now.size} kept again (${if (ok) f.length() / 1024 else -1} KB), ${cleanedNow.get()} cleaned so far")
+        }, "names-keep").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+    }
+
     /** The cleaned name and year of a title, its work when nothing better is known. */
-    fun nameKey(item: StreamItem): String = nameKeys.getOrPut("${item.type.name}:${item.id}:${item.name}") {
+    fun nameKey(item: StreamItem): String = nameKeys.getOrPut(asked(item)) {
+        cleanedNow.incrementAndGet()
         val (clean, written) = Versions.cleaned(item.name, item.year)
         // The year written in the name wins over the provider's field (it is the one the provider
         // typed for this title; the field is often empty or a year off).
@@ -81,7 +122,12 @@ object Works {
         val type = list.firstOrNull()?.type
         if (type == null || list.size < WHOLE) return memo?.takeIf { it.first === list && it.second === d }?.third ?: made(list, d).also { if (list.size > 200) memo = Triple(list, d, it) }
         fun kept() = whole[type]?.takeIf { it.first === list && it.second === d }?.third
-        return kept() ?: synchronized(turns.getValue(type)) { kept() ?: made(list, d).also { whole[type] = Triple(list, d, it) } }
+        return kept() ?: synchronized(turns.getValue(type)) {
+            kept() ?: run {
+                loadNames(type)
+                made(list, d).also { whole[type] = Triple(list, d, it); keepNames(type, list) }
+            }
+        }
     }
 
     private fun made(list: List<StreamItem>, d: RatingsDb.TasteData?): Index {
