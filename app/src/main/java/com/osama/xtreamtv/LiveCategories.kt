@@ -41,4 +41,31 @@ object LiveCategories {
         }
         return groups.values.map { (id, name, set) -> Triple(id, name, set.toList()) }
     }
+
+    private val PIECES = Regex("""\d+|\D+""")
+
+    /**
+     * A to Z by the shown name (owner, 4 Dec: "why the live categories not organised alphabet"): case and
+     * accents ignored, numbers as numbers ("Sports 2" before "Sports 10"), Latin names before other scripts.
+     */
+    fun aToZ(names: List<String>): List<Int> {
+        fun pieces(s: String) = PIECES.findAll(TextRules.fold(s).lowercase().trim()).map { it.value }.toList()
+        val keys = names.map { pieces(it) }
+        val order = Comparator<List<String>> { a, b ->
+            for (i in 0 until minOf(a.size, b.size)) {
+                val x = a[i]; val y = b[i]
+                val c = if (x[0].isDigit() && y[0].isDigit()) {
+                    val nx = x.trimStart('0'); val ny = y.trimStart('0')
+                    if (nx.length != ny.length) nx.length - ny.length else nx.compareTo(ny)
+                } else x.compareTo(y)
+                if (c != 0) return@Comparator c
+            }
+            a.size - b.size
+        }
+        return names.indices.sortedWith { i, j -> order.compare(keys[i], keys[j]).takeIf { it != 0 } ?: (i - j) }
+    }
+
+    /** [cats] in [aToZ] order of their shown names. */
+    fun <T> sorted(cats: List<Triple<String, String, List<T>>>): List<Triple<String, String, List<T>>> =
+        aToZ(cats.map { it.second }).map { cats[it] }
 }

@@ -29,6 +29,14 @@ class LiveCategoriesTest {
         assertEquals(listOf("f", "g"), m[2].third)
     }
 
+    @Test fun categoriesGoAToZ() {
+        val names = listOf("Sports 10", "beIN Sport", "Arabic News", "sports 2", "Émirats", "أفلام", "Kids", "Sports 1")
+        val order = LiveCategories.aToZ(names).map { names[it] }
+        assertEquals(listOf("Arabic News", "beIN Sport", "Émirats", "Kids", "Sports 1", "sports 2", "Sports 10", "أفلام"), order)
+        val cats = listOf(Triple("1", "Zee", listOf("a")), Triple("2", "Apple", listOf("b")))
+        assertEquals(listOf("2", "1"), LiveCategories.sorted(cats).map { it.first })
+    }
+
     @Test fun vegaIsACopy() {
         assertEquals(Channels.read("beIN Sport 2").key, Channels.read("beIN Sport 2 Vega").key)
     }

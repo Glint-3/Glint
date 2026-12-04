@@ -250,7 +250,8 @@ class LiveActivity : AppCompatActivity() {
         recentList = rec
         val provider = providerCats.mapNotNull { c -> inCat[c.id]?.takeIf { it.isNotEmpty() }?.let { Triple(c.id, catNames[c.id] ?: c.name, it.toList()) } }
         // Groups the provider splits by quality or server ("beIN SPORT FHD / HD / SD", "beIN Sports Vega") shown as one (owner, 27 Nov).
-        val mine = LiveCategories.merge(provider).map { (id, name, chs) -> Cat("cat:$id", name, chs) }
+        // Then A to Z (owner, 4 Dec); On now, Favourites, Recently watched and All channels stay on top.
+        val mine = LiveCategories.sorted(LiveCategories.merge(provider)).map { (id, name, chs) -> Cat("cat:$id", name, chs) }
         if (mine.isNotEmpty()) { out += Cat("header", "YOUR CATEGORIES", emptyList(), header = true); out += mine }
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "live: ${all.size} copies in ${grouped.size} channels (${all.count { !it.image.isNullOrBlank() }} with a logo), grouped in ${groupedAt - began} ms, lists made in ${android.os.SystemClock.uptimeMillis() - groupedAt} ms")
         out
