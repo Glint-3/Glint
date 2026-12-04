@@ -114,9 +114,14 @@ class SearchActivity : AppCompatActivity() {
             fun english(g: String): String? = cache.getOrPut(g) { val n = g.trim(); arabicOf[n] ?: other[n.lowercase()] ?: byLower[n.lowercase()] }
             val films = HashMap<String, LinkedHashSet<StreamItem>>()
             val series = HashMap<String, LinkedHashSet<StreamItem>>()
+            // One place per work, as the Movies and Series pages count (TV 4 Dec: Search said "Action, 5,980 movies",
+            // the Movies page 3,582: every copy of a film was counted here).
+            val works = HashSet<String>()
             for (item in lib) {
                 if (item.type == ContentType.LIVE) continue
-                val genres = facts["${item.type.name}:${item.id}"]?.genres ?: continue
+                val fact = facts["${item.type.name}:${item.id}"] ?: continue
+                if (!works.add("${item.type.name}:${fact.ref}")) continue
+                val genres = fact.genres
                 val into = if (item.type == ContentType.MOVIE) films else series
                 for (g in genres) english(g)?.let { en -> into.getOrPut(en) { LinkedHashSet() }.add(item) }
             }
@@ -989,7 +994,7 @@ class SearchActivity : AppCompatActivity() {
                 val chips = FlowRow(this)
                 f?.imdb?.takeIf { it > 0f }?.let { chips.addView(Glint.imdbChip(this, "%.1f".format(Locale.US, it)), gap()) }
                 f?.year?.takeIf { it > 0 }?.let { chips.addView(Glint.chip(this, it.toString()), gap()) }
-                f?.minutes?.takeIf { it > 0 }?.let { m -> chips.addView(Glint.chip(this, if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"), gap()) }
+                f?.minutes?.takeIf { it > 0 }?.let { m -> chips.addView(Glint.chip(this, lengthText(m)!!), gap()) }
                 f?.genres?.firstOrNull()?.let { chips.addView(Glint.chip(this, it), gap()) }
                 words.addView(chips, matchWrap().apply { topMargin = dp(10) })
                 button("Play", R.drawable.ic_g_play_fill, true) { open(item, play = true) }

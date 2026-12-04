@@ -548,7 +548,9 @@ object Versions {
         // its name: "English · French", not "English · Several languages" (the TV check, 21 Nov).
         val heard = ordered.map { c -> c to audio(c) }
         if (heard.all { it.second.isEmpty() } && ordered.all { it.lang == Lang.ORIGINAL }) return set.original
-        val all = heard.flatMap { (c, a) -> if (a.isNotEmpty()) a else listOf(labelOf(c, set.original)) }.distinct()
+        // A two-language copy ("English & French") counts as its two languages, so none is said twice
+        // ("English, English & French" on the TV, 4 Dec, reads "English, French").
+        val all = heard.flatMap { (c, a) -> if (a.isNotEmpty()) a else labelOf(c, set.original).split(" & ") }.distinct()
             .sortedBy { if (it == set.original) 0 else 1 }
         if (all.isEmpty()) return set.original
         // A copy not read yet whose name only says "several": left out when real languages are known.

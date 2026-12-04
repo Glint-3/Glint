@@ -98,9 +98,10 @@ object ContinueCard {
         return (note + ends) to item.progress.coerceAtLeast(0f)
     }
 
-    /** "1 h 4 min left" -> 64, "23 min left" -> 23; 0 when the line gives no time left. */
+    /** "1 h 4 min left" -> 64, "2 h left" -> 120, "23 min left" -> 23; 0 when the line gives no time left. */
     internal fun minutesLeft(note: String): Int {
         Regex("(\\d+) h (\\d+) min left").find(note)?.let { return it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+        Regex("(\\d+) h left").find(note)?.let { return it.groupValues[1].toInt() * 60 }
         Regex("(\\d+) min left").find(note)?.let { return it.groupValues[1].toInt() }
         return 0
     }

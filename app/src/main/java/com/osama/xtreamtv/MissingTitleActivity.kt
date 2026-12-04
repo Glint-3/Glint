@@ -429,7 +429,7 @@ class MissingTitleActivity : AppCompatActivity() {
         return listOfNotNull(
             (s?.year?.takeIf { it > 0 }?.toString() ?: item.year?.take(4)),
             if (item.type == ContentType.SERIES) seasons.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" }
-            else if (mins >= 60) "${mins / 60} h ${mins % 60} min" else if (mins > 0) "$mins min" else null,
+            else lengthText(mins, long = true),
             imdb?.let { "$it IMDb" },
         ).joinToString("  ·  ")
     }

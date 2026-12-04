@@ -538,7 +538,7 @@ class HomeHero(
     /** The name's box keeps one height, enough for two lines, whatever the name. */
     private fun fitNameBox() {}
 
-    private fun minutes(m: Int): String? = if (m <= 0) null else if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
+    private fun minutes(m: Int): String? = if (m <= 0) null else lengthText(m)!!
 
     private fun fill(c: Content) {
         TitleOpen.mark("hero words filled")
@@ -948,7 +948,10 @@ class HomeHero(
 
         // In English like the rest of the line, whatever language the provider wrote it in ("دراما": Drama).
         val genre = saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g -> runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g }
-        val facts = HeroFacts.line(item.type == ContentType.SERIES, kindSaid, saved?.year?.takeIf { it > 0 }?.toString() ?: item.year, genre, languages, extraChips, minutes(saved?.minutes ?: 0))
+        // A film being watched: its running time is never shorter than the time left the line under it says, which is
+        // read from the file itself (TV 4 Dec: "1h 45m" above "1 h 46 min left" on a film barely started).
+        val running = if (item.type == ContentType.MOVIE) maxOf(saved?.minutes ?: 0, item.note?.let { ContinueCard.minutesLeft(it) } ?: 0) else saved?.minutes ?: 0
+        val facts = HeroFacts.line(item.type == ContentType.SERIES, kindSaid, saved?.year?.takeIf { it > 0 }?.toString() ?: item.year, genre, languages, extraChips, minutes(running))
         val badge = HeroFacts.badge(quality, plainFacts)?.let { badgeOf(it) }
         val gap = dp(10)
         val dot = widthOf(word("\u00b7")) + gap * 2

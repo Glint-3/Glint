@@ -695,7 +695,7 @@ class TitleSeries(
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { leftMargin = dp(14); topMargin = dp(10) })
         val ep = eps.firstOrNull { (it.number ?: 0) == c.number }
         val mins = ep?.let { minutes(it) } ?: 0
-        val length = if (mins >= 60) "${mins / 60} h ${mins % 60} min" else if (mins > 0) "$mins min" else null
+        val length = lengthText(mins, long = true)
         when (c.mark) {
             EpisodeRow.Mark.WATCHED -> inner.addView(ImageView(activity).apply {
                 setImageResource(R.drawable.ic_g_check)

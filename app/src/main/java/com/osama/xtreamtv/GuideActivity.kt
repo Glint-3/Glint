@@ -247,7 +247,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
 
     private fun leftText(sec: Long): String {
         val m = (sec + 59) / 60
-        return if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left"
+        return if (m >= 60) lengthText(m.toInt(), long = true) + " left" else "$m min left"
     }
 
     private fun canCatchUp(item: StreamItem?, p: Guide.Programme): Boolean =

@@ -1012,7 +1012,7 @@ data class WatchEntry(
         return when {
             minutesLeft < 1 -> "Almost done"
             minutesLeft < 60 -> "$minutesLeft min left"
-            else -> "${minutesLeft / 60} h ${minutesLeft % 60} min left"
+            else -> lengthText(minutesLeft.toInt(), long = true) + " left"
         }
     }
 
@@ -1271,6 +1271,19 @@ fun formatDate(unixSeconds: Long): String =
     SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(unixSeconds * 1000))
 
 fun formatClock(unixSeconds: Long): String = Clock.fmt().format(Date(unixSeconds * 1000))
+
+/**
+ * A running time for chips: "2h", "1h 45m", "52m" (TV 4 Dec: "2h 0m" reads as a fault). [long] gives the
+ * words form: "2 h", "1 h 45 min", "52 min". Null for 0 or less.
+ */
+fun lengthText(minutes: Int, long: Boolean = false): String? {
+    if (minutes <= 0) return null
+    val h = minutes / 60
+    val m = minutes % 60
+    val hs = if (long) "$h h" else "${h}h"
+    val ms = if (long) "$m min" else "${m}m"
+    return when { h == 0 -> ms; m == 0 -> hs; else -> "$hs $ms" }
+}
 
 /**
  * b25: every clock in the app follows Settings > Look > Clock (24 hours by default, or 12 hours).

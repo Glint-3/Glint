@@ -304,7 +304,9 @@ class LiveActivity : AppCompatActivity() {
             chList.visibility = View.VISIBLE
             Glint.clearSkeleton(video)
             video.setBackgroundResource(R.drawable.bg_g_live_video)
-            findViewById<View>(R.id.live_video_badge).visibility = View.VISIBLE
+            // "LIVE" waits for the preview's first picture (onRenderedFirstFrame): TV 4 Dec, it showed over a
+            // channel's letters with no video.
+            liveBadge(player?.let { playingId != null && it.videoSize.width > 0 } == true)
         }
     }
 
@@ -722,12 +724,13 @@ class LiveActivity : AppCompatActivity() {
         }.orEmpty()
         (findViewById<View>(R.id.live_p_time).parent as View).visibility = if (now != null) View.VISIBLE else View.GONE
         facts(ch, if (now == null) item else null)
-        findViewById<TextView>(R.id.live_p_left).text = now?.let { val m = ((it.end - Guide.now()) / 60).coerceAtLeast(0); if (m >= 60) "${m / 60} h ${m % 60} min left" else if (m < 1) "Ending now" else "$m min left" }.orEmpty()
+        findViewById<TextView>(R.id.live_p_left).text = now?.let { val m = ((it.end - Guide.now()) / 60).coerceAtLeast(0); if (m >= 60) lengthText(m.toInt(), long = true) + " left" else if (m < 1) "Ending now" else "$m min left" }.orEmpty()
         setBar(findViewById(R.id.live_p_bar), findViewById(R.id.live_p_bar_fill), now)
         findViewById<TextView>(R.id.live_p_story).apply { ArabicLines.follow(this); text = Guide.story(now?.description); visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
         if (changed) {
             buttons(ch)
             bindTile(findViewById(R.id.live_video_logo), findViewById(R.id.live_video_letter), ch, item)
+            liveBadge(false)
             findViewById<View>(R.id.live_video_logo).let { if (it.visibility == View.VISIBLE) it.alpha = 1f }
             stopVideo(release = false)
             coming(ch)
@@ -893,9 +896,13 @@ class LiveActivity : AppCompatActivity() {
      */
     private fun stopVideo(release: Boolean) {
         playingId = null
+        liveBadge(false)
         findViewById<View>(R.id.live_video_note)?.visibility = View.GONE
         player?.let { if (release) { it.release(); player = null; playerView?.player = null } else { it.stop(); it.clearMediaItems() } }
     }
+
+    /** The preview's "LIVE" badge: only while its video is showing. */
+    private fun liveBadge(on: Boolean) { findViewById<View>(R.id.live_video_badge)?.visibility = if (on) View.VISIBLE else View.INVISIBLE }
 
     private fun createPlayer(): ExoPlayer {
         val http = PlaybackTuning.http(connectTimeoutMs = 2_000, readTimeoutMs = 6_000)
@@ -916,6 +923,7 @@ class LiveActivity : AppCompatActivity() {
                         // The picture is there: the logo or letters drawn while it loaded step aside.
                         findViewById<View>(R.id.live_video_logo)?.visibility = View.INVISIBLE
                         findViewById<View>(R.id.live_video_letter)?.visibility = View.INVISIBLE
+                        if (loadingRows == null) liveBadge(true)
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "live preview: error ${error.errorCodeName}")
@@ -927,6 +935,7 @@ class LiveActivity : AppCompatActivity() {
                             return
                         }
                         playingId = null
+                        liveBadge(false)
                         findViewById<TextView>(R.id.live_video_note)?.apply { text = "Preview not available"; visibility = View.VISIBLE }
                     }
                 })

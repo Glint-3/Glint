@@ -767,7 +767,7 @@ class PlayerActivity : AppCompatActivity() {
             // TMDB's still first, as on the title page.
             stillUrl(t)?.let { playCard.picture(it) }
             val real = EpisodeRow.realName(t.name) ?: EpisodeRow.realName(next.title)
-            playCard.words(real?.let { "${t.number}  ·  $it" }, if (t.minutes >= 60) "${t.minutes / 60} h ${t.minutes % 60} min" else if (t.minutes > 0) "${t.minutes} min" else null)
+            playCard.words(real?.let { "${t.number}  ·  $it" }, lengthText(t.minutes, long = true))
         }
     }
 
@@ -2754,7 +2754,7 @@ class PlayerActivity : AppCompatActivity() {
         val p = player ?: return
         val minutes = (p.duration.takeIf { it > 0 } ?: return) / 60_000
         filmFactsShown = true
-        val length = if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+        val length = lengthText(minutes.toInt(), long = true) ?: return
         val item = titleItem()
         lifecycleScope.launch {
             val saved = item?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Ratings.db.saved(Ratings.keyOf(it.type, it.ratingId ?: it.id)) }.getOrNull() } }

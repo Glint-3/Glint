@@ -346,7 +346,7 @@ class TitleActivity : AppCompatActivity() {
     /** "2 h 18 min left", "40 min left". */
     private fun leftText(ms: Long): String {
         val m = (ms / 60_000).coerceAtLeast(1)
-        return if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left"
+        return if (m >= 60) lengthText(m.toInt(), long = true) + " left" else "$m min left"
     }
 
     // The Continue button is plain, like Play (owner, 21 Nov late: the fill inside it read as a smudge).
@@ -1390,7 +1390,11 @@ class TitleActivity : AppCompatActivity() {
         val have = series?.takeIf { it.loaded }?.lastSeason
         val further = if (have == null) null else x.seasons.filter { it.number > have }.minByOrNull { it.number }
         val status = EpisodeRow.statusLine(airAt, now)
+        // The next episode is of a season the playlist does not have (TV 4 Dec, Dexter: Resurrection: "New episode
+        // Sunday" beside "1 season" read as if season 1 went on, while season 2 was five episodes in).
+        val beyond = x.next?.takeIf { have != null && it.season > have }
         when {
+            beyond != null -> chips += EpisodeRow.notHereYet(beyond.season, beyond.episode, status) to 5
             status != null -> chips += status to 0
             further != null -> chips += (if (further.airYear > 0) "Season ${further.number}  ·  ${further.airYear}" else "Season ${further.number} announced") to 5
             // m8: complete, with the year it ended (its last season's year).
@@ -1608,7 +1612,7 @@ class TitleActivity : AppCompatActivity() {
         return listOfNotNull(
             (s?.year?.takeIf { it > 0 }?.toString() ?: item.year?.takeIf { it.isNotBlank() }),
             if (isSeries) (if (seasons == 1) "1 season" else if (seasons > 1) "$seasons seasons" else null)
-            else if (mins >= 60) "${mins / 60} h ${mins % 60} min" else if (mins > 0) "$mins min" else null,
+            else lengthText(mins, long = true),
             Ratings.known(item.type, item.ratingId ?: item.id)?.imdb?.let { "$it IMDb" },
         ).joinToString("  ·  ")
     }

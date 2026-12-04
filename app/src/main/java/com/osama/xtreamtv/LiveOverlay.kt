@@ -206,7 +206,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
                 append(words)
             }
             val m = ((on.end - Guide.now()) / 60).coerceAtLeast(0)
-            left.text = if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left"
+            left.text = if (m >= 60) lengthText(m.toInt(), long = true) + " left" else "$m min left"
             bar.visibility = View.VISIBLE
             val frac = ((Guide.now() - on.start).toFloat() / (on.end - on.start).coerceAtLeast(1)).coerceIn(0f, 1f)
             bar.post { fill.layoutParams.width = (bar.width * frac).toInt(); fill.requestLayout() }

@@ -499,15 +499,25 @@ class HomeActivity : AppCompatActivity() {
         val (viewId, key, place) = leftOn ?: return
         val view = findViewById<View?>(viewId) ?: return
         // The screen becomes visible just after it comes back: wait for it (up to about 2 s).
-        if (!view.isShown || !hasWindowFocus()) {
+        if (!hasWindowFocus()) {
             if (tries < 20) window.decorView.postDelayed({ restoreHighlight(tries + 1) }, 100) else leftOn = null
+            return
+        }
+        // Its row has gone (TV 4 Dec: a film from "New since your last visit", played, moved to Continue watching and
+        // the highlight fell on the Movies tab): the same title in the row it is in now, else the top row's first card.
+        if (!view.isShown) {
+            if (tries < 8) { window.decorView.postDelayed({ restoreHighlight(tries + 1) }, 100); return }
+            leftOn = null
+            landElsewhere(key)
             return
         }
         val row = view as? RecyclerView
         if (row == null) { if (!view.hasFocus()) view.requestFocus(); leftOn = null; return }
         val adapter = row.adapter as? ItemAdapter ?: return
-        if (adapter.itemCount == 0) { if (tries < 20) row.postDelayed({ restoreHighlight(tries + 1) }, 100) else leftOn = null; return }
-        val at = adapter.items.indexOfFirst { "${it.type.name}:${it.id}" == key }.takeIf { it >= 0 } ?: place.coerceIn(0, adapter.itemCount - 1)
+        if (adapter.itemCount == 0) { if (tries < 20) row.postDelayed({ restoreHighlight(tries + 1) }, 100) else { leftOn = null; landElsewhere(key) }; return }
+        val own = adapter.items.indexOfFirst { "${it.type.name}:${it.id}" == key }
+        if (own < 0 && key != null && landElsewhere(key, only = true)) { leftOn = null; return }
+        val at = own.takeIf { it >= 0 } ?: place.coerceIn(0, adapter.itemCount - 1)
         val card = row.layoutManager?.findViewByPosition(at)
         if (card != null) {
             if (!card.hasFocus()) card.requestFocus()
@@ -2005,6 +2015,27 @@ class HomeActivity : AppCompatActivity() {
     private fun shownRows(): List<RecyclerView> {
         val column = findViewById<android.view.ViewGroup>(R.id.home_rows)
         return (0 until column.childCount).mapNotNull { column.getChildAt(it) as? RecyclerView }.filter { it.visibility == View.VISIBLE && (it.adapter?.itemCount ?: 0) > 0 }
+    }
+
+    /**
+     * Back on Home with the title's row gone or the title moved: the same title in whichever row shows it now
+     * (a Continue card's id is "movie_<id>"), else the first card of the top row. [only]: the title or nothing.
+     */
+    private fun landElsewhere(key: String?, only: Boolean = false): Boolean {
+        val id = key?.substringAfter(':')
+        val type = key?.substringBefore(':')
+        fun same(it: StreamItem) = id != null && it.type.name == type && (it.id == id || it.id.substringAfter('_') == id || id.substringAfter('_') == it.id)
+        for (row in shownRows()) {
+            val at = (row.adapter as? ItemAdapter)?.items?.indexOfFirst(::same)?.takeIf { it >= 0 } ?: continue
+            row.scrollToPosition(at)
+            row.post { (row.layoutManager?.findViewByPosition(at))?.requestFocus() }
+            return true
+        }
+        if (only) return false
+        val first = shownRows().firstOrNull() ?: return false
+        first.scrollToPosition(0)
+        first.post { (first.layoutManager?.findViewByPosition(0) ?: first.getChildAt(0))?.requestFocus() }
+        return true
     }
 
     /** Nothing in progress: the hero takes the first title of the first row. */

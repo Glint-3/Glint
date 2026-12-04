@@ -146,6 +146,15 @@ object EpisodeRow {
         return "New episode " + f.format(java.util.Date(airAt))
     }
 
+    /**
+     * A season TMDB has that the playlist does not yet: "Season 2 on now  ·  not in your playlist yet" once it has
+     * begun, "Season 2 starts Sunday  ·  not in your playlist yet" before its first episode ([status]: statusLine's words).
+     */
+    fun notHereYet(season: Int, nextEpisode: Int, status: String?): String {
+        val start = status?.removePrefix("New episode ")?.takeIf { nextEpisode <= 1 && it != status }
+        return (if (start != null) "Season $season starts $start" else "Season $season on now") + "  ·  not in your playlist yet"
+    }
+
     /** A picture card's title with its number: "9 · Nervous Breakdown"; "Episode 9" stays as it is. */
     fun numbered(number: Int, title: String): String = if (title == "Episode $number") title else "$number  ·  $title"
 

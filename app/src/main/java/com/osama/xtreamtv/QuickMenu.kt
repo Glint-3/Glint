@@ -283,7 +283,11 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         panel.removeAllViews()
         val label = activity.resources.getDimension(R.dimen.g_text_label)
         // Everything being watched, the last one first: Left and Right on the card choose among them.
-        resumeEntries = (prefs.continueWatching(ContentType.MOVIE) + prefs.continueWatching(ContentType.SERIES)).sortedByDescending { it.updated }.take(12)
+        // One per film or series, as Home's row groups them (TV 4 Dec: "1 of 4" beside a row of 3 cards: two copies of
+        // one title were counted twice). The library is asked only once it is in memory (this runs on the screen's thread).
+        val watching = (prefs.continueWatching(ContentType.MOVIE) + prefs.continueWatching(ContentType.SERIES)).sortedByDescending { it.updated }
+        val names = HashMap<String, Pair<String, Int?>>()
+        resumeEntries = ContinueRow.onePerWork(watching) { ContinueRow.workOf(it, Ratings.loaded, names) }.map { it.shown }.take(12)
         resumeAt = 0
         var resumeCard: View? = null
         if (resumeEntries.isNotEmpty()) {

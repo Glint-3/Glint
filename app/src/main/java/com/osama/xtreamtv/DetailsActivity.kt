@@ -455,7 +455,7 @@ class DetailsActivity : AppCompatActivity() {
         val year = Regex("^(19|20)\\d{2}$")
         val fills = ArrayList<String>()
         if (baseMeta.none { year.matches(it) } && e.year > 1900) fills += e.year.toString()
-        if (isMovie && baseMeta.none { it.contains(" min") } && e.runtime > 0) fills += if (e.runtime >= 60) "${e.runtime / 60} h ${e.runtime % 60} min" else "${e.runtime} min"
+        if (isMovie && baseMeta.none { it.contains(" min") } && e.runtime > 0) fills += lengthText(e.runtime, long = true)!!
         if (baseMeta.none { !year.matches(it) && !it.contains(" min") } && e.genres.isNotEmpty()) fills += e.genres.take(3).joinToString(" / ")
         val badges = listOfNotNull(e.certification?.takeIf { it.length <= 8 }, RatingsExtras.awardBadge(e.awards))
         setMeta(baseMeta + fills + badges)
@@ -1073,7 +1073,7 @@ class DetailsActivity : AppCompatActivity() {
     }
 
     private fun minutesText(minutes: Int): String? =
-        if (minutes <= 0) null else if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+        if (minutes <= 0) null else lengthText(minutes, long = true)!!
 
     private fun updateResumeButton() {
         val pos = prefs.position(movieKey())
@@ -1294,7 +1294,7 @@ class DetailsActivity : AppCompatActivity() {
     private fun durationText(text: String): String {
         val ms = parseLength(text) ?: return text
         val minutes = ms / 60_000
-        return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+        return lengthText(minutes.toInt(), long = true) ?: text
     }
 
     private fun parseLength(text: String?): Long? {

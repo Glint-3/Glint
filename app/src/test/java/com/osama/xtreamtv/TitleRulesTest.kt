@@ -96,6 +96,26 @@ class TitleRulesTest {
         assertNull(EpisodeRow.statusLine(air, air + 2 * day))
     }
 
+    @Test fun `running times say whole hours plainly`() {
+        // TV 4 Dec: "2h 0m" on Street Fighter.
+        assertEquals("2h", lengthText(120))
+        assertEquals("1h 45m", lengthText(105))
+        assertEquals("52m", lengthText(52))
+        assertEquals("2 h", lengthText(120, long = true))
+        assertEquals("1 h 5 min", lengthText(65, long = true))
+        assertNull(lengthText(0))
+        // The time left read back from a card's line, whole hours too.
+        assertEquals(120, ContinueCard.minutesLeft("2 h left"))
+        assertEquals(64, ContinueCard.minutesLeft("1 h 4 min left"))
+    }
+
+    @Test fun `a season the playlist does not have yet`() {
+        // TV 4 Dec, Dexter: Resurrection: season 2 five episodes in, the playlist with season 1 only.
+        assertEquals("Season 2 on now  ·  not in your playlist yet", EpisodeRow.notHereYet(2, 6, "New episode Sunday"))
+        assertEquals("Season 2 starts Sunday  ·  not in your playlist yet", EpisodeRow.notHereYet(2, 1, "New episode Sunday"))
+        assertEquals("Season 2 on now  ·  not in your playlist yet", EpisodeRow.notHereYet(2, 1, null))
+    }
+
     @Test fun `an episode's number with its name`() {
         assertEquals("9  \u00b7  Nervous Breakdown", EpisodeRow.numbered(9, "Nervous Breakdown"))
         assertEquals("Episode 9", EpisodeRow.numbered(9, "Episode 9"))
