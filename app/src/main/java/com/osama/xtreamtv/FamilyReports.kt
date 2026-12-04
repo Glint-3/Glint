@@ -210,9 +210,11 @@ object FamilyReports {
             when {
                 status == 200 -> countSent()
                 status == 429 -> { countSent(full = true); kept += item }
-                status == 0 || status >= 500 -> kept += item
                 status == 410 -> { LibraryUpdate.removedByFamily(app); kept.clear(); break }
-                else -> Diag.log("family", "a problem report was refused (answer $status)")   // 400, 413, 403: never again
+                // Not this format, too big, family full: never again.
+                status == 400 || status == 413 || status == 403 -> Diag.log("family", "a problem report was refused (answer $status)")
+                // No answer, a server fault, or a keeper without this address yet (404/405, 4 Dec): kept, tried again later.
+                else -> kept += item
             }
         }
         saveQueue(kept)
