@@ -325,6 +325,7 @@ class HomeIdle(
      */
     private fun driftPicture() {
         if (art.drawable == null) return
+        HomeHero.stopDrift()   // pp8: the hero's calm drift gives way to this one
         drift?.cancel()
         rows.animate().cancel()
         rows.animate().translationY(rowsDown()).setStartDelay(0).setDuration(GlintMotion.DRIFT_ROWS)
@@ -334,8 +335,8 @@ class HomeIdle(
         val pan = art.width * 0.04f
         drift = ObjectAnimator.ofPropertyValuesHolder(
             art,
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f),
-            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, art.scaleX, 1.12f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, art.scaleY, 1.12f),
             android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, -pan),
         ).apply {
             duration = DRIFT_MS
@@ -486,7 +487,7 @@ class HomeIdle(
         val showOn = f.findViewWithTag<ImageView>(if (slideAt % 2 == 0) "a" else "b")
         val hide = f.findViewWithTag<ImageView>(if (slideAt % 2 == 0) "b" else "a")
         val now = Date()
-        f.findViewWithTag<TextView>("time").text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        f.findViewWithTag<TextView>("time").text = Clock.fmt().format(now)
         f.findViewWithTag<TextView>("date").text = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now)
         f.findViewWithTag<View>("veil").animate().alpha(if (night) 0.55f else 0f).setDuration(GlintMotion.FRAME_NIGHT).start()
         // Night: the clock moves a little with every picture, so nothing sits in one place for hours.

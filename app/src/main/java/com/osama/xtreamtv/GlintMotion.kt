@@ -159,6 +159,9 @@ object GlintMotion {
     // QuickMenu
     const val MENU_SCRIM_IN = 220L   // the page dims behind the quick menu
     const val MENU_IN = 320L   // the quick menu slides in
+    const val MENU_LINE_IN = 240L   // pp8: each line of the quick menu fades in after the one above
+    const val MENU_LINE_STEP = 35L   // this far apart
+    const val MENU_LINE_DP = 14f   // sliding in this far from the right
     const val MENU_OUT = 180L   // and out
     const val MENU_BAR_WAIT = 300L   // its progress line waits, then fills
     // SearchActivity
@@ -183,6 +186,8 @@ object GlintMotion {
     const val LOGO_GLIDE = 800L   // the start logo travels to its place
     // HomeIdle
     const val DRIFT = 40_000L   // the moving picture, one way
+    const val HERO_DRIFT = 36_000L   // pp8: Home's picture grows this slowly to HERO_DRIFT_SCALE and back (Moving backdrop on)
+    const val HERO_DRIFT_SCALE = 1.06f
     const val FRAME_IN = 2_200L   // the picture frame comes
     // PageFade
     const val TAB_CHANGE = 340L   // one page of the top bar into another

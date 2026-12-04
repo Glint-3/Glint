@@ -1,6 +1,7 @@
 package com.osama.xtreamtv
 
 import android.content.Context
+import kotlinx.coroutines.launch
 
 /**
  * The one place the title page asks for its data (step 4 foundations, 2026-11-18): trailers and
@@ -32,13 +33,13 @@ object TitlePageData {
     /** Off the screen's thread: the library is read and written here (code review, 21 Nov). */
     suspend fun extras(context: Context, item: StreamItem): TitleExtras.Extras? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { extrasOff(context, item) }
 
-    private suspend fun extrasOff(context: Context, item: StreamItem): TitleExtras.Extras? {
+    private suspend fun extrasOff(context: Context, item: StreamItem, priority: Jobs.Priority = Jobs.Priority.ON_SCREEN): TitleExtras.Extras? {
         val ref = refOf(item) ?: return null
         val kept = known(item)
         if (kept != null && TitleExtras.fresh(kept, System.currentTimeMillis())) return kept
         val asked = if (!Tmdb.usable) null else kotlinx.coroutines.withTimeoutOrNull(TMDB_WAIT_MS) {
             try {
-                Jobs.run("tmdb extras", Jobs.Priority.ON_SCREEN, Jobs.Service.TMDB) {
+                Jobs.run("tmdb extras", priority, Jobs.Service.TMDB) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tmdb.extras(item.type, ref, arabic(item)) }
                 }
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
@@ -56,6 +57,29 @@ object TitlePageData {
         memory.put(ref, found)
         return found
     }
+
+    private var warming: kotlinx.coroutines.Job? = null
+
+    /**
+     * b26 "prepare on highlight": when the highlight rests on a title in Home or Movies/Series, its page's
+     * data (trailers, seasons, next episode) is fetched behind, so OK opens a full page at once. Only after a
+     * longer rest than the hero's own, one title at a time (a new rest cancels the last), at the queue's
+     * lowest priority, and never when what is kept is still fresh.
+     */
+    fun warm(context: Context, item: StreamItem, scope: kotlinx.coroutines.CoroutineScope) {
+        warming?.cancel()
+        warming = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(WARM_AFTER_MS)
+            if (refOf(item) == null) return@launch
+            val kept = known(item)
+            if (kept != null && TitleExtras.fresh(kept, System.currentTimeMillis())) return@launch
+            runCatching { extrasOff(context.applicationContext, item, Jobs.Priority.REST) }
+            if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintWarm", "title page prepared on highlight")
+        }
+    }
+
+    /** The rest before a highlighted title's page is prepared (the hero waits less: it only shows a picture). */
+    private const val WARM_AFTER_MS = 900L
 
     /** How long a keyed TV waits for TMDB before the family library's page answers (main's review, 27 Nov). */
     private const val TMDB_WAIT_MS = 4_000L

@@ -216,6 +216,14 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         // It slides in from the side it lives on.
         panel.translationX = dp(48).toFloat()
         panel.animate().translationX(0f).setDuration(GlintMotion.MENU_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        // pp8 (to try on the TV): the lines follow one by one, top to bottom. Full look only; a key moves on at once
+        // (only the look waits, the highlight is already there).
+        if (!Look.isLightDevice(activity)) for (i in 0 until panel.childCount) panel.getChildAt(i).apply {
+            alpha = 0f
+            translationX = dp(GlintMotion.MENU_LINE_DP.toInt()).toFloat()
+            animate().alpha(1f).translationX(0f).setStartDelay(i * GlintMotion.MENU_LINE_STEP)
+                .setDuration(GlintMotion.MENU_LINE_IN).setInterpolator(GlintMotion.SETTLE).start()
+        }
         GlintSound.muted = false
     }
 

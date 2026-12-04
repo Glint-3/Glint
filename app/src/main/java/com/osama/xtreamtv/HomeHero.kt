@@ -48,6 +48,13 @@ class HomeHero(
     )
 
     companion object {
+        /**
+         * pp8 (to try on the TV, kept only if smooth): with Settings > Look > Moving backdrop on, Home's picture
+         * grows very slowly and back, like a calm camera. One at a time; the idle preview stops it for its own drift.
+         */
+        private var drift: android.animation.ObjectAnimator? = null
+        fun stopDrift() { drift?.cancel(); drift = null }
+
         /** Copies whose quality the provider was asked for while the app runs (asked once each). */
         private val qualityAsked: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
         /** The hero rests this long on a film before its copies' quality is asked from the provider. */
@@ -245,6 +252,8 @@ class HomeHero(
 
     private fun change(c: Content) {
         changeAt = android.os.SystemClock.uptimeMillis()
+        // b26: the page behind this title is prepared while the highlight rests on it (Home, Movies and Series).
+        if (activity is HomeActivity || activity is CatalogActivity) TitlePageData.warm(activity, c.item, activity.lifecycleScope)
         // The picture starts at once (it takes longest); the words fade beside it.
         if (pictureFor !== c) showPicture(c)
         if (shown == null || info.alpha < 0.05f) { info.animate().cancel(); info.alpha = 0f; fill(c); return }
@@ -307,6 +316,7 @@ class HomeHero(
             if (c.item.type != ContentType.LIVE) shade.visibility = View.VISIBLE
             fadeTo(d, 1f, if (glide) GLIDE_MS else FADE_MS)
             fitShade(d, sharp)
+            if (sharp) startDrift()
             if (info.alpha < 1f && pendingFill == null && shown === c) { art.removeCallbacks(wordsAlone); fadeInInfo() }
         } else {
             // Waiting for the words: the sharp picture beats a blurred poster waiting.
@@ -316,6 +326,35 @@ class HomeHero(
             heldSharp = sharp
         }
     }
+
+    /** pp8: the slow drift of Home's picture (see [drift]); runs on across title changes, stops when the page is left. */
+    private fun startDrift() {
+        if (activity !is HomeActivity || drift?.isRunning == true) return
+        if (!Prefs(activity).movingBackground || Look.isLightDevice(activity)) return
+        if (art.width == 0) return
+        art.pivotX = art.width * 0.7f
+        art.pivotY = art.height * 0.4f
+        drift = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+            art,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, art.scaleX, GlintMotion.HERO_DRIFT_SCALE),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, art.scaleY, GlintMotion.HERO_DRIFT_SCALE),
+        ).apply {
+            duration = GlintMotion.HERO_DRIFT
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            start()
+        }
+        if (!driftWatched) {
+            driftWatched = true
+            activity.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) drift?.pause()
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) drift?.resume()
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) stopDrift()
+            })
+        }
+    }
+    private var driftWatched = false
 
     private var heldSharp = false
     /** The sharp picture on screen (for [handOff]). */

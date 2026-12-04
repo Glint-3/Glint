@@ -625,8 +625,14 @@ object Diag {
 
     private object Screens : Application.ActivityLifecycleCallbacks {
         private var frames: Choreographer.FrameCallback? = null
+        private const val KEY_ANSWER_MS = 100L
         private var slowFrames = 0
         private var worstFrame = 0L
+        // b26: every key press answers within 0.1 s. A key waits here until the next frame is drawn.
+        @Volatile private var keyWaitingSince = 0L
+        private var keyCount = 0
+        private var slowKeys = 0
+        private var worstKey = 0L
         private var previous = ""
         private var loadingSince = 0L
         private var loadingLong = false
@@ -685,7 +691,7 @@ object Diag {
                     }
                     // A key can pass through here more than once (windows inside windows): count it once.
                     val id = event.downTime * 31 + event.eventTime * 7 + event.keyCode * 3 + event.repeatCount
-                    if (event.action == KeyEvent.ACTION_DOWN) lastKeyAt = SystemClock.uptimeMillis()
+                    if (event.action == KeyEvent.ACTION_DOWN) { lastKeyAt = SystemClock.uptimeMillis(); if (keyWaitingSince == 0L) keyWaitingSince = event.eventTime }
                     if (enabled && event.action == KeyEvent.ACTION_DOWN && id != lastKeyId) {
                         lastKeyId = id
                         // A held OK on a card: did anything happen (a message, a question, another screen)?
@@ -769,6 +775,17 @@ object Diag {
                         }
                     }
                     last = now
+                    // b26: the frame after a key press is its answer; over 100 ms counts as slow.
+                    val asked = keyWaitingSince
+                    if (asked != 0L) {
+                        keyWaitingSince = 0L
+                        val answer = SystemClock.uptimeMillis() - asked
+                        if (answer in 0..4999) {
+                            keyCount++
+                            if (answer > KEY_ANSWER_MS) { slowKeys++; worstKey = maxOf(worstKey, answer) }
+                            if (BuildConfig.GLINT_TEST && answer > KEY_ANSWER_MS) android.util.Log.i("GlintKey", "key answered in $answer ms")
+                        }
+                    }
                     // Every 2 s: is a loading circle up, and for how long.
                     val ms = now / 1_000_000
                     if (ms >= nextScan) {
@@ -811,6 +828,8 @@ object Diag {
             remember()
             frames = null
             if (slowFrames > 0) log("smooth", "$screen: $slowFrames stutters (worst $worstFrame ms)")
+            if (slowKeys > 0) log("smooth", "$screen: $slowKeys of $keyCount key presses answered after 0.1 s (worst $worstKey ms)")
+            keyCount = 0; slowKeys = 0; worstKey = 0
             if (postersFailed > 0) log("ui", "$postersFailed posters failed to load on $screen (" + posterReasons.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.value} ${it.key}" } + ")")
             posterReasons.clear()
             if (loadingLong) log("ui", "$screen showed the loading circle for ${(SystemClock.elapsedRealtime() - loadingSince) / 1000} s")
