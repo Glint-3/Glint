@@ -88,12 +88,14 @@ object GuideMatch {
         else -> region
     }
 
+    private val LEADING_AL = Regex("^(al|el)(?=[a-z])")
+
     /** The looser form of a key: filler words out, the rest glued ("al jazeera" = "aljazeera"), a leading "al"/"el" dropped. */
     fun compact(key: String): String {
         val words = key.split(' ').filter { it.isNotEmpty() && it !in DROP }.map { SAME_WORD[it] ?: it }
         var s = if (words.isNotEmpty()) words.joinToString("") else key.replace(" ", "")
         s = s.replace("plus", "+")
-        s = s.replace(Regex("^(al|el)(?=[a-z])"), "")
+        s = s.replace(LEADING_AL, "")
         return s
     }
 
@@ -293,8 +295,8 @@ object GuideMatch {
         // with the same programmes: Indian and Pakistani channels, and those the same everywhere. Other countries stay
         // apart (Turkish NTV, Canadian CBC, French beIN are other channels), and so do other endings ("NickJr.ro").
         // Never with Arabic titles ("ar: France 24" is not the French France 24), never a name too short to tell ("one").
-        if (e.regionFromId && theirs == "AR" && e.arabicTitles != true && compact(o.key).length >= 4 &&
-            (o.region == "IN" || o.region == "PK" || EVERYWHERE.containsMatchIn(o.key))) return true
+        if (e.regionFromId && theirs == "AR" && e.arabicTitles != true &&
+            (o.region == "IN" || o.region == "PK" || EVERYWHERE.containsMatchIn(o.key)) && compact(o.key).length >= 4) return true
         // Same everywhere: only a clear language difference stops it (Arabic beIN is not English beIN).
         if (EVERYWHERE.containsMatchIn(o.key)) return !(isLanguage(o.region) && isLanguage(e.region))
         return false

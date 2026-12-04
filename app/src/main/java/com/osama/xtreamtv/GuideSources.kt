@@ -345,7 +345,10 @@ object GuideSources {
                 onChannel = { ch -> if (links == null) theirs.add(GuideMatch.Theirs(index, ch.id, ch.names)) },
                 onProgramme = { p ->
                     // The channels come first in a guide file: link them once, at the first programme.
-                    val l = links ?: GuideMatch.match(ours, theirs, arabic).also { links = it }
+                    val l = links ?: run {
+                        val t0 = android.os.SystemClock.uptimeMillis()
+                        GuideMatch.match(ours, theirs, arabic).also { links = it; log("address ${index + 1}: matched in ${android.os.SystemClock.uptimeMillis() - t0} ms") }
+                    }
                     perChannel.merge(p.channel, 1, Int::plus)
                     val key = "$index|${p.channel}"
                     if (key !in l && key !in fixedKeys) return@read
