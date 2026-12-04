@@ -1002,37 +1002,45 @@ class TitleActivity : AppCompatActivity() {
             val told = if (!BuildConfig.DEBUG) null else withContext(Dispatchers.IO) {
                 runCatching { Runtime.getRuntime().exec(arrayOf("getprop", "debug.glint.scores")).inputStream.bufferedReader().readText().trim().split('|').takeIf { it.size == 3 } }.getOrNull()
             }
-            val awards = told?.get(2) ?: withContext(Dispatchers.IO) { runCatching { RatingsExtras.forTitle(item.type, item.ratingId ?: item.id)?.awards }.getOrNull() }
-            val s = Ratings.known(item.type, item.ratingId ?: item.id)
-            val line = android.text.SpannableStringBuilder()
-            fun number(text: String, color: Int) {
-                val at = line.length
-                line.append(text)
-                line.setSpan(android.text.style.ForegroundColorSpan(color), at, line.length, 0)
-                line.setSpan(android.text.style.AbsoluteSizeSpan(30, true), at, line.length, 0)
+            // The scores are known at once; the awards are read from the library and come a little later
+            // (TV build 227: 1.2 s behind the page's other reading, and the opening waited for them).
+            fun fill(awards: String?, late: Boolean = false) {
+                val s = Ratings.known(item.type, item.ratingId ?: item.id)
+                val line = android.text.SpannableStringBuilder()
+                fun number(text: String, color: Int) {
+                    val at = line.length
+                    line.append(text)
+                    line.setSpan(android.text.style.ForegroundColorSpan(color), at, line.length, 0)
+                    line.setSpan(android.text.style.AbsoluteSizeSpan(30, true), at, line.length, 0)
+                }
+                fun word(text: String, color: Int = 0xB3FFFFFF.toInt()) {
+                    val at = line.length
+                    line.append(text)
+                    line.setSpan(android.text.style.ForegroundColorSpan(color), at, line.length, 0)
+                    line.setSpan(android.text.style.AbsoluteSizeSpan(16, true), at, line.length, 0)
+                }
+                (told?.get(0)?.ifEmpty { null } ?: s?.imdb)?.let { number(it, 0xFFF5C518.toInt()); word(" IMDb") }
+                (told?.get(1)?.ifEmpty { null } ?: s?.tomatoes)?.let { if (line.isNotEmpty()) word("      "); number("$it%", 0xFFFA5B4B.toInt()); word(" critics") }
+                // The biggest prize in its champagne pill, only when there is one (approved 2 Dec).
+                val prize = TitleRows.awardPill(awards)
+                val box = findViewById<android.widget.FrameLayout>(R.id.title_award)
+                box.removeAllViews()
+                if (prize != null) box.addView(Glint.awardChip(this@TitleActivity, prize))
+                box.visibility = if (prize != null) View.VISIBLE else View.GONE
+                if (late && prize != null) { box.alpha = 0f; box.animate().alpha(1f).setDuration(GlintMotion.TITLE_WORDS_MOVE).start() }
+                val view = findViewById<TextView>(R.id.title_scores)
+                scoresText = line.takeIf { it.isNotEmpty() }
+                hasScores = scoresText != null || prize != null
+                view.text = line
+                view.visibility = if (scoresText != null) View.VISIBLE else View.GONE
+                findViewById<View>(R.id.title_scores_row).visibility = if (hasScores && !folded) View.VISIBLE else View.GONE
+                TitleOpen.mark("scores in")
+                arrival?.ready("scores")
             }
-            fun word(text: String, color: Int = 0xB3FFFFFF.toInt()) {
-                val at = line.length
-                line.append(text)
-                line.setSpan(android.text.style.ForegroundColorSpan(color), at, line.length, 0)
-                line.setSpan(android.text.style.AbsoluteSizeSpan(16, true), at, line.length, 0)
-            }
-            (told?.get(0)?.ifEmpty { null } ?: s?.imdb)?.let { number(it, 0xFFF5C518.toInt()); word(" IMDb") }
-            (told?.get(1)?.ifEmpty { null } ?: s?.tomatoes)?.let { if (line.isNotEmpty()) word("      "); number("$it%", 0xFFFA5B4B.toInt()); word(" critics") }
-            // The biggest prize in its champagne pill, only when there is one (approved 2 Dec).
-            val prize = TitleRows.awardPill(awards)
-            val box = findViewById<android.widget.FrameLayout>(R.id.title_award)
-            box.removeAllViews()
-            if (prize != null) box.addView(Glint.awardChip(this@TitleActivity, prize))
-            box.visibility = if (prize != null) View.VISIBLE else View.GONE
-            val view = findViewById<TextView>(R.id.title_scores)
-            scoresText = line.takeIf { it.isNotEmpty() }
-            hasScores = scoresText != null || prize != null
-            view.text = line
-            view.visibility = if (scoresText != null) View.VISIBLE else View.GONE
-            findViewById<View>(R.id.title_scores_row).visibility = if (hasScores && !folded) View.VISIBLE else View.GONE
-            TitleOpen.mark("scores in")
-            arrival?.ready("scores")
+            fill(told?.get(2))
+            if (told != null) return@launch
+            val awards = withContext(Dispatchers.IO) { runCatching { RatingsExtras.forTitle(item.type, item.ratingId ?: item.id)?.awards }.getOrNull() }
+            if (awards != null && !isDestroyed) fill(awards, late = true)
         }
     }
 
