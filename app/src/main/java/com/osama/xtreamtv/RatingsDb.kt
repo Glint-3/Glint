@@ -1366,6 +1366,11 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
 
     // ---- Version 10: the title page's data ----
 
+    /** A series' status as TMDB says it ("Ended", "Canceled", "Returning Series"), from the library; null when not known. */
+    fun workStatus(ref: String): String? = runCatching {
+        readableDatabase.rawQuery("SELECT status FROM works WHERE ref = ?", arrayOf(ref)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
+
     fun extras(ref: String): Pair<String, Long>? = readableDatabase.rawQuery("SELECT data, at FROM extras WHERE ref = ?", arrayOf(ref)).use { c ->
         if (c.moveToFirst()) unpack(c, 0) to c.getLong(1) else null
     }

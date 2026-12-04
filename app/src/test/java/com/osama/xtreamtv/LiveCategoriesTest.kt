@@ -37,6 +37,18 @@ class LiveCategoriesTest {
         assertEquals(listOf("2", "1"), LiveCategories.sorted(cats).map { it.first })
     }
 
+    @Test fun categoryNamesWithoutCodes() {
+        fun shown(raw: String) = LiveCategories.shownName(raw) { CategoryMap.read(it, ContentType.LIVE).name }
+        assertEquals("Africa Dstv", shown("AF| DSTV"))
+        assertEquals("Albania Films", shown("AL| ALBANIA FILMS"))
+        assertEquals("UK Sports", shown("UK| SPORTS"))
+        assertEquals("United Kingdom", shown("UK| UNITED KINGDOM"))
+        assertEquals("Greece TV", shown("GR| GREECETV"))
+        assertEquals("Canada French", shown("CAN| CANADA | FRENCH"))
+        assertEquals("Shahid TV", shown("AR| SHAHID TV"))
+        assertEquals("Alkass", shown("ALKASS SD&HD&FHD"))
+    }
+
     @Test fun vegaIsACopy() {
         assertEquals(Channels.read("beIN Sport 2").key, Channels.read("beIN Sport 2 Vega").key)
     }

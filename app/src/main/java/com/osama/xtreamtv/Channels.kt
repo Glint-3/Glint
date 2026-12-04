@@ -184,6 +184,25 @@ object Channels {
         tag("OM", "OMAN")
         tag("BH", "BAH", "BAHRAIN")
         tag("EXYU", "EX-YU", "YU")
+        // Seen in the owner's playlist (4 Dec): "Ps| Nablus Live", "Ye| ...", "Ly| ...", "Ro: CNBC", "Hu: ...", "Mx: ...".
+        tag("PS", "PAL", "PALESTINE")
+        tag("YE", "YEM", "YEMEN")
+        tag("LY", "LBY", "LIBYA")
+        put("ARB", "AR")
+        tag("RO", "ROU", "ROMANIA")
+        tag("HU", "HUN", "HUNGARY")
+        tag("IL", "ISR", "ISRAEL")
+        tag("MX", "MEX", "MEXICO")
+        tag("CZ", "CZE", "CZECH")
+        tag("CO", "COL", "COLOMBIA")
+        tag("UA", "UKR", "UKRAINE")
+        tag("BA", "BIH", "BOSNIA")
+        tag("MK", "MKD", "MACEDONIA")
+        tag("AM", "ARM", "ARMENIA")
+        tag("AZ", "AZE", "AZERBAIJAN")
+        tag("BG", "BUL", "BU", "BULGARIA")
+        tag("AF", "AFRICA")
+        tag("AG", "ARG", "ARGENTINA")
     }
     // A code written in the middle or at the end with no sign around it: only these, only in capitals
     // ("AL JAZEERA", "NO SIGNAL" and "IN" are words of a name, not countries).
@@ -204,7 +223,12 @@ object Channels {
     private val LETTER_DIGIT = Regex("(?<=\\p{L})(?=\\p{N})|(?<=\\p{N})(?=\\p{L})")
     private val LEADING_ZEROS = Regex("(?<![\\p{N}])0+(?=\\d)")
 
-    private val SHORT_MARK = Regex("[A-Z]{1,2}")
+    // A provider's own mark in front, not a country: one or two short words ("L", "Local", "Christ", "Kids", "VIP", "Ptt").
+    private val SHORT_MARK = Regex("""[\p{L}][\p{L}\p{N}&'.-]{0,9}(?: [\p{L}][\p{L}\p{N}&'.-]{0,9})?""")
+    private val HAS_LETTER = Regex("""\p{L}""")
+    private val MARKS = Regex("""\p{M}""")
+    // A smiley a provider puts at the end ("Arg: TELEMAX :)", 4 Dec).
+    private val SMILEY = Regex("""\s*[:;]-?[)(D]\s*$""")
 
     private fun regionOf(word: String): String? = REGIONS[word.uppercase()] ?: REGIONS[word]
 
@@ -237,21 +261,23 @@ object Channels {
         var timeshift = 0
         TIMESHIFT.find(s)?.let { m -> timeshift = m.groupValues[1].toInt(); s = s.removeRange(m.range) }
         s = EMPTY_BRACKETS.replace(s, " ")
+        s = SMILEY.replace(s, "")
 
         // Labels in front (at most three: "001 | AR | beIN AR: ..."), numbering, labels at the end.
         repeat(3) {
             s = NUMBERING.replace(s, "")
             val m = FRONT_LABEL.find(s) ?: return@repeat
-            val label = m.groupValues[2]
+            // A stray accent inside a code ("Eُg|", 4 Dec) is not part of it.
+            val label = m.groupValues[2].replace(MARKS, "")
             val rest = s.substring(m.range.last + 1)
             // The label is a country ("AR"), or a few words with a country in capitals ("beIN AR").
             val words = WORD.findAll(label).map { it.value }.toList()
             val code = regionOf(label.trim()) ?: words.takeIf { it.size in 2..3 }?.firstNotNullOfOrNull { w -> if (w == w.uppercase() && w in BARE) REGIONS[w] else null }
             if (rest.isBlank()) return@repeat
-            // A provider's own short mark ("L: Roya", owner 4 Dec: no guide because "l roya" never met "roya"):
-            // one or two capitals before ":" or "|" go too, saying no country.
+            // A provider's own mark ("L: Roya", "Local: ...", "Christ: ...", "Kids | VIP: ...", owner 4 Dec: no guide
+            // because "l roya" never met "roya"): one or two short words before ":" or "|" go too, saying no country.
             if (code == null) {
-                if (SHORT_MARK.matches(label.trim()) && m.groupValues[3].trim().let { it == ":" || it == "|" }) { s = rest; return@repeat }
+                if (SHORT_MARK.matches(label.trim()) && (HAS_LETTER.containsMatchIn(rest) || label.trim().length <= 3) && m.groupValues[3].trim().let { it == ":" || it == "|" }) s = rest
                 return@repeat
             }
             if (region == null) region = code

@@ -42,6 +42,57 @@ object LiveCategories {
         return groups.values.map { (id, name, set) -> Triple(id, name, set.toList()) }
     }
 
+    /** A country code in front and the country's name in words, with the stems that already say it in a name. */
+    private class Country(val word: String?, vararg val stems: String)
+
+    private val COUNTRIES: Map<String, Country> = mapOf(
+        "AR" to Country(null), "ARB" to Country(null), "ARA" to Country(null),
+        "AE" to Country(null), "AF" to Country("Africa", "afric"), "AL" to Country("Albania", "alban"), "AM" to Country("Armenia", "armen"),
+        "BE" to Country("Belgium", "belg"), "BS" to Country("Bosnia", "bosn"), "BA" to Country("Bosnia", "bosn"),
+        "CA" to Country("Canada", "canad"), "CAN" to Country("Canada", "canad"), "CZ" to Country("Czech", "czech", "cz ", "slovak"),
+        "DE" to Country("Germany", "germ", "deutsch"), "DK" to Country("Denmark", "denm", "danish"), "ES" to Country("Spain", "spain", "spanish", "espa"),
+        "FR" to Country("France", "fran", "french"), "GR" to Country("Greece", "greec", "greek"), "HR" to Country("Croatia", "croat"),
+        "IL" to Country("Israel", "israel"), "IT" to Country("Italy", "ital"), "IN" to Country("India", "india", "hindi"),
+        "MK" to Country("Macedonia", "maced"), "NL" to Country("Netherlands", "netherl", "dutch", "holland"), "NO" to Country("Norway", "norw"),
+        "PL" to Country("Poland", "pola", "polsk"), "PT" to Country("Portugal", "portug"), "RO" to Country("Romania", "roman"),
+        "RU" to Country("Russia", "russ"), "SR" to Country("Serbia", "serb"), "RS" to Country("Serbia", "serb"),
+        "SW" to Country("Switzerland", "switz", "swiss"), "CH" to Country("Switzerland", "switz", "swiss"), "SE" to Country("Sweden", "swed"),
+        "TR" to Country("Turkey", "turk"), "UA" to Country("Ukraine", "ukrain"), "UK" to Country("UK", "uk ", "united kingdom", "british", "england"),
+        "US" to Country("USA", "usa", "united states", "america"), "USA" to Country("USA", "usa", "united states", "america"),
+        "KU" to Country("Kurdish", "kurd"), "IR" to Country("Iran", "iran", "persian"), "PK" to Country("Pakistan", "pakist"),
+        "EXYU" to Country("Ex-Yu", "yu"),
+    )
+    private val FRONT_CODE = Regex("""^\s*\|?\s*([A-Za-z]{2,4})\s*\|\s*""")
+    private val GLUED_TV = Regex("""(?<=\p{L}{3})(TV)\b""")
+    private val SIGNS = Regex("""[\p{So}\p{Sk}\p{Cs}]+""")
+
+    /**
+     * A Live TV category's name as shown (owner, 4 Dec: "AF Africa TV", "AL Albania Films", "UK| SPORTS"
+     * read "Sports"): the provider's code in front goes; when the rest does not say the country, the
+     * country's name comes back as a word ("AF| DSTV" -> "Africa DSTV", "UK| SPORTS" -> "UK SPORTS");
+     * further "|" become spaces, quality words go. [read] writes the result as a name (capitals, signs).
+     */
+    fun shownName(raw: String, read: (String) -> String): String {
+        var s = SIGNS.replace(raw, " ").trim()
+        var word: String? = null
+        FRONT_CODE.find(s)?.let { m ->
+            val code = m.groupValues[1].uppercase()
+            val rest = s.substring(m.range.last + 1)
+            if (rest.isNotBlank()) {
+                val c = COUNTRIES[code]
+                val low = " " + rest.lowercase() + " "
+                if (c?.word != null && c.stems.none { low.contains(it) || low.contains(" $it") }) word = c.word
+                s = rest
+            }
+        }
+        s = s.replace('|', ' ')
+        s = GLUED_TV.replace(s, " TV")
+        s = cleanName(s)
+        val named = runCatching { read(s) }.getOrNull()?.takeIf { it.isNotBlank() } ?: s
+        val out = cleanName(named)
+        return if (word != null) "$word $out" else out
+    }
+
     private val PIECES = Regex("""\d+|\D+""")
 
     /**

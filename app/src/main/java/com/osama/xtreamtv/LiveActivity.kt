@@ -219,10 +219,19 @@ class LiveActivity : AppCompatActivity() {
         // Grouped behind the screen at start and kept (LiveChannels): ready at once on most visits.
         val grouped = LiveChannels.grouped(prefs.activeId.orEmpty(), all)
         val groupedAt = android.os.SystemClock.uptimeMillis()
-        // Test builds: names still showing a quality word ("beIN Sport SD 1", 4 Dec on the TV), raw, odd letters spelled out.
-        if (BuildConfig.GLINT_TEST) grouped.asSequence().filter { Regex("""(?i)\b(sd|hd|fhd)\b""").containsMatchIn(it.name) }.take(10).forEach { ch ->
-            val raw = ch.copies.joinToString(" | ") { c -> (byId[c.id]?.name ?: "?").map { k -> if (k.code in 32..126) "$k" else "<U+%04X>".format(k.code) }.joinToString("") }
-            android.util.Log.i("GlintData", "live name kept a quality word: [${ch.name}] key [${ch.key}] from [$raw]")
+        // Test builds: every channel's provider names beside the name and key made from them, and whether it has a
+        // programme now (owner, 4 Dec: "Ps|", "L:" and more left in names; read to improve the name rules). A file on
+        // the TV only, for adb; never sent anywhere.
+        if (BuildConfig.GLINT_TEST) runCatching {
+            val now = runCatching { guide.onNow() }.getOrDefault(emptySet())
+            java.io.File(getExternalFilesDir(null), "live_names.tsv").bufferedWriter().use { w ->
+                w.write("shown\tkey\tregion\tguide\tprovider names\n")
+                for (ch in grouped) {
+                    val raw = ch.copies.joinToString(" || ") { c -> byId[c.id]?.name ?: "?" }
+                    w.write("${ch.name}\t${ch.key}\t${ch.region ?: ""}\t${if (ch.guideId in now) "yes" else ""}\t$raw\n")
+                }
+            }
+            android.util.Log.i("GlintData", "live names written: ${grouped.size}")
         }
         // By the channel's own key ("c:" + key, as WorkKeys.channelOf writes it): no name is read again
         // here (reading 9,000 names one after another took 9 s on the TV after a restart).
@@ -246,12 +255,16 @@ class LiveActivity : AppCompatActivity() {
             for (id in ids) inCat.getOrPut(id) { ArrayList() }.add(ch)
         }
         // The provider's names written as names (fd10: signs, codes and capitals off).
-        catNames = providerCats.associate { c -> c.id to (runCatching { CategoryMap.read(c.name, ContentType.LIVE).name }.getOrNull()?.takeIf { it.isNotBlank() } ?: c.name) }
+        // The provider's codes in front go, the country stays as a word when the name needs it (owner, 4 Dec: "AF Africa TV").
+        catNames = providerCats.associate { c -> c.id to LiveCategories.shownName(c.name) { CategoryMap.read(it, ContentType.LIVE).name } }
+        if (BuildConfig.GLINT_TEST) runCatching {
+            java.io.File(getExternalFilesDir(null), "live_cats.tsv").bufferedWriter().use { w -> for (c in providerCats) w.write("${c.name}\t${catNames[c.id]}\n") }
+        }
         recentList = rec
         val provider = providerCats.mapNotNull { c -> inCat[c.id]?.takeIf { it.isNotEmpty() }?.let { Triple(c.id, catNames[c.id] ?: c.name, it.toList()) } }
         // Groups the provider splits by quality or server ("beIN SPORT FHD / HD / SD", "beIN Sports Vega") shown as one (owner, 27 Nov).
         // Then A to Z (owner, 4 Dec); On now, Favourites, Recently watched and All channels stay on top.
-        val mine = LiveCategories.sorted(LiveCategories.merge(provider)).map { (id, name, chs) -> Cat("cat:$id", name, chs) }
+        val mine = pinnedFirst(LiveCategories.sorted(LiveCategories.merge(provider)).map { (id, name, chs) -> Cat("cat:$id", name, chs) })
         if (mine.isNotEmpty()) { out += Cat("header", "YOUR CATEGORIES", emptyList(), header = true); out += mine }
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "live: ${all.size} copies in ${grouped.size} channels (${all.count { !it.image.isNullOrBlank() }} with a logo), grouped in ${groupedAt - began} ms, lists made in ${android.os.SystemClock.uptimeMillis() - groupedAt} ms")
         out
@@ -426,6 +439,35 @@ class LiveActivity : AppCompatActivity() {
         findViewById<View>(R.id.live_preview).visibility = View.VISIBLE
     }
 
+    // ---- Pinned categories (owner, 4 Dec: "hold OK on categories shall pin the category at the top like the
+    // movies and series categories"): the pinned ones lead "Your categories", the first pinned first. ----
+
+    private fun pinnedIds(): List<String> = prefs.pinnedCategories(ContentType.LIVE)
+
+    /** [mine] with the pinned categories first (in pin order), the rest A to Z. */
+    private fun pinnedFirst(mine: List<Cat>): List<Cat> {
+        val pins = pinnedIds()
+        val at = pins.withIndex().associate { "cat:" + it.value to it.index }
+        val rest = mine.filter { it.key !in at }
+        val order = LiveCategories.aToZ(rest.map { it.name })
+        return mine.filter { it.key in at }.sortedBy { at[it.key] } + order.map { rest[it] }
+    }
+
+    private fun togglePin(cat: Cat) {
+        val id = cat.key.removePrefix("cat:")
+        val pins = pinnedIds()
+        val now = if (id in pins) pins - id else pins + id
+        prefs.setPinnedCategories(ContentType.LIVE, now)
+        showToast(this, "\u200E" + (if (id in now) "Pinned: ${cat.name}" else "Unpinned: ${cat.name}"), android.widget.Toast.LENGTH_SHORT, name = cat.name)
+        val head = cats.indexOfFirst { it.header }
+        if (head < 0) return
+        cats = cats.take(head + 1) + pinnedFirst(cats.drop(head + 1))
+        catList.adapter?.notifyDataSetChanged()
+        val i = cats.indexOf(cat)
+        catList.scrollToPosition(i)
+        catList.post { catList.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+    }
+
     private inner class CatAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         init { setHasStableIds(true) }
         override fun getItemId(position: Int) = cats[position].key.hashCode().toLong()
@@ -473,6 +515,13 @@ class LiveActivity : AppCompatActivity() {
             count.text = if (cat.header || cat.key == ON_NOW) "" else "%,d".format(cat.channels.size)
             row.isActivated = cat === shown
             if (cat.header) return
+            // The only mark in the list: a pin beside what was pinned (as on Movies and Series).
+            val pinned = cat.key.startsWith("cat:") && cat.key.removePrefix("cat:") in pinnedIds()
+            val d = resources.displayMetrics.density
+            name.setCompoundDrawables(null, null, if (!pinned) null else androidx.core.content.ContextCompat.getDrawable(this@LiveActivity, R.drawable.ic_g_pin)?.mutate()
+                ?.apply { setBounds(0, 0, (12 * d).toInt(), (12 * d).toInt()); setTint(0xB3FFFFFF.toInt()) }, null)
+            name.compoundDrawablePadding = (6 * d).toInt()
+            row.setOnLongClickListener { if (cat.key.startsWith("cat:")) { togglePin(cat); true } else false }
             row.setOnFocusChangeListener { _, has ->
                 if (!has) return@setOnFocusChangeListener
                 pendingCat = cat

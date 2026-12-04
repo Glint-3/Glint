@@ -68,7 +68,7 @@ object GuideMatch {
     /** Channels that are the same programme everywhere: no country check (a language check still applies). */
     private val EVERYWHERE = Regex("jazeera|bbc world|\\bdw\\b|cnn international|france 24|euronews|bloomberg|trt world|\\brt\\b|arabiya|mbc|rotana|i24|hurra|sky news arabia|asharq|araby|mayadeen|iqraa|resalah|fashion tv|mezzo")
 
-    private val ARAB = setOf("AR", "KSA", "UAE", "EG", "MA", "DZ", "TN", "LB", "IQ", "KW", "QA", "JO", "SY", "OM", "BH")
+    private val ARAB = setOf("AR", "KSA", "UAE", "EG", "MA", "DZ", "TN", "LB", "IQ", "KW", "QA", "JO", "SY", "OM", "BH", "PS", "YE", "LY")
     private val ENGLISH = setOf("EN", "UK", "US", "CA", "AU")
 
     /** A guide id's last part as a country: "MBC1.ae" is Arabic, "BBCOne.uk" British; ".net", ".com", ".tv" say nothing. */

@@ -107,29 +107,41 @@ object NewEpisodes {
         }
         for (s in prefs.favorites(ContentType.SERIES)) mine.putIfAbsent(s.id, s.name to s.image)
         val found = ArrayList<Fresh>()
+        // One card per series: two entries of one work (an English and a French copy) are one series
+        // (owner, 4 Dec: Game of Thrones and Chernobyl each twice on Home).
+        val refs = Taste.refs(pl)
+        val works = HashSet<String>()
         for ((sid, info) in mine.entries.take(MAX_SERIES)) {
+            val work = refs?.refOf?.get("${ContentType.SERIES.name}:$sid")
+            if (work != null && !works.add(work)) continue
+            // A series that has ended has no new episodes (owner, 4 Dec): what the provider adds to it is an upload.
+            if (work != null && Ratings.db.workStatus(work).let { it == "Ended" || it == "Canceled" }) continue
             // Background work: it waits for the screen at the provider's door (ProviderGate).
             val series = runCatching { kotlinx.coroutines.withContext(ProviderGate.Background) { api.seriesInfo(sid) } }.getOrNull() ?: continue
             WorkKeys.rememberEpisodes(sid, series.seasons)
-            val episodes = series.seasons.values.flatten()
+            // Each episode once, known by its season and number, not by the provider's id: a provider that
+            // uploads a series again gives every episode a new id (owner, 4 Dec: "299 new episodes" of a
+            // series with 73), and a series listing each episode in two languages has it twice.
+            val episodes = series.seasons.values.flatten().distinctBy { place(it) }
             if (episodes.isEmpty()) continue
             val key = "${pl}_$sid"
-            val knownRaw = st.getString("known_$key", null)
+            val knownRaw = st.getString("known2_$key", null)
             val known = knownRaw?.split(',')?.toHashSet()
-            val first = runCatching { JSONObject(st.getString("first_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())
+            val first = runCatching { JSONObject(st.getString("first2_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())
             val before = first.keys().asSequence().associateWith { first.optLong(it) }
-            val after = firstSeen(episodes.map { it.id to it.added }, known, before, now)
+            val after = reupload(firstSeen(episodes.map { place(it) to it.added }, known, before, now), before, episodes.associate { place(it) to it.season })
             for (k in before.keys) if (k !in after) first.remove(k)
             for ((k, at) in after) first.put(k, at)
-            st.edit().putString("known_$key", episodes.joinToString(",") { it.id }).putString("first_$key", first.toString()).apply()
-            val fresh = episodes.filter { first.has(it.id) && !prefs.isWatched("ep_${it.id}") && prefs.position("ep_${it.id}") <= 0 }
+            st.edit().putString("known2_$key", episodes.joinToString(",") { place(it) }).putString("first2_$key", first.toString())
+                .remove("known_$key").remove("first_$key").apply()
+            val fresh = episodes.filter { first.has(place(it)) && !prefs.isWatched("ep_${it.id}") && prefs.position("ep_${it.id}") <= 0 }
             if (fresh.isEmpty()) continue
             // OK plays the oldest new episode, and the card stays until every new one is seen (review
             // 24 Nov, approved: "2 new episodes" played the newest and skipped the one before it).
             val inOrder = fresh.sortedWith(compareBy<Episode>({ it.season }, { it.number ?: 0 }))
             val oldest = inOrder.first()
             found += Fresh(sid, info.first, series.cover ?: info.second, oldest.id, oldest.ext, oldest.season, oldest.number, oldest.title,
-                fresh.size, fresh.maxOf { first.optLong(it.id) }, inOrder.map { Ep(it.id, it.ext, it.season, it.number, it.title) })
+                fresh.size, fresh.maxOf { first.optLong(place(it)) }, inOrder.map { Ep(it.id, it.ext, it.season, it.number, it.title) })
         }
         found.sortByDescending { it.since }
         val a = JSONArray()
@@ -154,6 +166,23 @@ object NewEpisodes {
         }
         // Forget what is old.
         return out.filterValues { now - it <= KEEP_DAYS * 86_400_000L }
+    }
+
+    /** An episode's place in its series: "s1e2" (its id when it has no number). */
+    private fun place(e: Episode): String = e.number?.let { "s${e.season}e$it" } ?: e.id
+
+    /**
+     * Newly noted episodes in more than one season at once are the provider uploading the series again,
+     * not new episodes (a real new season comes as one season): they are not new; so is more than half the series at once. [found] is [firstSeen]'s
+     * answer, [before] what was noted until now, [seasonOf] each episode's season.
+     */
+    internal fun reupload(found: Map<String, Long>, before: Map<String, Long>, seasonOf: Map<String, Int>): Map<String, Long> {
+        // More than half of the whole series new at once is an upload too (owner, 4 Dec: "72 new episodes" of
+        // a series with 73, all in one list): nothing of it is new, also what an earlier look noted.
+        if (found.size > 3 && found.size * 2 > seasonOf.size) return emptyMap()
+        val added = found.keys - before.keys
+        val seasons = added.mapNotNull { seasonOf[it] }.toSet()
+        return if (seasons.size > 1) found - added else found
     }
 
     /** "New today", "New yesterday", "New this week", else the day. */

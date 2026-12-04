@@ -31,6 +31,13 @@ class GuideMatchTest {
         assertEquals(Channels.read("Roya TV").key, Channels.read("L: Roya TV").key)
         assertEquals(null, Channels.read("L: Roya").region)
         assertEquals("AR", Channels.read("AR: Roya").region)            // a country label still says the country
+        // More of the owner's marks (4 Dec): gone from the name; a country one still says the country.
+        assertEquals(Channels.read("Family Box Info").key, Channels.read("Local: Family Box Info 4K").key)
+        assertEquals(Channels.read("Cartoon Network").key, Channels.read("Kids | VIP: Cartoon Network HD").key)
+        assertEquals("PS", Channels.read("Ps| Nablus Live").region)
+        assertEquals("nablus live", Channels.read("Ps| Nablus Live").key)
+        assertEquals(Channels.read("7+").key, Channels.read("Sw: 7+ FHD").key)
+        assertEquals("TELEMAX", Channels.read("Arg: TELEMAX :)").name)
         val theirs = listOf(GuideMatch.Theirs(1, "RoyaTV.jo", listOf("Roya TV HD")), GuideMatch.Theirs(1, "JordanSport.jo", listOf("Jordan Sport HD")))
         val r = ours("L: Roya"); val j = ours("L: Jordan Sports")
         val m = GuideMatch.match(listOf(r, j), theirs)
