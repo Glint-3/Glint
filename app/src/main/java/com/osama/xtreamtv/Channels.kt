@@ -204,6 +204,8 @@ object Channels {
     private val LETTER_DIGIT = Regex("(?<=\\p{L})(?=\\p{N})|(?<=\\p{N})(?=\\p{L})")
     private val LEADING_ZEROS = Regex("(?<![\\p{N}])0+(?=\\d)")
 
+    private val SHORT_MARK = Regex("[A-Z]{1,2}")
+
     private fun regionOf(word: String): String? = REGIONS[word.uppercase()] ?: REGIONS[word]
 
     private fun readNow(original: String): Facts {
@@ -245,7 +247,13 @@ object Channels {
             // The label is a country ("AR"), or a few words with a country in capitals ("beIN AR").
             val words = WORD.findAll(label).map { it.value }.toList()
             val code = regionOf(label.trim()) ?: words.takeIf { it.size in 2..3 }?.firstNotNullOfOrNull { w -> if (w == w.uppercase() && w in BARE) REGIONS[w] else null }
-            if (code == null || rest.isBlank()) return@repeat
+            if (rest.isBlank()) return@repeat
+            // A provider's own short mark ("L: Roya", owner 4 Dec: no guide because "l roya" never met "roya"):
+            // one or two capitals before ":" or "|" go too, saying no country.
+            if (code == null) {
+                if (SHORT_MARK.matches(label.trim()) && m.groupValues[3].trim().let { it == ":" || it == "|" }) { s = rest; return@repeat }
+                return@repeat
+            }
             if (region == null) region = code
             s = rest
         }
