@@ -23,6 +23,7 @@ object PageFade {
     private const val FADE_MS = GlintMotion.TAB_CHANGE
     /** The longest the picture of the page before waits for a quiet moment. */
     private const val LATEST_MS = 450L
+    private const val STILL_LATEST_MS = 200L
     /** A picture older than this is not shown: the page it was taken for never came. */
     private const val FRESH_MS = 2500L
 
@@ -153,6 +154,8 @@ object PageFade {
         fun lift() {
             if (started) return
             started = true
+            TitleOpen.mark("cover lifts")
+            if (!held) TitleOpen.endMarks()
             slideMarker(activity, content, fromTab, tab)
             over.pivotX = over.width / 2f
             over.pivotY = over.height * 0.35f
@@ -165,7 +168,14 @@ object PageFade {
             over.postDelayed({ lift() }, GlintMotion.TITLE_WAIT_MAX)
             return { over.post { lift() } }
         }
-        over.postDelayed({ lift() }, LATEST_MS)
+        // A title page closing onto Home (still): Home is the page under it already, so it waits less.
+        over.postDelayed({ lift() }, if (still) STILL_LATEST_MS else LATEST_MS)
+        // A title page closing onto Home (still): Home's returning work waits for the fade, so the
+        // picture lifts on Home's first frame.
+        if (still) {
+            android.view.Choreographer.getInstance().postFrameCallback { over.post { lift() } }
+            return { over.post { lift() } }
+        }
         // Two frames drawn, then the first quiet moment of the screen's thread.
         android.view.Choreographer.getInstance().postFrameCallback {
             android.view.Choreographer.getInstance().postFrameCallback {

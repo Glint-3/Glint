@@ -139,18 +139,27 @@ object TitleOpen {
         up(rows, GlintMotion.TITLE_ROWS_WAIT, GlintMotion.TITLE_ROWS_IN)
     }
 
-    /** Back on the title page: the buttons and rows sink away, then the page closes onto Home. */
-    fun leave(activity: Activity, parts: List<View>) {
-        for (v in parts) {
-            v.animate().cancel()
-            v.animate().alpha(0f).translationY(dp(v, GlintMotion.TITLE_RISE_DP)).setStartDelay(0).setDuration(GlintMotion.TITLE_BACK_OUT).setInterpolator(GlintMotion.SOFT).withLayer().start()
+    /**
+     * Back on the title page: the page as it is is kept as a picture at once and the page closes;
+     * Home comes up under the picture, which fades off (TV build 223, owner 4 Dec: Back took too
+     * long, about 0.33 s before Home even started: the parts sank first, then the picture was taken).
+     */
+    fun leave(activity: Activity, @Suppress("UNUSED_PARAMETER") parts: List<View>) {
+        okAt = android.os.SystemClock.uptimeMillis()
+        mark("Back")
+        returning = true
+        PageFade.leave(activity, still = true) {
+            if (activity.isFinishing) return@leave
+            mark("page's picture taken, closing")
+            activity.finish()
+            @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
         }
-        parts.firstOrNull()?.postDelayed({
-            if (activity.isFinishing) return@postDelayed
-            PageFade.leave(activity, still = true) {
-                activity.finish()
-                @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
-            }
-        }, GlintMotion.TITLE_BACK_OUT) ?: activity.finish()
     }
+
+    /** A title page closed onto Home: Home's returning work waits for the fade. */
+    private var returning = false
+    fun takeReturning(): Boolean { val r = returning; returning = false; return r }
+
+    /** The end of a measured step (test builds): later marks belong to nothing. */
+    fun endMarks() { okAt = 0L }
 }

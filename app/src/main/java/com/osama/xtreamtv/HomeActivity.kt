@@ -386,6 +386,7 @@ class HomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Back on Home from a page it opened: Home comes up out of the dark it left in (PageFade).
+        TitleOpen.mark("Home resumes")
         PageFade.arrive(this, R.id.tile_home)
         TitleOpen.rowsBack(findViewById(R.id.home_rows))
         if (::hero.isInitialized) hero.resume()
@@ -412,6 +413,15 @@ class HomeActivity : AppCompatActivity() {
             recreate()
             return
         }
+        window.decorView.post { restoreHighlight() }
+        // Back from a title page (t16, TV build 224): Home's returning work waits until its picture
+        // of the page has faded off (it held the screen's worker about 0.3 s and the picture stood still).
+        if (TitleOpen.takeReturning()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) resumeWork() }, GlintMotion.TITLE_COVER_OUT + 120)
+        else resumeWork()
+    }
+
+    /** Home's returning work: rows, suggestions, new lists and episodes, scores, the account. */
+    private fun resumeWork() {
         clock.removeCallbacks(clockTicker)
         clockTicker.run()
         findViewById<View?>(R.id.featured)?.let { b ->
@@ -433,7 +443,6 @@ class HomeActivity : AppCompatActivity() {
         // Scores found while away (a title's page, pre-fill) show on the cards already there.
         scoresRowByRow(listOf(newAdapter, recentAdapter, recentSeriesAdapter, topRatedAdapter, topSeriesAdapter).filter { it.itemCount > 0 })
         // Pre-fill: once 20 s after opening (if nothing is pressed), then each idle minute.
-        window.decorView.post { restoreHighlight() }
         lastKeyAt = android.os.SystemClock.uptimeMillis() - 40_000
         window.decorView.removeCallbacks(prefillCheck)
         window.decorView.postDelayed(prefillCheck, 20_000)
