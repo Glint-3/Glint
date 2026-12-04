@@ -133,7 +133,8 @@ object Channels {
     private val PLUS = Regex("\\+")
     // Quality marks glued to a number ("SPORTS2FHD", "1Xtra HD720"; 27 Nov).
     private val GLUED_BEFORE = Regex("""(?i)(?<=\d)(?=(?:fhd|uhd|hd|sd)(?!\p{L}))""")
-    private val GLUED_AFTER = Regex("""(?i)(?<!\p{L})(?:fhd|uhd|hd|sd)(?=\d{3,4}(?!\d))""")
+    // Also before a channel number ("beIN Sport SD1", 4 Dec on the TV: SD and HD copies were two channels).
+    private val GLUED_AFTER = Regex("""(?i)(?<!\p{L})(?:fhd|uhd|hd|sd)(?=\d{1,4}(?!\d))""")
     // Tags that mostly mean another commentary language of the same channel name (beIN's French and English feeds).
     private val LANGUAGE_FEEDS = setOf("FR", "EN", "TR", "DE", "ES", "IT", "PT", "NL", "RU")
     // "beIN Sport 1 Q": a lone Q after the number is a copy mark ("Canal Q" stays).

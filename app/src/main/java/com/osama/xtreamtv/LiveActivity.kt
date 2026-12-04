@@ -219,6 +219,11 @@ class LiveActivity : AppCompatActivity() {
         // Grouped behind the screen at start and kept (LiveChannels): ready at once on most visits.
         val grouped = LiveChannels.grouped(prefs.activeId.orEmpty(), all)
         val groupedAt = android.os.SystemClock.uptimeMillis()
+        // Test builds: names still showing a quality word ("beIN Sport SD 1", 4 Dec on the TV), raw, odd letters spelled out.
+        if (BuildConfig.GLINT_TEST) grouped.asSequence().filter { Regex("""(?i)\b(sd|hd|fhd)\b""").containsMatchIn(it.name) }.take(10).forEach { ch ->
+            val raw = ch.copies.joinToString(" | ") { c -> (byId[c.id]?.name ?: "?").map { k -> if (k.code in 32..126) "$k" else "<U+%04X>".format(k.code) }.joinToString("") }
+            android.util.Log.i("GlintData", "live name kept a quality word: [${ch.name}] key [${ch.key}] from [$raw]")
+        }
         // By the channel's own key ("c:" + key, as WorkKeys.channelOf writes it): no name is read again
         // here (reading 9,000 names one after another took 9 s on the TV after a restart).
         val fav = grouped.filter(::isFavourite)

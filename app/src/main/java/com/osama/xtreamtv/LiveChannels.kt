@@ -20,7 +20,8 @@ import java.io.File
 object LiveChannels {
 
     // 3: "Vega" read as a server label (27 Nov): saved groupings made before are made again.
-    private const val FORMAT = 4   // 4: tagged and untagged copies apart, glued quality marks, clean names (27 Nov)
+    // 5: a quality mark glued to a channel number ("SD1", 4 Dec): saved groupings are made again.
+    private const val FORMAT = 5   // 4: tagged and untagged copies apart, glued quality marks, clean names (27 Nov)
     private const val WARM_AFTER_MS = 4_000L
 
     private var app: Context? = null

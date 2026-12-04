@@ -36,6 +36,11 @@ class LiveCategoriesTest {
     @Test fun gluedQualityMarksAreCopies() {
         assertEquals(Channels.read("beIN SPORTS 1Xtra").key, Channels.read("beIN SPORTS 1Xtra HD720").key)
         assertEquals(Channels.read("KSA SPORTS 2").key, Channels.read("KSA SPORTS2FHD").key)
+        // A mark glued in front of the channel number (4 Dec, the owner's TV): one channel, the name without it.
+        assertEquals(Channels.read("beIN Sport HD 1").key, Channels.read("beIN Sport SD1").key)
+        assertEquals("beIN Sport 1", Channels.read("beIN Sport SD1").name)
+        assertEquals(480, Channels.read("beIN Sport SD1").height)
+        assertEquals("beIN Xtra 1", Channels.read("beIN Xtra SD1").name)
         assertEquals(Channels.read("beIN Sport 1").key, Channels.read("beIN Sport 1 Q").key)
         assertEquals("canal q", Channels.read("Canal Q").key)
     }
