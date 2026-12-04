@@ -87,6 +87,7 @@ class PlaylistsActivity : AppCompatActivity() {
         // Only a check's own start keeps What's new quiet (30 Nov, set first: the quick start below returns early; the mark stayed for the whole run, so a normal open after a check showed nothing).
         WhatsNew.underTest = BuildConfig.GLINT_TEST && intent.getBooleanExtra("glint_open_active", false)
         // Storage windows check (4 Dec): Home offers a made-up update from the computer's test server.
+        if (BuildConfig.GLINT_TEST && intent.getBooleanExtra("glint_names_rebuild", false)) Thread { runCatching { Ratings.db.rebuildNamesForTests = true } }.start()
         if (BuildConfig.GLINT_TEST) intent.getStringExtra("glint_update_test")?.let { Updates.testOffer = Triple(it, intent.getLongExtra("glint_update_bytes", 0L), intent.getLongExtra("glint_update_need_mb", 0L)) }
         // Back from the TV's launcher with the app already open (it started some other way: an installer,
         // an update, another app): Android starts this screen on top. Step aside, back to the open page.

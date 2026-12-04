@@ -124,6 +124,7 @@ object StorageUse {
                     "poster_clue rows" to "SELECT count(*) FROM poster_clue",
                     "poster_clue rows of titles here" to "SELECT count(*) FROM poster_clue WHERE ref IN (SELECT ref FROM titles)",
                     "names_fts rows" to "SELECT count(*) FROM names_fts",
+                    "names_fts rows expected" to "SELECT count(*) FROM name_clue WHERE ref IN (SELECT ref FROM names_fts_refs)",
                     "extras rows" to "SELECT count(*) FROM extras",
                     "extras rows of titles here" to "SELECT count(*) FROM extras WHERE ref IN (SELECT ref FROM titles)",
                     "extras KB of titles here" to "SELECT coalesce(sum(length(data)),0)/1024 FROM extras WHERE ref IN (SELECT ref FROM titles)",

@@ -642,40 +642,73 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun syncNameSearch(): Long {
         val db = writableDatabase
         val t0 = android.os.SystemClock.elapsedRealtime()
-        val mine = db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() }
-        var added = 0
-        db.beginTransaction()
-        try {
-            if (!mine) {
-                // Dropped, not emptied: removing 990,000 rows one by one from a word index takes minutes.
+        val mine = !(BuildConfig.GLINT_TEST && rebuildNamesForTests).also { rebuildNamesForTests = false } &&
+            db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() }
+        if (!mine) {
+            // Dropped, not emptied (removing 990,000 rows one by one takes minutes), in one short step. Marked at once:
+            // a rebuild cut off (Glint closed) goes on from where it was, the works already done are listed.
+            db.beginTransaction()
+            try {
                 db.execSQL("DROP TABLE IF EXISTS names_fts")
                 db.execSQL("CREATE VIRTUAL TABLE names_fts USING fts4(name, ref, notindexed=ref, prefix=\"2,3\")")
                 db.execSQL("DROP TABLE IF EXISTS names_fts_refs")
-            }
-            db.execSQL("CREATE TABLE IF NOT EXISTS names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
-            db.execSQL("CREATE TEMP TABLE IF NOT EXISTS names_fts_new (ref TEXT PRIMARY KEY) WITHOUT ROWID")
-            db.execSQL("DELETE FROM names_fts_new")
-            db.execSQL("INSERT OR IGNORE INTO names_fts_new SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)")
-            added = db.rawQuery("SELECT count(*) FROM names_fts_new", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-            if (added > 0) {
-                db.execSQL("INSERT INTO names_fts (name, ref) SELECT substr(k, instr(k, '|') + 1), ref FROM name_clue WHERE ref IN (SELECT ref FROM names_fts_new)")
-                db.execSQL("INSERT OR IGNORE INTO names_fts_refs SELECT ref FROM names_fts_new")
-            }
-            if (!mine) {
-                // The index in one piece (smaller and quicker to ask), and the room given back at the next tidying.
-                db.execSQL("INSERT INTO names_fts (names_fts) VALUES ('optimize')")
+                db.execSQL("CREATE TABLE names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_mine', ?)", arrayOf(System.currentTimeMillis().toString()))
-                db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('tidy_due', '1')")
+                db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_merge', '1')")
                 db.execSQL("DELETE FROM meta WHERE k = 'names_fts_filled'")
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
+        db.execSQL("CREATE TABLE IF NOT EXISTS names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
         namesIndexed = true
-        if (!mine || added > 0) Diag.log("library", "Search's names: ${if (mine) "$added works added" else "rebuilt for the $added works on the playlists"}")
-        return if (added > 0 || !mine) android.os.SystemClock.elapsedRealtime() - t0 else 0
+        // The works newly on the playlists, then their names a few hundred works at a time (TV 4 Dec: in one go the
+        // library was held for 2 min 48 s; now each piece lets the other writers in).
+        val todo = ArrayList<String>()
+        db.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)", null).use { c -> while (c.moveToNext()) todo.add(c.getString(0)) }
+        var longest = 0L
+        for (piece in todo.chunked(namesPiece)) {
+            val p0 = android.os.SystemClock.elapsedRealtime()
+            db.beginTransaction()
+            try {
+                val marks = piece.joinToString(",") { "?" }
+                val args = piece.toTypedArray()
+                db.execSQL("INSERT INTO names_fts (name, ref) SELECT substr(k, instr(k, '|') + 1), ref FROM name_clue WHERE ref IN ($marks)", args)
+                for (ref in piece) db.execSQL("INSERT OR IGNORE INTO names_fts_refs (ref) VALUES (?)", arrayOf(ref))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            longest = maxOf(longest, android.os.SystemClock.elapsedRealtime() - p0)
+            Thread.sleep(15)
+        }
+        if (BuildConfig.GLINT_TEST && todo.isNotEmpty()) android.util.Log.i("GlintSearch", "names index: ${todo.size} works in ${(todo.size + namesPiece - 1) / namesPiece} pieces, longest piece $longest ms")
+        // After a rebuild the index is tidied into fewer pieces, a small step at a time ('merge'), then the room is given back at the next tidying.
+        val merge = db.rawQuery("SELECT 1 FROM meta WHERE k = 'names_fts_merge'", null).use { it.moveToFirst() }
+        if (merge) {
+            var steps = 0
+            while (steps < 2000) {
+                val before = db.rawQuery("SELECT total_changes()", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+                db.execSQL("INSERT INTO names_fts (names_fts) VALUES ('merge=300,8')")
+                val after = db.rawQuery("SELECT total_changes()", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+                steps++
+                if (after - before < 2) break
+                Thread.sleep(15)
+            }
+            if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSearch", "names index: tidied in $steps steps")
+            db.execSQL("DELETE FROM meta WHERE k = 'names_fts_merge'")
+            db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('tidy_due', '1')")
+        }
+        if (!mine || todo.isNotEmpty()) Diag.log("library", "Search's names: ${if (mine) "${todo.size} works added" else "rebuilt for the ${todo.size} works on the playlists"}")
+        return if (todo.isNotEmpty() || !mine) android.os.SystemClock.elapsedRealtime() - t0 else 0
     }
+
+    /** Works per piece of the names index: about 4,500 names, a fraction of a second on the TV. */
+    private val namesPiece = 300
+
+    /** Test builds: the next call rebuilds the index as from an old library (glint_names_rebuild). */
+    @Volatile var rebuildNamesForTests = false
 
     @Volatile var namesIndexed = false
 
