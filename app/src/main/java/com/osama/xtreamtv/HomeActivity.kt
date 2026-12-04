@@ -320,7 +320,10 @@ class HomeActivity : AppCompatActivity() {
      */
     /** A title's page, or for a See all card the full list: best rated first, or newest first. */
     /** A title's page: Home's rows go first, the picture and words stay (t16, TitleOpen). */
-    private fun openTitle(item: StreamItem) = TitleOpen.from(this, findViewById(R.id.home_rows), DetailsActivity.intent(this, item, homeTrail()))
+    private fun openTitle(item: StreamItem) {
+        if (::hero.isInitialized) hero.handOff(item)
+        TitleOpen.from(this, findViewById(R.id.home_rows), DetailsActivity.intent(this, item, homeTrail()))
+    }
 
     private fun openTitleOrMore(item: StreamItem) {
         when (item.id) {

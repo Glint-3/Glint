@@ -72,7 +72,9 @@ object TitleOpen {
         if (lift == null) { rise(buttons, rows); return null }
         for (v in buttons + rows) v.alpha = 0f
         var done = false
-        fun go(why: String) { if (done) return; done = true; mark("lifted ($why)"); okAt = 0L; hero.atOnce = false; lift(); rise(buttons, rows) }
+        fun go(why: String) { if (done) return; done = true; mark("lifted ($why)"); okAt = 0L; hero.atOnce = false; lift()
+            // One frame later, so the rise starts on a page already drawn.
+            rows.postOnAnimation { rise(buttons, rows) } }
         val arrival = Arrival(mutableSetOf("words", "scores")) { go("ready") }
         hero.atOnce = true
         hero.onWordsIn = { mark("words in"); arrival.ready("words") }
@@ -88,7 +90,8 @@ object TitleOpen {
         fun up(v: View, wait: Long, time: Long) {
             v.alpha = 0f
             v.translationY = dp(v, GlintMotion.TITLE_RISE_DP)
-            v.animate().alpha(1f).translationY(0f).setStartDelay(wait).setDuration(time).setInterpolator(GlintMotion.SOFT).start()
+            // As one drawn layer: the parts slide as pictures, not drawn again each frame (TV build 221: 30-58 ms a frame).
+            v.animate().alpha(1f).translationY(0f).setStartDelay(wait).setDuration(time).setInterpolator(GlintMotion.SOFT).withLayer().start()
         }
         for (b in buttons) up(b, GlintMotion.TITLE_BUTTONS_WAIT, GlintMotion.TITLE_BUTTONS_IN)
         up(rows, GlintMotion.TITLE_ROWS_WAIT, GlintMotion.TITLE_ROWS_IN)
@@ -98,7 +101,7 @@ object TitleOpen {
     fun leave(activity: Activity, parts: List<View>) {
         for (v in parts) {
             v.animate().cancel()
-            v.animate().alpha(0f).translationY(dp(v, GlintMotion.TITLE_RISE_DP)).setStartDelay(0).setDuration(GlintMotion.TITLE_BACK_OUT).setInterpolator(GlintMotion.SOFT).start()
+            v.animate().alpha(0f).translationY(dp(v, GlintMotion.TITLE_RISE_DP)).setStartDelay(0).setDuration(GlintMotion.TITLE_BACK_OUT).setInterpolator(GlintMotion.SOFT).withLayer().start()
         }
         parts.firstOrNull()?.postDelayed({
             if (activity.isFinishing) return@postDelayed

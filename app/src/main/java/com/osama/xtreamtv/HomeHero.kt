@@ -67,7 +67,15 @@ class HomeHero(
         private val pictures = android.util.LruCache<String, android.graphics.drawable.Drawable>(7)
 
         /** The TV is short of memory: let them go (they come back from the disk cache). */
-        fun trim() { logos.evictAll(); pictures.evictAll() }
+        fun trim() { logos.evictAll(); pictures.evictAll(); handoff = null }
+
+        /**
+         * Home's picture of the title being opened (t16), handed to the title page so its hero has
+         * it at once (TV build 221: the page waited about 0.36 s for the same picture to load again,
+         * with Home's still picture standing frozen over it).
+         */
+        private var handoff: Pair<String, android.graphics.drawable.Drawable>? = null
+        private fun keyOf(item: StreamItem) = "${item.type}:${item.id}"
 
         /**
          * One fade for every change of picture (owner, 2026-11-14: a picture already in memory
@@ -264,7 +272,7 @@ class HomeHero(
         val held = heldPicture?.takeIf { heldFor === c }
         if (held != null) {
             heldPicture = null; heldFor = null
-            if (heldSharp) sharpShown = c else blurShown = c
+            if (heldSharp) { sharpShown = c; sharpPicture = held } else blurShown = c
             fadeTo(held, 1f)
             fitShade(held, heldSharp)
             fadeInInfo()
@@ -286,7 +294,7 @@ class HomeHero(
         if (wordsFor === c || (shown === c && pendingFill == null && info.alpha >= 1f)) {
             // Already shown: the sharp picture glides in over the blurred poster.
             val glide = sharp && blurShown === c
-            if (sharp) sharpShown = c else blurShown = c
+            if (sharp) { sharpShown = c; sharpPicture = d } else blurShown = c
             // The shade always lies over a picture. (Since the picture waits for the sharp one, the
             // first title of a page came in with no shade: the picture covered the whole screen,
             // bright behind the rows. Owner, 2026-11-17.)
@@ -304,6 +312,14 @@ class HomeHero(
     }
 
     private var heldSharp = false
+    /** The sharp picture on screen (for [handOff]). */
+    private var sharpPicture: android.graphics.drawable.Drawable? = null
+
+    /** Opening [item]'s page: its sharp picture, when this hero shows it, goes with it. */
+    fun handOff(item: StreamItem) {
+        val c = sharpShown
+        handoff = if (c != null && c.item.type == item.type && c.item.id == item.id) sharpPicture?.let { keyOf(item) to (it.constantState?.newDrawable(activity.resources) ?: it) } else null
+    }
     /** The title whose sharp picture / blurred poster is on screen. */
     private var sharpShown: Content? = null
     private var blurShown: Content? = null
@@ -720,6 +736,15 @@ class HomeHero(
         pictureJob?.cancel()
         val item = c.item
         if (item.type == ContentType.LIVE) { showPoster(item, c); pictureSettled = true; return }
+        val given = handoff?.takeIf { it.first == keyOf(item) }?.second
+        handoff = null
+        if (given != null) {
+            shade.visibility = View.VISIBLE
+            artRequest?.dispose()
+            offerPicture(given, c)
+            pictureSettled = true
+            return
+        }
         val known = TitleArt.knownArt(activity, item)
         val ready = known?.backdropUrl?.let { pictures.get(it) }
         if (ready != null) {
