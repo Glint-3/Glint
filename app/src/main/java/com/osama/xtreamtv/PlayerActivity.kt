@@ -3813,7 +3813,8 @@ class PlayerActivity : AppCompatActivity() {
             val fps = if (format.frameRate > 0) " · ${"%.3f".format(java.util.Locale.US, format.frameRate)} fps" else ""
             Diag.log("video", "${format.width}x${format.height} · ${format.sampleMimeType?.substringAfter('/') ?: "?"}$fps")
             // What this copy really is (its name may say "HD" for 1080p, or nothing): kept for its title's page and cards.
-            currentCopy()?.let { (t, id) -> Versions.noteHeight(this@PlayerActivity, t, id, format.height) }
+            // Counted by its width too, like everywhere else (owner, 4 Dec: a 1280 x 640 film the player calls 720p read "576p" on its page).
+            currentCopy()?.let { (t, id) -> Versions.noteHeight(this@PlayerActivity, t, id, Versions.pictureHeight(format.width, format.height)) }
         }
 
         override fun onVideoDecoderInitialized(
