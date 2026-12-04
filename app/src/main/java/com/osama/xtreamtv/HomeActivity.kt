@@ -1215,7 +1215,7 @@ class HomeActivity : AppCompatActivity() {
         // adb shell am broadcast -a com.osama.xtreamtv.glinttest.SHADE --ez one false|true  (or --ez eight true|false: plain 8-bit shade)
         // The hero shade as its three layers (false) or as one picture (true, the default).
         val shadeSwitch = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (!::hero.isInitialized) return; if (i.hasExtra("frozen")) { hero.frozenForTests = i.getBooleanExtra("frozen", false); return }; if (i.hasExtra("eight")) hero.shadeEightBit(i.getBooleanExtra("eight", false)) else hero.shadeAsOnePicture(i.getBooleanExtra("one", true)) }
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (!::hero.isInitialized) return; if (i.hasExtra("rest") || i.hasExtra("dip")) { HomeHero.restMs = i.getLongExtra("rest", HomeHero.restMs); HomeHero.dip = i.getBooleanExtra("dip", HomeHero.dip); android.util.Log.i("GlintSpeed", "hero rest ${HomeHero.restMs} ms, dip ${HomeHero.dip}"); return }; if (i.hasExtra("frozen")) { hero.frozenForTests = i.getBooleanExtra("frozen", false); return }; if (i.hasExtra("eight")) hero.shadeEightBit(i.getBooleanExtra("eight", false)) else hero.shadeAsOnePicture(i.getBooleanExtra("one", true)) }
         }
         val shadeFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SHADE")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(shadeSwitch, shadeFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(shadeSwitch, shadeFilter)

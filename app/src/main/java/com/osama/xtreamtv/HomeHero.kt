@@ -66,6 +66,14 @@ class HomeHero(
         const val REST_MS = 250L
 
         /**
+         * Smoothness (TV, 4 Dec): with the hero still, 0.6% of frames were late moving along a row; with it changing
+         * after each move, 12.7%. Two ways to compare on the TV (test builds set them with the SHADE broadcast):
+         * [restMs], a longer rest before the hero follows (1), and [dip], one picture at a time (2).
+         */
+        @Volatile var restMs = REST_MS
+        @Volatile var dip = false
+
+        /**
          * Logos and wide pictures already shown or prepared, kept in memory so going back to a
          * title shows them at once (owner, 2026-11-14: each logo loaded again every time, the
          * name showing first). Small: logos are w500, pictures kept as 16-bit and only a few.
@@ -483,7 +491,7 @@ class HomeHero(
         // Just opened up again (the highlight came back to the first row): its buttons must belong
         // to the title under the remote at once, not to the one from the row below for a moment.
         val opened = android.os.SystemClock.uptimeMillis() - expandedAt < 150
-        if (now || opened) change(content) else art.postDelayed(follow, REST_MS)
+        if (now || opened) change(content) else art.postDelayed(follow, restMs)
     }
 
     /** Full: with the story. Compact: name and chips only, so two rows with their titles fit below. */
@@ -681,12 +689,41 @@ class HomeHero(
     }
 
     /** From the picture shown now to [next], with the one soft fade, and to [alpha]. */
+    private var dipper: android.animation.ValueAnimator? = null
+
     private fun fadeTo(next: android.graphics.drawable.Drawable?, alpha: Float, ms: Int = FADE_MS) {
         // Every picture lies under the shade, by whichever way it came in. (A picture held until
         // its words were ready came in without it and lit the whole page: owner, 2026-11-17.)
         if (next != null && pictureFor?.item?.type != ContentType.LIVE) shade.visibility = View.VISIBLE
         val from = art.drawable
         art.dispose()
+        dipper?.cancel(); dipper = null
+        if (dip && from != null && next != null && ms == FADE_MS) {
+            // (2) One picture at a time: the old one dims to the page, then the new one comes up from it. Drawn with the
+            // picture's own strength (no layer), so the screen never holds two full pictures at once.
+            val old = from.mutate()
+            val new = next.mutate()
+            dipper = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ms.toLong()
+                interpolator = android.view.animation.LinearInterpolator()
+                var swapped = false
+                addUpdateListener { a ->
+                    val t = a.animatedValue as Float
+                    if (t < 0.5f) old.alpha = (255 * (1f - 2f * t)).toInt()
+                    else {
+                        if (!swapped) { swapped = true; new.alpha = 0; art.setImageDrawable(new) }
+                        new.alpha = (255 * (2f * t - 1f)).toInt().coerceIn(0, 255)
+                    }
+                    art.invalidate()
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) { new.alpha = 255; old.alpha = 255; if (!swapped) art.setImageDrawable(new) }   // also on cancel: a kept picture never stays dim
+                })
+                start()
+            }
+            fadeAlpha(alpha)
+            return
+        }
         val drawn = if (from != null && next != null) coil.drawable.CrossfadeDrawable(from, next, coil.size.Scale.FILL, ms) else next
         art.setImageDrawable(drawn)
         (drawn as? android.graphics.drawable.Animatable)?.start()
@@ -1000,7 +1037,7 @@ class HomeHero(
     fun resume() {
         if (waiting == null || pendingFill != null) return
         art.removeCallbacks(follow)
-        art.postDelayed(follow, REST_MS)
+        art.postDelayed(follow, restMs)
     }
 
     /** The screen left the front: nothing is loaded for it any more. */
