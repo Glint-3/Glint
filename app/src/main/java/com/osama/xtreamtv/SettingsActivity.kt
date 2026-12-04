@@ -1087,7 +1087,7 @@ class SettingsActivity : AppCompatActivity() {
             Help("Brings back scores and details from a backup file, matched with this TV's playlists.")) { _ ->
             BackupUi.libraryRestoreMenu(this@SettingsActivity, { pickLibrary() }) { f -> restoreLibrary { tmp -> try { f.copyTo(tmp, overwrite = true) } finally { f.delete() } } }
         })
-        if (Library.hasUndo(this@SettingsActivity)) add(Open("lib_undo", "Undo the last change", null, { null }, Help("The library data goes back to how it was before the last Restore or Clear.")) { _ ->
+        if (Library.hasUndo(this@SettingsActivity)) add(Open("lib_undo", "Undo the last change", null, { null }, Help("The library data goes back to how it was before the last Restore or Clear. Kept for 3 days.")) { _ ->
             confirm("Undo the last change?", "The library data goes back to how it was before the last Restore or Clear.", "Undo") {
                 libraryWork("Putting the library data back", false) { _, _ -> if (Library.undo(this@SettingsActivity)) "Last change undone" else "Nothing to undo" }
             }

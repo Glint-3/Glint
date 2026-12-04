@@ -66,7 +66,10 @@ object StorageUse {
         if (freeBytes(context) >= need) return 0
         var cleared = 0L
         fun drop(f: File) { if (keep != null && (f == keep || keep.startsWith(f) && f.isDirectory)) return; val s = size(f); if (f.deleteRecursively()) cleared += s }
-        // 1. Posters (they download again when shown) and finished copies.
+        // 1. Spare copies of the library (undo, before an upgrade): as big as the library, rarely needed.
+        cleared += runCatching { Library.dropSpareCopies(context) }.getOrDefault(0L)
+        if (freeBytes(context) >= need) return cleared
+        // 2. Posters (they download again when shown) and finished copies.
         runCatching {
             val disk = coil.Coil.imageLoader(context).diskCache
             val s = disk?.directory?.toFile()?.let { size(it) } ?: 0L
@@ -75,7 +78,7 @@ object StorageUse {
         context.cacheDir.listFiles()?.filter { it.isFile && Regex("""\.(xtlib|xtb|kept|db|part)$""").containsMatchIn(it.name) }?.forEach { drop(it) }
         File(context.cacheDir, "updates").listFiles()?.forEach { drop(it) }
         if (freeBytes(context) >= need) return cleared
-        // 2. Saved lists and everything else in the cache (Android may clear it at any time too).
+        // 3. Saved lists and everything else in the cache (Android may clear it at any time too).
         context.cacheDir.listFiles()?.forEach { drop(it) }
         return cleared
     }

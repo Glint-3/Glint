@@ -52,8 +52,10 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         fun keepCopyBeforeUpgrade(context: Context) {
             val old = { context.filesDir.listFiles { f -> f.name.startsWith("titles-before-v") && f.name.endsWith(".db") }.orEmpty() }
             fun drop(f: java.io.File) { f.delete(); for (side in listOf("-journal", "-wal", "-shm")) java.io.File(f.path + side).delete() }
-            // Clean-up (r13): the copy kept before an upgrade goes after 30 days (it is as big as the library).
-            old().forEach { if (System.currentTimeMillis() - it.lastModified() > 7L * 86_400_000) drop(it) }
+            // Clean-up (r13; 4 Dec: 3 days, an emulator held 611 MB of spare copies): the copy kept before an upgrade
+            // goes after [SPARE_DAYS] days (it is as big as the library). The undo copy follows the same rule.
+            old().forEach { if (System.currentTimeMillis() - it.lastModified() > SPARE_DAYS * 86_400_000L) drop(it) }
+            Library.dropOldUndo(context)
             val file = context.getDatabasePath("titles.db")
             if (!file.exists()) return
             val now = runCatching {
@@ -102,6 +104,9 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
 
         /** Room always left to the TV by the library's own housekeeping. */
         private const val ROOM_KEPT = 100L * 1_048_576
+
+        /** Days a spare copy of the library (before an upgrade, for undo) is kept. */
+        const val SPARE_DAYS = 3
     }
 
     private val filesDir: java.io.File = context.applicationContext.filesDir

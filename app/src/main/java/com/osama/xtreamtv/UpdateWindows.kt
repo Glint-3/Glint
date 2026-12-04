@@ -90,7 +90,7 @@ internal object UpdateWindows {
         private var finished = false
 
         fun roomDone(cleared: Long, free: Long) = steps[0].set(State.DONE, if (cleared > 0) "Room made" else "Room checked",
-            if (cleared > 0) "Cleared ${mb(cleared)} of saved posters and old files" else "${mb(free)} free, enough for the update")
+            if (cleared > 0) "Cleared ${mb(cleared)} of spare copies, saved posters and old files" else "${mb(free)} free, enough for the update")
 
         fun downloading(done: Long, total: Long, secondsLeft: Int?) {
             meter.visibility = View.VISIBLE

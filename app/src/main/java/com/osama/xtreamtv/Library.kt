@@ -505,6 +505,31 @@ object Library {
 
     fun hasUndo(context: Context) = undoFile(context).exists()
 
+    /** The undo copy is as big as the library: it goes after [RatingsDb.SPARE_DAYS] days (4 Dec). */
+    fun dropOldUndo(context: Context) {
+        val undo = undoFile(context)
+        if (undo.exists() && System.currentTimeMillis() - undo.lastModified() > RatingsDb.SPARE_DAYS * 86_400_000L) {
+            val mb = undo.length() / 1_048_576
+            if (undo.delete()) { File(undo.path + "-journal").delete(); Diag.log("library", "undo copy removed after ${RatingsDb.SPARE_DAYS} days ($mb MB)") }
+        }
+    }
+
+    /**
+     * Every spare copy of the library (the undo copy, the copy before an upgrade), when an update needs the room.
+     * Returns the bytes freed. "Undo the last change" is gone afterwards.
+     */
+    fun dropSpareCopies(context: Context): Long {
+        var freed = 0L
+        val spares = listOf(undoFile(context)) + context.filesDir.listFiles { f -> f.name.startsWith("titles-before-v") && f.name.endsWith(".db") }.orEmpty()
+        for (f in spares) for (side in listOf("", "-journal", "-wal", "-shm", ".part")) {
+            val x = File(f.path + side)
+            val n = x.length()
+            if (x.isFile && x.delete()) freed += n
+        }
+        if (freed > 0) Diag.log("library", "spare library copies removed for an update (${freed / 1_048_576} MB)")
+        return freed
+    }
+
     /**
      * The undo copy takes the library's place. Write-ahead logging is switched off first: Android
      * refuses while any connection is in use, and then nothing is done (try again in a moment).
