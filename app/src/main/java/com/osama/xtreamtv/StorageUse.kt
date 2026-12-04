@@ -151,6 +151,19 @@ object StorageUse {
                         log("check names: ${words.size} words of another name -> ${hits.size} names, title ${if (hits.any { it.second == row.second }) "FOUND" else "NOT FOUND"}; works indexed ${long("SELECT count(*) FROM names_fts_refs")}, not on playlists ${long("SELECT count(*) FROM names_fts_refs WHERE ref NOT IN (SELECT ref FROM titles)")}")
                     }
                 }.onFailure { log("check names: FAILED ${it.javaClass.simpleName} ${it.message?.take(80)}") }
+                // The trigger: a name added for an indexed work is found at once (tried inside a transaction that is undone).
+                runCatching {
+                    val w = Ratings.db.writableDatabase
+                    val ref = w.rawQuery("SELECT ref FROM names_fts_refs LIMIT 1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    if (ref == null) log("check trigger: no indexed work") else {
+                        w.beginTransaction()
+                        try {
+                            w.execSQL("INSERT INTO name_clue (k, ref, year, sure) VALUES ('MOVIE|zqxjtestname', ?, 0, 0)", arrayOf(ref))
+                            val n = w.rawQuery("SELECT count(*) FROM names_fts WHERE names_fts MATCH 'zqxjtestname'", null).use { c -> if (c.moveToFirst()) c.getInt(0) else -1 }
+                            log("check trigger: ${if (n == 1) "new name found at once" else "FAILED ($n)"}")
+                        } finally { w.endTransaction() }
+                    }
+                }.onFailure { log("check trigger: FAILED ${it.javaClass.simpleName} ${it.message?.take(80)}") }
                 if (exact) return@use
                 log("  (no dbstat: rows and value bytes per table; indexes not counted)")
                 val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }

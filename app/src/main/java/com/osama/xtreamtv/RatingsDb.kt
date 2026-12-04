@@ -642,17 +642,24 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun syncNameSearch(): Long {
         val db = writableDatabase
         val t0 = android.os.SystemClock.elapsedRealtime()
+        // 'names_fts_add' (4 Dec): an index made before the trigger missed the names the library update brought: rebuilt once.
         val mine = !(BuildConfig.GLINT_TEST && rebuildNamesForTests).also { rebuildNamesForTests = false } &&
-            db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() }
+            db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() } &&
+            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'names_fts_add'", null).use { it.moveToFirst() }
         if (!mine) {
             // Dropped, not emptied (removing 990,000 rows one by one takes minutes), in one short step. Marked at once:
             // a rebuild cut off (Glint closed) goes on from where it was, the works already done are listed.
             db.beginTransaction()
             try {
+                db.execSQL("DROP TRIGGER IF EXISTS names_fts_add")
                 db.execSQL("DROP TABLE IF EXISTS names_fts")
                 db.execSQL("CREATE VIRTUAL TABLE names_fts USING fts4(name, ref, notindexed=ref, prefix=\"2,3\")")
                 db.execSQL("DROP TABLE IF EXISTS names_fts_refs")
                 db.execSQL("CREATE TABLE names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
+                // Every new name of a work already in the index goes in too, whoever adds it (the library update,
+                // a restore, a match learned on this TV): one rule in the library instead of one in each of them.
+                db.execSQL("CREATE TRIGGER names_fts_add AFTER INSERT ON name_clue WHEN NEW.ref IN (SELECT ref FROM names_fts_refs) " +
+                    "BEGIN INSERT INTO names_fts (name, ref) VALUES (substr(NEW.k, instr(NEW.k, '|') + 1), NEW.ref); END")
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_mine', ?)", arrayOf(System.currentTimeMillis().toString()))
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_merge', '1')")
                 db.execSQL("DELETE FROM meta WHERE k = 'names_fts_filled'")
@@ -668,13 +675,18 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val todo = ArrayList<String>()
         db.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)", null).use { c -> while (c.moveToNext()) todo.add(c.getString(0)) }
         var longest = 0L
+        var longestWait = 0L
         // At background priority while it works (the screen first), back to the thread's own after.
         val tid = android.os.Process.myTid()
         val priority = runCatching { android.os.Process.getThreadPriority(tid) }.getOrDefault(android.os.Process.THREAD_PRIORITY_DEFAULT)
         if (todo.isNotEmpty()) runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
         try { for (piece in todo.chunked(namesPiece)) {
-            val p0 = android.os.SystemClock.elapsedRealtime()
+            val w0 = android.os.SystemClock.elapsedRealtime()
             db.beginTransaction()
+            // Waiting for another writer (the library update) is not this piece's own time.
+            db.execSQL("UPDATE meta SET v = v WHERE k = 'names_fts_mine'")
+            val p0 = android.os.SystemClock.elapsedRealtime()
+            longestWait = maxOf(longestWait, p0 - w0)
             try {
                 val marks = piece.joinToString(",") { "?" }
                 val args = piece.toTypedArray()
@@ -687,7 +699,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             longest = maxOf(longest, android.os.SystemClock.elapsedRealtime() - p0)
             Thread.sleep(60)
         } } finally { runCatching { android.os.Process.setThreadPriority(priority) } }
-        if (BuildConfig.GLINT_TEST && todo.isNotEmpty()) android.util.Log.i("GlintSearch", "names index: ${todo.size} works in ${(todo.size + namesPiece - 1) / namesPiece} pieces, longest piece $longest ms")
+        if (BuildConfig.GLINT_TEST && todo.isNotEmpty()) android.util.Log.i("GlintSearch", "names index: ${todo.size} works in ${(todo.size + namesPiece - 1) / namesPiece} pieces, longest piece $longest ms, longest wait for the library $longestWait ms")
         // After a rebuild the index is tidied into fewer pieces, a small step at a time ('merge'), then the room is given back at the next tidying.
         val merge = db.rawQuery("SELECT 1 FROM meta WHERE k = 'names_fts_merge'", null).use { it.moveToFirst() }
         if (merge) {
@@ -786,10 +798,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
                 db.execSQL("UPDATE poster_clue SET src = 0 WHERE file = ? AND ref = ? AND sure <= ?", arrayOf<Any>(f, ref, sure))
             }
             for (k in nameKeys) {
-                // A new name of a work: into Search's word index too (once the index is filled).
-                if (namesIndexed && ref.startsWith("tmdb/") && db.rawQuery("SELECT 1 FROM name_clue WHERE k = ? AND ref = ?", arrayOf(k, ref)).use { !it.moveToFirst() } &&
-                    db.rawQuery("SELECT 1 FROM names_fts_refs WHERE ref = ?", arrayOf(ref)).use { it.moveToFirst() })
-                    db.execSQL("INSERT INTO names_fts (name, ref) VALUES (?, ?)", arrayOf(k.substringAfter('|'), ref))
+                // A new name of a work goes into Search's word index by itself (trigger names_fts_add).
                 db.execSQL("INSERT OR IGNORE INTO name_clue (k, ref, year, sure) VALUES (?, ?, ?, ?)", arrayOf<Any>(k, ref, year, sure))
                 // The surer source's year stands (TMDB's over a provider's).
                 db.execSQL("UPDATE name_clue SET sure = ?, src = 0, year = CASE WHEN ? > 0 THEN ? ELSE year END, rating = CASE WHEN ? > 0 THEN ? ELSE rating END WHERE k = ? AND ref = ? AND sure <= ?", arrayOf<Any>(sure, year, year, rating, rating, k, ref, sure))
