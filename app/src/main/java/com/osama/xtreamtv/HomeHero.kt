@@ -63,15 +63,16 @@ class HomeHero(
         const val QUALITY_ASK_MAX = 4
 
         /** How long the highlight rests on a poster before the hero follows it. */
-        const val REST_MS = 250L
+        const val REST_MS = 400L
 
         /**
          * Smoothness (TV, 4 Dec): with the hero still, 0.6% of frames were late moving along a row; with it changing
-         * after each move, 12.7%. Two ways to compare on the TV (test builds set them with the SHADE broadcast):
-         * [restMs], a longer rest before the hero follows (1), and [dip], one picture at a time (2).
+         * after each move, 12.7%. Owner approved 4 Dec: rest 400 ms (was 250) and [dip], one picture at a time
+         * (old fades out, new fades in) instead of blending two big pictures. Test builds can still change both with
+         * the SHADE broadcast.
          */
         @Volatile var restMs = REST_MS
-        @Volatile var dip = false
+        @Volatile var dip = true
 
         /**
          * Logos and wide pictures already shown or prepared, kept in memory so going back to a
