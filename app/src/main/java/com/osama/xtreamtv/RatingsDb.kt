@@ -668,7 +668,11 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val todo = ArrayList<String>()
         db.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)", null).use { c -> while (c.moveToNext()) todo.add(c.getString(0)) }
         var longest = 0L
-        for (piece in todo.chunked(namesPiece)) {
+        // At background priority while it works (the screen first), back to the thread's own after.
+        val tid = android.os.Process.myTid()
+        val priority = runCatching { android.os.Process.getThreadPriority(tid) }.getOrDefault(android.os.Process.THREAD_PRIORITY_DEFAULT)
+        if (todo.isNotEmpty()) runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+        try { for (piece in todo.chunked(namesPiece)) {
             val p0 = android.os.SystemClock.elapsedRealtime()
             db.beginTransaction()
             try {
@@ -681,8 +685,8 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
                 db.endTransaction()
             }
             longest = maxOf(longest, android.os.SystemClock.elapsedRealtime() - p0)
-            Thread.sleep(15)
-        }
+            Thread.sleep(60)
+        } } finally { runCatching { android.os.Process.setThreadPriority(priority) } }
         if (BuildConfig.GLINT_TEST && todo.isNotEmpty()) android.util.Log.i("GlintSearch", "names index: ${todo.size} works in ${(todo.size + namesPiece - 1) / namesPiece} pieces, longest piece $longest ms")
         // After a rebuild the index is tidied into fewer pieces, a small step at a time ('merge'), then the room is given back at the next tidying.
         val merge = db.rawQuery("SELECT 1 FROM meta WHERE k = 'names_fts_merge'", null).use { it.moveToFirst() }
@@ -704,8 +708,11 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return if (todo.isNotEmpty() || !mine) android.os.SystemClock.elapsedRealtime() - t0 else 0
     }
 
-    /** Works per piece of the names index: about 4,500 names, a fraction of a second on the TV. */
-    private val namesPiece = 300
+    /**
+     * Works per piece of the names index (TV 4 Dec: 300 gave pieces up to 4.2 s and 2 s screen pauses while it ran;
+     * a normal start had none). About 1,500 names a piece, with a breath between for the screen and the other writers.
+     */
+    private val namesPiece = 100
 
     /** Test builds: the next call rebuilds the index as from an old library (glint_names_rebuild). */
     @Volatile var rebuildNamesForTests = false
