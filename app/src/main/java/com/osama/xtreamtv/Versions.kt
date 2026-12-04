@@ -121,6 +121,8 @@ object Versions {
         Rx("^\\s*($CODES)\\s*[-|:]\\s*(?=\\S)"),
         Rx("^\\s*[\\[(]\\s*($CODES)\\s*[\\])]\\s*[-|:]?\\s*"),
         Rx("^\\s*\\|\\s*($CODES)\\s*\\|\\s*"),
+        // "IFRI House of the Dragon" (seen 5 Dec): the bars around the code written as capital I's.
+        Rx("^\\s*I($CODES)I\\s+(?=\\S)"),
         Rx("(?i)^\\s*(4k|uhd|fhd|hd|sd)\\s*\\|\\s*"),
         Rx("^\\s*(عربي|اجنبي|أجنبي|تركي|هندي|مترجم|مدبلج|كرتون)\\s*[-|:]\\s+"),
         // A number the provider puts in front: "007_Dr. No", "04.USA Vs Wales", "02 - Heat", "[05] Heat",
@@ -136,7 +138,7 @@ object Versions {
     private val CODE_IN_BARS = Rx("\\|\\s*($CODES)\\s*(?=\\||$)")
     private val ONLY_A_YEAR = Rx("^\\s*(19|20)\\d{2}\\s*$")
     private val DECORATION = Rx("[★☆⭐●♥✦•\\u1D2C-\\u1D6A\\u1D9B-\\u1DBF\\u2070-\\u207F]+")
-    private val TALL_BARS = Rx("[┃▎│¦]")
+    private val TALL_BARS = Rx("[┃▎│¦ǀ∣｜丨]")
     private val EDITION = Rx("(?i)[\\s\\-–:,]*[\\[(]?\\s*(?<![a-z])(extended(\\s+(edition|cut|version))?|director[’']?s\\s+cut|unrated|remastered|theatrical(\\s+cut)?|dual\\s+audio)\\s*[\\])]?\\s*$")
     private val YEAR_IN_BARS = Rx("\\|\\s*((?:19|20)\\d{2})\\s*(?=\\||$)")
     private val YEAR_IN_MIDDLE = Rx("[\\[(]\\s*((?:19|20)\\d{2})\\s*[\\])](?=\\s*\\S)")

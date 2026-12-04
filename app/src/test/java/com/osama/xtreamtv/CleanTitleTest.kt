@@ -22,6 +22,15 @@ class CleanTitleTest {
     }
 
     @Test
+    fun codeInLookAlikeBarsGoes() {
+        assertEquals("House of the Dragon", Versions.clean("IFRI House of the Dragon", "2022"))
+        assertEquals("House of the Dragon", Versions.clean("|FR| House of the Dragon", "2022"))
+        assertEquals("House of the Dragon", Versions.clean("ǀFRǀ House of the Dragon", "2022"))
+        assertEquals("House of the Dragon", Versions.clean("｜FR｜ House of the Dragon", "2022"))
+        assertEquals("ITIS Something", Versions.clean("ITIS Something", null))
+    }
+
+    @Test
     fun versionTagGoes() {
         assertEquals("The Odyssey", Versions.clean("The Odyssey v.3", null))
         assertEquals("The Odyssey", Versions.clean("The Odyssey V2", null))
