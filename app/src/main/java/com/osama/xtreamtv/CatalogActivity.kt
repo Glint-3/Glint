@@ -694,6 +694,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         cameFromSeeAll = pendingAllBest
         // a15: opened from the tabs, the page goes back to where you were on it (See all opens at its own section).
         if (!pendingAllBest && savedInstanceState == null) place = lastPlaces[type]
+        // The last card the highlight was on, kept as it moves: going up to the tabs leaves the rows first.
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> placeOf(now)?.let { lastPlaces[type] = it } }
         scope = Scope.from(intent)
         Appearance.apply(this)
         setContentView(R.layout.activity_catalog)
@@ -846,12 +848,17 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     private var place: Pair<Int, Int>? = null
 
     private fun rememberPlace() {
-        val f = currentFocus ?: return
-        val row = generateSequence(f) { it.parent as? View }.firstOrNull { it is RecyclerView && it.parent === column } as? RecyclerView ?: return
-        val card = generateSequence(f) { it.parent as? View }.firstOrNull { it.parent === row } ?: return
+        placeOf(currentFocus)?.let { place = it; lastPlaces[type] = it }
+    }
+
+    /** The row and card [f] is on, or null when it is not a card in the rows (the tabs, a button). */
+    private fun placeOf(f: View?): Pair<Int, Int>? {
+        f ?: return null
+        val row = generateSequence(f) { it.parent as? View }.firstOrNull { it is RecyclerView && it.parent === column } as? RecyclerView ?: return null
+        val card = generateSequence(f) { it.parent as? View }.firstOrNull { it.parent === row } ?: return null
         val at = built.indexOf(row)
         val pos = row.getChildAdapterPosition(card)
-        if (at >= 0 && pos >= 0) { place = at to pos; lastPlaces[type] = at to pos }
+        return if (at >= 0 && pos >= 0) at to pos else null
     }
 
     private fun restorePlace(tries: Int = 0) {
