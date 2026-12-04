@@ -72,14 +72,15 @@ class SearchActivity : AppCompatActivity() {
         /** Read once per playlist and kept (Search's "any name" finds one work, owner 28 Nov). */
         private val namesLock = Any()
 
-        @Volatile private var indexesReady = false
+        /** When the indexes were last brought up to date: again after 15 minutes (works newly on the playlists, 4 Dec). */
+        @Volatile private var indexesAt = 0L
 
         /** Search's two word indexes (names, people) brought up to date, once a run; off the screen's thread. */
         fun prepareIndexes() = synchronized(namesLock) {
-            if (indexesReady) return
+            if (indexesAt != 0L && android.os.SystemClock.elapsedRealtime() - indexesAt < 15 * 60_000L) return
             runCatching { val ms = Ratings.db.syncNameSearch(); if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSearch", "names index: ${if (ms == 0L) "ready" else "filled in $ms ms"}") }
             runCatching { val n = Ratings.db.syncPeopleSearch(); if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSearch", "people index: $n added") }
-            indexesReady = true
+            indexesAt = android.os.SystemClock.elapsedRealtime()
         }
 
         suspend fun prepareBrowse(context: android.content.Context, api: XtreamApi) {

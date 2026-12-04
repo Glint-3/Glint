@@ -89,6 +89,8 @@ class XtreamApp : Application(), ImageLoaderFactory {
         if (BuildConfig.GLINT_TEST) Thread({
             Thread.sleep(20_000)
             runCatching { StorageUse.reportLines(this).lines().forEach { android.util.Log.i("GlintStorage", it) } }
+            Thread.sleep(10_000)
+            StorageUse.logLibraryForTests(this)
         }, "storage-log").apply { priority = Thread.MIN_PRIORITY }.start()
         ProviderNote.init(this)
         Ratings.init(this)

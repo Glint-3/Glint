@@ -655,6 +655,9 @@ object RatingsFill {
         val reused = HashMap<String, Ratings.Entry>()
         val ids = ArrayList<Job>(); val refs = ArrayList<Job>(); val toProvider = ArrayList<Job>()
         // After the upgrade that made the clues small: the room they took is given back, once.
+        // Smaller library (4 Dec): the title page's data packed, Search's names for this TV's works only; then the tidying gives the room back.
+        runCatching { Ratings.db.packExtrasIfDue() }.onSuccess { if (it > 0 && BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "extras packed: $it") }
+        runCatching { Ratings.db.syncNameSearch() }
         if (runCatching { Ratings.db.vacuumIfDue() }.getOrDefault(false)) note("fill: the library was tidied after its upgrade")
         // The other playlists teach first, from their saved lists (once each, nobody is asked).
         val taughtNow = runCatching { Harvest.teachFromSavedLists(app, pl) }.getOrDefault(0)

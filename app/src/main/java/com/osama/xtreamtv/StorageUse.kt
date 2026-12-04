@@ -82,4 +82,76 @@ object StorageUse {
         context.cacheDir.listFiles()?.forEach { drop(it) }
         return cleared
     }
+
+    /**
+     * Test builds (4 Dec, "smaller library"): what fills titles.db, table by table, in the system log (tag GlintLibSize).
+     * Exact page sizes when SQLite has "dbstat", else row counts and the bytes of the values. Read-only, its own connection.
+     */
+    fun logLibraryForTests(context: Context) {
+        if (!BuildConfig.GLINT_TEST) return
+        val file = context.getDatabasePath("titles.db")
+        if (!file.exists()) return
+        fun log(t: String) = android.util.Log.i("GlintLibSize", t)
+        runCatching {
+            android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+                fun long(q: String) = db.rawQuery(q, null).use { if (it.moveToFirst()) it.getLong(0) else -1L }
+                val page = long("PRAGMA page_size")
+                log("file ${file.length() / MB} MB · pages ${long("PRAGMA page_count")} of ${page} B · empty pages ${long("PRAGMA freelist_count") * page / MB} MB")
+                val exact = runCatching {
+                    db.rawQuery("SELECT name, sum(pgsize) FROM dbstat GROUP BY name ORDER BY 2 DESC", null).use { c ->
+                        while (c.moveToNext()) log("  ${c.getString(0)}: ${c.getLong(1) / 1024} KB")
+                    }
+                }.isSuccess
+                // Who uses the space: rows, and how many belong to a title on this TV's playlists.
+                val qs = listOf(
+                    "titles: distinct refs" to "SELECT count(DISTINCT ref) FROM titles WHERE ref IS NOT NULL",
+                    "works rows" to "SELECT count(*) FROM works",
+                    "name_clue rows" to "SELECT count(*) FROM name_clue",
+                    "name_clue refs" to "SELECT count(DISTINCT ref) FROM name_clue",
+                    "name_clue rows of titles here" to "SELECT count(*) FROM name_clue WHERE ref IN (SELECT ref FROM titles)",
+                    "poster_clue rows" to "SELECT count(*) FROM poster_clue",
+                    "poster_clue rows of titles here" to "SELECT count(*) FROM poster_clue WHERE ref IN (SELECT ref FROM titles)",
+                    "names_fts rows" to "SELECT count(*) FROM names_fts",
+                    "extras rows" to "SELECT count(*) FROM extras",
+                    "extras rows of titles here" to "SELECT count(*) FROM extras WHERE ref IN (SELECT ref FROM titles)",
+                    "extras KB of titles here" to "SELECT coalesce(sum(length(data)),0)/1024 FROM extras WHERE ref IN (SELECT ref FROM titles)",
+                    "art rows" to "SELECT count(*) FROM art",
+                    "work_people rows" to "SELECT count(*) FROM work_people",
+                    "work_people rows of titles here" to "SELECT count(*) FROM work_people WHERE ref IN (SELECT ref FROM titles)",
+                    "works rows of titles here" to "SELECT count(*) FROM works WHERE ref IN (SELECT ref FROM titles)",
+                )
+                qs.forEach { (n, q) -> log("  count $n: ${runCatching { long(q) }.getOrDefault(-2)}") }
+                runCatching { db.rawQuery("SELECT k, ref, year, sure FROM name_clue LIMIT 3", null).use { c -> while (c.moveToNext()) log("  sample name_clue: ${c.getString(0).take(3)}… ${c.getString(1).take(9)} ${c.getLong(2)} ${c.getLong(3)}") } }
+                runCatching { db.rawQuery("SELECT file FROM poster_clue LIMIT 2", null).use { c -> while (c.moveToNext()) log("  sample poster_clue file length ${c.getString(0).length}") } }
+                // Smaller library checks (4 Dec): a packed title page row reads back as its text; a title is found by another of its names.
+                runCatching {
+                    val ref = db.rawQuery("SELECT ref FROM extras WHERE typeof(data) = 'blob' LIMIT 1 OFFSET 500", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    val e = ref?.let { Ratings.db.extras(it) }
+                    log("check extras: ${if (e != null && e.first.trimStart().startsWith("{")) "read back, ${e.first.length} chars" else "FAILED"}; blob rows ${long("SELECT count(*) FROM extras WHERE typeof(data) = 'blob'")}, text rows ${long("SELECT count(*) FROM extras WHERE typeof(data) = 'text'")}")
+                }.onFailure { log("check extras: FAILED ${it.javaClass.simpleName}") }
+                runCatching {
+                    // A name in another alphabet (a translation: Arabic, Turkish letters), as Search would be typed.
+                    val row = db.rawQuery("SELECT name, ref FROM names_fts WHERE length(name) > 6 AND name GLOB '*[^ -~]*' LIMIT 1 OFFSET 300", null).use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null }
+                    if (row == null) log("check names: no other name found") else {
+                        val words = row.first.split(' ').filter { it.length >= 2 }.take(2)
+                        val hits = Ratings.db.findNames(words, 3000)
+                        log("check names: ${words.size} words of another name -> ${hits.size} names, title ${if (hits.any { it.second == row.second }) "FOUND" else "NOT FOUND"}; works indexed ${long("SELECT count(*) FROM names_fts_refs")}, not on playlists ${long("SELECT count(*) FROM names_fts_refs WHERE ref NOT IN (SELECT ref FROM titles)")}")
+                    }
+                }.onFailure { log("check names: FAILED ${it.javaClass.simpleName} ${it.message?.take(80)}") }
+                if (exact) return@use
+                log("  (no dbstat: rows and value bytes per table; indexes not counted)")
+                val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+                val rows = tables.mapNotNull { t ->
+                    val cols = db.rawQuery("PRAGMA table_info(\"$t\")", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }
+                    if (cols.isEmpty()) return@mapNotNull null
+                    val sum = cols.joinToString(" + ") { "coalesce(length(\"$it\"),0)" }
+                    val n = long("SELECT count(*) FROM \"$t\"")
+                    val bytes = long("SELECT coalesce(sum($sum),0) FROM \"$t\"")
+                    Triple(t, n, bytes)
+                }.sortedByDescending { it.third }
+                rows.forEach { (t, n, b) -> log("  $t: $n rows, ${b / 1024} KB of values") }
+                db.rawQuery("SELECT name, tbl_name FROM sqlite_master WHERE type='index'", null).use { c -> while (c.moveToNext()) log("  index ${c.getString(0)} on ${c.getString(1)}") }
+            }
+        }.onFailure { log("failed: ${it.javaClass.simpleName}") }
+    }
 }

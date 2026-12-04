@@ -632,23 +632,49 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('upgraded_to_19', ?)", arrayOf(System.currentTimeMillis().toString()))
     }
 
-    /** The names' word index filled from the clues, once (later names are added as they are learned). Off the screen's thread. */
+    /**
+     * The names' word index (4 Dec, smaller library B): only the works on this TV's playlists, not every work the
+     * library knows (990,000 names, 91 MB, for about 115,000 works Search never shows). The first time it is rebuilt
+     * that way; afterwards each call adds the names of works newly on the playlists. [names_fts_refs] lists the works
+     * indexed. Off the screen's thread; Search and the fill both call it.
+     */
+    @Synchronized
     fun syncNameSearch(): Long {
         val db = writableDatabase
-        val done = db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_filled'", null).use { c -> c.moveToFirst() }
-        if (done) { namesIndexed = true; return 0 }
         val t0 = android.os.SystemClock.elapsedRealtime()
+        val mine = db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() }
+        var added = 0
         db.beginTransaction()
         try {
-            db.execSQL("DELETE FROM names_fts")
-            db.execSQL("INSERT INTO names_fts (name, ref) SELECT substr(k, instr(k, '|') + 1), ref FROM name_clue WHERE ref LIKE 'tmdb/%'")
-            db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_filled', ?)", arrayOf(System.currentTimeMillis().toString()))
+            if (!mine) {
+                // Dropped, not emptied: removing 990,000 rows one by one from a word index takes minutes.
+                db.execSQL("DROP TABLE IF EXISTS names_fts")
+                db.execSQL("CREATE VIRTUAL TABLE names_fts USING fts4(name, ref, notindexed=ref, prefix=\"2,3\")")
+                db.execSQL("DROP TABLE IF EXISTS names_fts_refs")
+            }
+            db.execSQL("CREATE TABLE IF NOT EXISTS names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.execSQL("CREATE TEMP TABLE IF NOT EXISTS names_fts_new (ref TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.execSQL("DELETE FROM names_fts_new")
+            db.execSQL("INSERT OR IGNORE INTO names_fts_new SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)")
+            added = db.rawQuery("SELECT count(*) FROM names_fts_new", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            if (added > 0) {
+                db.execSQL("INSERT INTO names_fts (name, ref) SELECT substr(k, instr(k, '|') + 1), ref FROM name_clue WHERE ref IN (SELECT ref FROM names_fts_new)")
+                db.execSQL("INSERT OR IGNORE INTO names_fts_refs SELECT ref FROM names_fts_new")
+            }
+            if (!mine) {
+                // The index in one piece (smaller and quicker to ask), and the room given back at the next tidying.
+                db.execSQL("INSERT INTO names_fts (names_fts) VALUES ('optimize')")
+                db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_mine', ?)", arrayOf(System.currentTimeMillis().toString()))
+                db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('tidy_due', '1')")
+                db.execSQL("DELETE FROM meta WHERE k = 'names_fts_filled'")
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
         namesIndexed = true
-        return android.os.SystemClock.elapsedRealtime() - t0
+        if (!mine || added > 0) Diag.log("library", "Search's names: ${if (mine) "$added works added" else "rebuilt for the $added works on the playlists"}")
+        return if (added > 0 || !mine) android.os.SystemClock.elapsedRealtime() - t0 else 0
     }
 
     @Volatile var namesIndexed = false
@@ -721,7 +747,8 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             }
             for (k in nameKeys) {
                 // A new name of a work: into Search's word index too (once the index is filled).
-                if (namesIndexed && ref.startsWith("tmdb/") && db.rawQuery("SELECT 1 FROM name_clue WHERE k = ? AND ref = ?", arrayOf(k, ref)).use { !it.moveToFirst() })
+                if (namesIndexed && ref.startsWith("tmdb/") && db.rawQuery("SELECT 1 FROM name_clue WHERE k = ? AND ref = ?", arrayOf(k, ref)).use { !it.moveToFirst() } &&
+                    db.rawQuery("SELECT 1 FROM names_fts_refs WHERE ref = ?", arrayOf(ref)).use { it.moveToFirst() })
                     db.execSQL("INSERT INTO names_fts (name, ref) VALUES (?, ?)", arrayOf(k.substringAfter('|'), ref))
                 db.execSQL("INSERT OR IGNORE INTO name_clue (k, ref, year, sure) VALUES (?, ?, ?, ?)", arrayOf<Any>(k, ref, year, sure))
                 // The surer source's year stands (TMDB's over a provider's).
@@ -1234,7 +1261,41 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     // ---- Version 10: the title page's data ----
 
     fun extras(ref: String): Pair<String, Long>? = readableDatabase.rawQuery("SELECT data, at FROM extras WHERE ref = ?", arrayOf(ref)).use { c ->
-        if (c.moveToFirst()) c.getString(0) to c.getLong(1) else null
+        if (c.moveToFirst()) unpack(c, 0) to c.getLong(1) else null
+    }
+
+    /**
+     * The title page's data packed (4 Dec, smaller library A): about a quarter of its size. Older rows (and rows
+     * that come in from another library or an older backup) are plain text: both read the same.
+     */
+    internal fun pack(text: String): ByteArray = java.io.ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(text.toByteArray(Charsets.UTF_8)) } }.toByteArray()
+
+    private fun unpack(c: android.database.Cursor, i: Int): String =
+        if (c.getType(i) == android.database.Cursor.FIELD_TYPE_BLOB) java.util.zip.GZIPInputStream(c.getBlob(i).inputStream()).use { it.readBytes().toString(Charsets.UTF_8) }
+        else c.getString(i)
+
+    /** Packs the plain rows, a few hundred at a time; once all are packed the library is marked for tidying. Off the screen's thread. */
+    fun packExtrasIfDue(): Int {
+        val db = writableDatabase
+        if (db.rawQuery("SELECT 1 FROM meta WHERE k = 'extras_packed'", null).use { it.moveToFirst() }) return 0
+        var total = 0
+        while (true) {
+            val rows = ArrayList<Pair<String, String>>()
+            db.rawQuery("SELECT ref, data FROM extras WHERE typeof(data) = 'text' LIMIT 300", null).use { c -> while (c.moveToNext()) rows.add(c.getString(0) to c.getString(1)) }
+            if (rows.isEmpty()) break
+            db.beginTransaction()
+            try {
+                for ((ref, data) in rows) db.execSQL("UPDATE extras SET data = ? WHERE ref = ?", arrayOf<Any>(pack(data), ref))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            total += rows.size
+        }
+        db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('extras_packed', ?)", arrayOf(System.currentTimeMillis().toString()))
+        db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('tidy_due', '1')")
+        Diag.log("library", "title page data packed: $total rows")
+        return total
     }
 
     /** Saves a work's extras; a series' status and next episode date also go to its row in `works`. */
@@ -1242,7 +1303,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.execSQL("INSERT OR REPLACE INTO extras (ref, data, at) VALUES (?, ?, ?)", arrayOf<Any>(ref, data, at))
+            db.execSQL("INSERT OR REPLACE INTO extras (ref, data, at) VALUES (?, ?, ?)", arrayOf<Any>(ref, pack(data), at))
             if (status != null) db.execSQL("UPDATE works SET status = ?, next_air = ?, seasons = CASE WHEN ? > 0 THEN ? ELSE seasons END WHERE ref = ?",
                 arrayOf<Any?>(status, nextAir, seasons, seasons, ref))
             db.setTransactionSuccessful()
