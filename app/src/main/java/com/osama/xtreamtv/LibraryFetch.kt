@@ -357,6 +357,15 @@ object LibraryFetch {
     } catch (e: IOException) { 0 }
 
     /**
+     * A problem report (FamilyReports, format v1). The answer's status (200 kept, 400 not this format, 413 too big,
+     * 429 the day's 5 are used, 410 removed on the dashboard, 403 family full), 0 when the library could not be reached.
+     */
+    fun postProblem(server: String, code: String, json: String): Int = try {
+        val body = json.toRequestBody("application/json".toMediaType())
+        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/problem")).post(body).build()).execute().use { it.code }
+    } catch (e: IOException) { 0 }
+
+    /**
      * A title's fresh page or season from the keeper (details overlay): (status, gzip body, its signature).
      * 200 with a body signed by a DAILY key, 404 when the keeper has none (the uploaded group file answers then).
      * Small answers (~3 KB): no resume. Never throws: 0 when the library could not be reached.

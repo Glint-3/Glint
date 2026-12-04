@@ -51,6 +51,9 @@ object GlintState {
     /** The problem shape, with Try again (the page's main colour) and the connection check. */
     fun problem(c: Context, e: Throwable, onAgain: () -> Unit): LinearLayout {
         val (head, line) = Problem.state(c, e)
+        // In the report (cleaned by Redact) and counted for the family dashboard's daily line.
+        Diag.log("error", "a list could not be loaded on ${Diag.screen}: ${e.javaClass.simpleName} ${e.message.orEmpty().take(160)}")
+        FamilyReports.count("lists_failed")
         return problem(c, head, line, onAgain)
     }
 

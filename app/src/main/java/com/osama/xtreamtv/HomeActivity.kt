@@ -1220,6 +1220,13 @@ class HomeActivity : AppCompatActivity() {
         val shadeFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SHADE")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(shadeSwitch, shadeFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(shadeSwitch, shadeFilter)
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { unregisterReceiver(shadeSwitch) } })
+        // adb shell am broadcast -a com.osama.xtreamtv.glinttest.PROBLEM --es kind marked|freeze|daily: a family problem report now.
+        val problemTest = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { FamilyReports.sendForTests(i.getStringExtra("kind") ?: "marked") }
+        }
+        val problemFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.PROBLEM")
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(problemTest, problemFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(problemTest, problemFilter)
+        lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { unregisterReceiver(problemTest) } })
         val filter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.DRAW")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(receiver, filter)
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { unregisterReceiver(receiver) } })

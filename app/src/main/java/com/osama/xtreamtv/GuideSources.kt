@@ -448,7 +448,11 @@ object GuideSources {
         private fun check() { if (count > max) throw java.io.IOException("file over the size limit") }
     }
 
-    private fun log(text: String) { if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintGuide", text) }
+    /** Test builds' log, and the problem report (address numbers and counts only, never an address). */
+    private fun log(text: String) {
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintGuide", text)
+        Diag.log("guide", text)
+    }
 
     // ---- Test builds ----
 

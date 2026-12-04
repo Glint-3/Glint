@@ -459,7 +459,7 @@ class TitleActivity : AppCompatActivity() {
     private fun loadDetails() {
         if (item.type != ContentType.MOVIE) return
         lifecycleScope.launch {
-            val info = try { withContext(Dispatchers.IO) { api.vodInfo(item.id) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            val info = try { withContext(Dispatchers.IO) { api.vodInfo(item.id) } } catch (e: CancellationException) { throw e } catch (e: Exception) { Diag.log("error", "title page: the provider's details could not be read: ${e.javaClass.simpleName}"); null }
             Diag.ready("Title", "page", openedAt)
             askMissingCritics()
             info ?: return@launch

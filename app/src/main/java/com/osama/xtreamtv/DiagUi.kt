@@ -399,6 +399,7 @@ object DiagUi {
                 for (type in pair) {
                     val b = c.pill(row, type) {
                         Diag.log("MARK", "type: $type (for the mark at $at)")
+                        FamilyReports.markReason(type)
                         c.dialog.dismiss()
                     }
                     if (first == null) first = b
@@ -406,6 +407,7 @@ object DiagUi {
             }
             if (page != null) c.pill(c.row(c.dp(12)), "Wrong title · choose the right one") {
                 Diag.log("MARK", "type: Wrong title (for the mark at $at)")
+                FamilyReports.markReason("Wrong title")
                 c.dialog.dismiss()
                 page.openWrongTitle()
             }

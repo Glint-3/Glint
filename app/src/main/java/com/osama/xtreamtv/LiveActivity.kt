@@ -198,10 +198,21 @@ class LiveActivity : AppCompatActivity() {
                 keptCats?.takeIf { it.first == playlist }?.second ?: runCatching { api.categories(ContentType.LIVE) }.getOrDefault(emptyList()).also { keptCats = playlist to it }
             }
             val asked = android.os.SystemClock.uptimeMillis()
-            val all = withContext(Dispatchers.IO) { runCatching { Session.all(api, ContentType.LIVE) }.getOrDefault(emptyList()) }
+            val read = withContext(Dispatchers.IO) { runCatching { Session.all(api, ContentType.LIVE) } }
+            val all = read.getOrDefault(emptyList())
             val providerCats = catsJob.await()
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "live: channel list read in ${android.os.SystemClock.uptimeMillis() - asked} ms")
-            if (all.isEmpty()) { showLoading(false); listTitle.text = "No channels in this playlist"; return@launch }
+            if (all.isEmpty()) {
+                showLoading(false)
+                val failed = read.exceptionOrNull()
+                if (failed != null) {
+                    // A list that could not be had is not an empty playlist: said as such, and in the report.
+                    Diag.log("error", "live: the channel list could not be loaded: ${failed.javaClass.simpleName} ${failed.message.orEmpty().take(160)}")
+                    FamilyReports.count("lists_failed")
+                    listTitle.text = Problem.state(this@LiveActivity, failed).first
+                } else listTitle.text = "No channels in this playlist"
+                return@launch
+            }
             favourites = prefs.favoriteIds(ContentType.LIVE)
             val recent = prefs.recentChannels()
             val built = build(providerCats, all, recent)
@@ -927,6 +938,7 @@ class LiveActivity : AppCompatActivity() {
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "live preview: error ${error.errorCodeName}")
+                        Diag.log("play", "live preview: ${error.errorCodeName}")
                         p.stop()
                         if (!tsIsHls && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
                             tsIsHls = true

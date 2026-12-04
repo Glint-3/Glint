@@ -30,6 +30,9 @@ object HeavyGate {
 
     private val turn = Semaphore(1, true)
     @Volatile private var now: String? = null
+
+    /** The background job holding the turn now ("library day", "ratings fill"…), for the problem reports. */
+    val running: String? get() = now
     private val holder = ThreadLocal<Int>()
 
     /** Runs [block] when it is a big job's turn (see the rules above). Safe to call inside another gated job. */

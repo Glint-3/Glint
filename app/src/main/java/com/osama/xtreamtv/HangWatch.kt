@@ -73,6 +73,7 @@ object HangWatch {
             val screen = Diag.screen
             while (answered != asked && SystemClock.uptimeMillis() - stuckSince < LONGEST_MS) Thread.sleep(50)
             val ms = SystemClock.uptimeMillis() - stuckSince
+            FamilyReports.count("stalls")
             val now = SystemClock.uptimeMillis()
             if (lastLogAt != 0L && now - lastLogAt < EVERY_MS) {
                 skipped++

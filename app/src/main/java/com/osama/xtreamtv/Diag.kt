@@ -107,9 +107,12 @@ object Diag {
                 // For the message on the next open and the red dot until the report is shared.
                 sp.edit().putLong("diag_crash_at", System.currentTimeMillis()).putBoolean("diag_crash_prompted", false).commit()
             }
+            // The family dashboard's copy (FamilyReports): kept now, sent at the next start.
+            runCatching { FamilyReports.crash(error, screen) }
             previous?.uncaughtException(thread, error)
         }
         io.execute { prune() }
+        FamilyReports.init(application)
         // The last session was in front of you and didn't end normally (no crash recorded): Android
         // closed it, usually for memory (2026-11-07: only guessed from a freeze followed by silence).
         if (sp.getBoolean("diag_alive", false)) {
@@ -189,6 +192,7 @@ object Diag {
      */
     fun mark(from: String, activity: Activity?, extra: String = ""): String {
         val at = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        FamilyReports.marked(screen)
         if (!enabled) return at
         val trail = synchronized(keys) { keys.joinToString(" ") }
         val picture = if (includeTitles && activity != null) takePicture(activity) else null
@@ -292,6 +296,9 @@ object Diag {
 
     private var secretsAt = 0L
     private var secrets: List<String> = emptyList()
+
+    /** For the family problem reports: the saved logins and servers, and the family library code. */
+    internal fun secretsForReports(): List<String> = secrets() + listOfNotNull(runCatching { LibraryCode.saved(app) }.getOrNull())
 
     private fun secrets(): List<String> {
         val now = SystemClock.elapsedRealtime()
@@ -621,6 +628,13 @@ object Diag {
         return null
     }
 
+    /** A key for the family report's steps: arrows, OK and Back by name, other keys as "Key". */
+    private fun stepName(code: Int) = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> "Up"; KeyEvent.KEYCODE_DPAD_DOWN -> "Down"; KeyEvent.KEYCODE_DPAD_LEFT -> "Left"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "Right"; KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "OK"; KeyEvent.KEYCODE_BACK -> "Back"
+        else -> keyName(code).lowercase().replaceFirstChar { it.uppercase() }.take(20)
+    }
+
     private fun keyName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("DPAD_")
 
     private object Screens : Application.ActivityLifecycleCallbacks {
@@ -654,6 +668,7 @@ object Diag {
                     if (!startShown && name == "Home") {
                         startShown = true
                         if (Build.VERSION.SDK_INT >= 24) {
+                            FamilyReports.started(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())
                             log("start", "Home shown ${(SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 100 / 10.0} s after the app started")
                         }
                     }
@@ -692,6 +707,7 @@ object Diag {
                     // A key can pass through here more than once (windows inside windows): count it once.
                     val id = event.downTime * 31 + event.eventTime * 7 + event.keyCode * 3 + event.repeatCount
                     if (event.action == KeyEvent.ACTION_DOWN) { lastKeyAt = SystemClock.uptimeMillis(); if (keyWaitingSince == 0L) keyWaitingSince = event.eventTime }
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) FamilyReports.step(stepName(event.keyCode))
                     if (enabled && event.action == KeyEvent.ACTION_DOWN && id != lastKeyId) {
                         lastKeyId = id
                         // A held OK on a card: did anything happen (a message, a question, another screen)?
@@ -741,6 +757,8 @@ object Diag {
 
         override fun onActivityResumed(activity: Activity) {
             screen = activity.javaClass.simpleName.removeSuffix("Activity")
+            FamilyReports.step(screen)
+            FamilyReports.flush()
             if (previous.isNotEmpty() && previous != screen) log("screen", "$previous → $screen (last key ${lastKey.ifEmpty { "none" }})")
             previous = screen
             remember()
@@ -897,6 +915,7 @@ object Diag {
             val am = app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
             val appMb = android.os.Debug.getPss() / 1024
+            FamilyReports.memory(appMb)
             val freeMb = info.availMem / (1024 * 1024)
             val text = "app $appMb MB · TV free $freeMb MB${if (info.lowMemory) " (low)" else ""} · on $screen"
             sp.edit().putString("diag_last_mem", text).putLong("diag_last_seen", System.currentTimeMillis())
@@ -981,6 +1000,8 @@ object Diag {
 
     @Volatile private var beat = SystemClock.elapsedRealtime()
 
+    private var stuckStack: Array<StackTraceElement>? = null
+
     private fun startWatchdog() {
         Thread {
             var stalledSince = 0L
@@ -997,10 +1018,15 @@ object Diag {
                 }
                 main.post { beat = SystemClock.elapsedRealtime() }
                 val gap = SystemClock.elapsedRealtime() - beat
-                if (gap > 5000 && stalledSince == 0L) stalledSince = beat
+                if (gap > 5000 && stalledSince == 0L) {
+                    stalledSince = beat
+                    stuckStack = runCatching { Looper.getMainLooper().thread.stackTrace }.getOrNull()
+                }
                 if (stalledSince != 0L && gap < 1500) {
                     log("freeze", "screen stopped responding for ${(beat - stalledSince) / 100 / 10.0} s ($screen)")
+                    FamilyReports.freeze(beat - stalledSince, screen, stuckStack)
                     stalledSince = 0L
+                    stuckStack = null
                 }
             }
         }.apply { isDaemon = true; name = "diag-watchdog" }.start()
@@ -1031,6 +1057,7 @@ object Diag {
 
                 override fun onLost(network: Network) {
                     lastKind = ""
+                    FamilyReports.dropped()
                     log("network", "connection lost")
                 }
             })

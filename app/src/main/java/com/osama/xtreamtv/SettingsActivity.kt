@@ -1507,6 +1507,11 @@ class SettingsActivity : AppCompatActivity() {
         add(Toggle("diag_on", "Keep a report", "Records how the app behaves", { Diag.enabled }, { Diag.enabled = it }, null,
             Help("Keeps a record of how the app behaves. No addresses, logins or passwords.")))
         add(Toggle("diag_titles", "Include titles in the report", null, { Diag.includeTitles }, { Diag.includeTitles = it }, null, Help("The names of what played, so a problem can be traced to a title.")))
+        // Owner, 27 Nov / 2 Dec: on a TV with the family library code, problems go to the family dashboard (on by default).
+        if (FamilyReports.available(this@SettingsActivity)) add(Toggle("family_problems", "Send problems to the family dashboard",
+            if (Diag.includeTitles) "Crashes, freezes and how Glint runs on this TV. Titles are included." else "Crashes, freezes and how Glint runs on this TV. Never logins or what you watch.",
+            { FamilyReports.on }, { FamilyReports.on = it }, true,
+            Help("A crash, a freeze or a problem you mark goes to the family dashboard at once; a short daily line says how Glint ran. Never logins, addresses, playlist names or what you watch.")))
         add(Choice("diag_keep", "Keep the report for", null, Diag.KEEP_DAYS.map { "$it days" }, { Diag.KEEP_DAYS.indexOf(Diag.keepDays).coerceAtLeast(0) }, { Diag.keepDays = Diag.KEEP_DAYS[it] }, null,
             Help("Older entries go after this many days.")))
         val d = diagNow()

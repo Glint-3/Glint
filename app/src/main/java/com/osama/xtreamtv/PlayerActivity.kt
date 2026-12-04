@@ -1234,6 +1234,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showPlaybackError(reason: String, retrying: Boolean = false) {
         if (isLive && !retrying && tryNextCopy()) return
         progress.visibility = View.GONE
+        if (!retrying) FamilyReports.count(if (isLive) "live_failed" else "video_failed")
         val what = if (isLive) "This channel can't be played right now." else "This video can't be played."
         val hint = (if (retrying) "\nTrying again every 10 seconds." else "") + if (isLive) "\n\nPress Up/Down to change channel." else ""
         errorView.text = "$what\n$reason$hint" + if (Diag.enabled) "\n\nPress OK to add this to the problem report." else ""
