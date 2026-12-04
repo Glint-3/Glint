@@ -24,13 +24,21 @@ import java.util.concurrent.TimeUnit
  */
 object Http {
 
-    /** At most 8 idle connections, each kept 5 minutes (OkHttp's default is 5). */
-    private val pool = ConnectionPool(8, 5, TimeUnit.MINUTES)
+    /**
+     * At most 8 idle connections, each kept 2 minutes (was 5). TV, 4 Dec: after two quiet minutes every
+     * poster on a title page waited 10 s and failed together, then loaded at once when asked again: the
+     * network had dropped the idle connections and they were used anyway. A shorter stay, and [PING_S].
+     */
+    private val pool = ConnectionPool(8, 2, TimeUnit.MINUTES)
+
+    /** A small check every 15 s on shared (HTTP/2) connections such as TMDB's pictures: a dead one is closed, not waited on. */
+    private const val PING_S = 15L
 
     /** The base client: OkHttp's own timeouts (10 s), used as it is by the picture loader. */
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectionPool(pool)
+            .pingInterval(PING_S, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()

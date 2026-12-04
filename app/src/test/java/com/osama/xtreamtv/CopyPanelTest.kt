@@ -61,7 +61,7 @@ class CopyPanelTest {
         // Design 2: the name is the sound (the work's own first), the note the subtitles, the badge the quality.
         assertEquals(listOf("English", "English + French"), p.versions.map { it.label })
         assertEquals(listOf("no subtitles", "French subtitles"), p.versions.map { it.note })
-        assertEquals(listOf("HD", "HD"), p.versions.map { it.badge })
+        assertEquals(listOf("720p", "720p"), p.versions.map { it.badge })
         assertEquals("A", p.versionNow)
     }
 
@@ -70,7 +70,7 @@ class CopyPanelTest {
         val copies = listOf(Copy("hd", fileSounds = listOf("English"), fileSubs = emptyList(), fileHeight = 1080), Copy("sd", fileSounds = listOf("English"), fileSubs = emptyList(), fileHeight = 720))
         val v = CopyChoice.panel(copies.reversed(), "English").versions
         // The best picture first, whatever order the playlist holds them in.
-        assertEquals(listOf("Full HD", "HD"), v.map { it.badge })
+        assertEquals(listOf("1080p", "720p"), v.map { it.badge })
         assertEquals(listOf("English", "English"), v.map { it.label })
     }
 

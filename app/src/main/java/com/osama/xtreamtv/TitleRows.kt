@@ -70,6 +70,9 @@ object TitleRows {
             h.subtitle.text = p.role
             h.subtitle.visibility = if (p.role.isEmpty()) View.INVISIBLE else View.VISIBLE
             h.initials.text = initials(p.name)
+            // A reused circle may have hidden its initials for the last person's photo (TV, 4 Dec: an empty circle, and
+            // one with nothing at all, while a photo was slow or missing): they show again until this photo is in.
+            h.initials.visibility = View.VISIBLE
             // The photo TMDB has for them (kept in the library), round; the initials show until it comes, or when there is none.
             if (p.photo != null) {
                 // The initials make way once the photo is in (they showed through it).

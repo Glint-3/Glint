@@ -1373,7 +1373,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun qualityLabel(): String? = (player?.videoSize?.height ?: 0).takeIf { it > 0 }?.let { Versions.qualityLabel(it) ?: "${it}p" }
+    private fun qualityLabel(): String? = (player?.videoSize?.height ?: 0).takeIf { it > 0 }?.let { Versions.liveQualityLabel(it) ?: "${it}p" }   // live panel
 
     /** Glass "1080p" tag next to the channel name. */
     private fun showLiveQuality() {

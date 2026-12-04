@@ -601,20 +601,35 @@ object Versions {
      */
     fun pictureHeight(width: Int, height: Int): Int = if (width <= 0) height else maxOf(height, (width * 9 + 8) / 16)
 
-    // b21: quality as words, never codes ("1080p", "FHD"): 4K, Full HD, HD, SD (owner's design rule).
+    /**
+     * A film's or episode's quality as it really is (owner, 4 Dec): "4K", "1080p", "720p", "576p", "480p", "CAM";
+     * null when unknown. Live TV keeps the plain words ([liveQualityLabel]).
+     */
     fun qualityLabel(height: Int): String? = when {
         height >= 2000 -> "4K"
-        height >= 1000 -> "Full HD"
-        height >= 700 -> "HD"
-        height >= 400 -> "SD"
+        height >= 1000 -> "1080p"
+        height >= 700 -> "720p"
+        height >= 560 -> "576p"
+        height >= 400 -> "480p"
         height == 1 -> "CAM"
         else -> null
     }
 
-    /** A quality saved before the words (b21, 4 Dec) said "1080p" or "720p": read as the word it is now. */
-    fun qualityWord(saved: String?): String? = when {
-        saved == null -> null
-        Regex("""\d{3,4}p""").matches(saved) -> qualityLabel(saved.dropLast(1).toInt()) ?: saved
+    /** Live TV only (owner, 4 Dec: acceptable there): "4K", "Full HD", "HD", "SD". */
+    fun liveQualityLabel(height: Int): String? = when {
+        height >= 2000 -> "4K"
+        height >= 1000 -> "Full HD"
+        height >= 700 -> "HD"
+        height >= 400 -> "SD"
+        else -> null
+    }
+
+    /** A quality saved as a word for a while (4 Dec: "Full HD", "HD", "SD") is read as its real form again. */
+    fun qualityWord(saved: String?): String? = when (saved) {
+        null -> null
+        "Full HD" -> "1080p"
+        "HD" -> "720p"
+        "SD" -> "480p"
         else -> saved
     }
 

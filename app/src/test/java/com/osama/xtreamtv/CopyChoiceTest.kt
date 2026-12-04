@@ -38,7 +38,7 @@ class CopyChoiceTest {
         assertTrue(p.quality.isEmpty())
         // Since 23 Nov the two copies are shown as versions, named by their quality (rule 9).
         assertEquals("English", p.pill)
-        assertEquals(listOf("Full HD", "HD"), p.versions.map { it.badge })
+        assertEquals(listOf("1080p", "720p"), p.versions.map { it.badge })
     }
 
     // 3b. The same once both files are read: quality is offered.
@@ -46,7 +46,7 @@ class CopyChoiceTest {
         val p = CopyChoice.panel(
             listOf(Copy("sd", fileSounds = listOf("English"), fileHeight = 720), Copy("hd", fileSounds = listOf("English"), fileHeight = 1080)), "English",
         )
-        assertEquals(listOf("Full HD", "HD"), values(p.quality))
+        assertEquals(listOf("1080p", "720p"), values(p.quality))
         assertEquals("hd", p.play.id)
     }
 
@@ -70,7 +70,7 @@ class CopyChoiceTest {
         )
         val p = CopyChoice.panel(copies, "English")
         assertEquals(listOf("English", "Arabic", "Arabic (Egyptian)"), values(p.sound))
-        assertEquals("HD", p.sound[2].note)
+        assertEquals("720p", p.sound[2].note)
         assertNull(p.sound[1].note)
     }
 
@@ -173,7 +173,7 @@ class CopyChoiceTest {
     // The quality picked for a slow connection chooses among the copies of that sound.
     @Test fun aPickedQualityChoosesTheCopy() {
         val copies = listOf(Copy("a", fileSounds = listOf("English"), fileHeight = 1080), Copy("b", fileSounds = listOf("English"), fileHeight = 720))
-        assertEquals("b", CopyChoice.panel(copies, "English", Picked(quality = "HD")).play.id)
+        assertEquals("b", CopyChoice.panel(copies, "English", Picked(quality = "720p")).play.id)
     }
 
     // The work's language unknown: the first sound on offer starts, and nothing is called original.
@@ -185,9 +185,9 @@ class CopyChoiceTest {
 
     // A wide cinema picture counts by its width (22 Nov: "544p" on films that are 720p).
     @Test fun aWidePictureCountsByItsWidth() {
-        assertEquals("Full HD", Versions.qualityLabel(Versions.pictureHeight(1920, 800)))
-        assertEquals("HD", Versions.qualityLabel(Versions.pictureHeight(1280, 536)))
-        assertEquals("HD", Versions.qualityLabel(Versions.pictureHeight(1280, 720)))
+        assertEquals("1080p", Versions.qualityLabel(Versions.pictureHeight(1920, 800)))
+        assertEquals("720p", Versions.qualityLabel(Versions.pictureHeight(1280, 536)))
+        assertEquals("720p", Versions.qualityLabel(Versions.pictureHeight(1280, 720)))
         assertEquals("4K", Versions.qualityLabel(Versions.pictureHeight(3840, 1600)))
         // An old 4:3 picture keeps its height; a width not known changes nothing.
         assertEquals(576, Versions.pictureHeight(720, 576))
@@ -206,13 +206,13 @@ class CopyChoiceTest {
         val p = CopyChoice.panel(film, "English")
         assertEquals("English", p.soundNow)
         assertEquals("Arabic", p.subtitlesNow)
-        assertEquals("Full HD", p.qualityNow)
+        assertEquals("1080p", p.qualityNow)
         assertEquals("hd-subs", p.play.id)
     }
 
     // The fault of 22 Nov: a quality picked held the film to a file with no subtitles.
     @Test fun aQualityPickedKeepsTheSubtitlesWhereThatQualityHasThem() {
-        val p = CopyChoice.panel(film, "English", Picked(quality = "Full HD"))
+        val p = CopyChoice.panel(film, "English", Picked(quality = "1080p"))
         assertEquals("hd-subs", p.play.id)
         assertEquals(listOf("Off", "Arabic", "English"), values(p.subtitles))
     }
@@ -220,15 +220,15 @@ class CopyChoiceTest {
     // A quality with none says so before it is picked, and going back brings the subtitles back.
     @Test fun aQualityWithNoSubtitlesSaysSoAndIsNotATrap() {
         val p = CopyChoice.panel(film, "English")
-        assertEquals("no subtitles", p.quality.first { it.value == "HD" }.note)
-        assertNull(p.quality.first { it.value == "Full HD" }.note)
-        val low = CopyChoice.panel(film, "English", Picked(quality = "HD"))
+        assertEquals("no subtitles", p.quality.first { it.value == "720p" }.note)
+        assertNull(p.quality.first { it.value == "1080p" }.note)
+        val low = CopyChoice.panel(film, "English", Picked(quality = "720p"))
         assertEquals("sd-bare", low.play.id)
         // Since 23 Nov the list stays (rule 7); the copy playing has none, so nothing is ticked but Off.
         assertEquals(listOf("Off", "Arabic", "English"), values(low.subtitles))
         assertEquals("Off", low.subtitlesNow)
-        assertEquals("HD", low.qualityNow)
-        val back = CopyChoice.panel(film, "English", Picked(quality = "Full HD"))
+        assertEquals("720p", low.qualityNow)
+        val back = CopyChoice.panel(film, "English", Picked(quality = "1080p"))
         assertEquals(listOf("Off", "Arabic", "English"), values(back.subtitles))
     }
 
@@ -236,7 +236,7 @@ class CopyChoiceTest {
     @Test fun aQualityPickedDoesNotBlockAnotherSound() {
         val copies = listOf(Copy("en-hd", fileSounds = listOf("English"), fileHeight = 1080), Copy("en-sd", fileSounds = listOf("English"), fileHeight = 720),
             Copy("fr-hd", fileSounds = listOf("French"), fileHeight = 1080))
-        assertEquals("fr-hd", CopyChoice.panel(copies, "English", Picked(sound = "French", quality = "HD")).play.id)
+        assertEquals("fr-hd", CopyChoice.panel(copies, "English", Picked(sound = "French", quality = "720p")).play.id)
     }
 
     // The same picks always give the same panel, whatever was touched before.
@@ -275,9 +275,13 @@ class CopyChoiceTest {
     // b21: a quality saved as a code before 4 Dec is read as its word.
     @Test
     fun oldSavedQualityReadsAsWord() {
-        assertEquals("Full HD", Versions.qualityWord("1080p"))
-        assertEquals("HD", Versions.qualityWord("720p"))
-        assertEquals("SD", Versions.qualityWord("480p"))
+        assertEquals("1080p", Versions.qualityWord("1080p"))
+        assertEquals("720p", Versions.qualityWord("720p"))
+        assertEquals("480p", Versions.qualityWord("480p"))
+        // Saved for a while as words (4 Dec): read as the real form again.
+        assertEquals("1080p", Versions.qualityWord("Full HD"))
+        assertEquals("720p", Versions.qualityWord("HD"))
+        assertEquals("4K", Versions.qualityWord("4K"))
         assertEquals("4K", Versions.qualityWord("4K"))
         assertEquals(null, Versions.qualityWord(null))
     }

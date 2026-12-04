@@ -64,8 +64,8 @@ object Channels {
         /** The country or language the name is tagged with ("AR", "UK", "TR"), or null. Not part of [key]. */
         val region: String? = null,
     ) {
-        /** "4K", "Full HD", "HD", "SD" ([Versions.qualityLabel]); null when the name says nothing. */
-        val quality: String? get() = Versions.qualityLabel(height)
+        /** "4K", "Full HD", "HD", "SD" ([Versions.liveQualityLabel]); null when the name says nothing. */
+        val quality: String? get() = Versions.liveQualityLabel(height)
     }
 
     /** One copy as a playlist lists it. [epgId] is the provider's `epg_channel_id` (may be blank). */
