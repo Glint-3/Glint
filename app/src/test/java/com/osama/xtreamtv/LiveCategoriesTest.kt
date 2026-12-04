@@ -1,6 +1,7 @@
 package com.osama.xtreamtv
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveCategoriesTest {
@@ -71,6 +72,14 @@ class LiveCategoriesTest {
         assertEquals("KSA Sports 2", Channels.clean("KSA SPORTS2"))
         assertEquals("MBC 1", Channels.clean("MBC1"))
         assertEquals("2M", Channels.clean("2M"))
+    }
+
+    @Test fun aCountryAddedToANameIsAWord() {
+        val copies = listOf(Channels.Source("a", "Af | DSTV: Travel Channel HD"), Channels.Source("r", "Ro: Travel Channel"), Channels.Source("p", "PL: Travel Channel"))
+        assertEquals(setOf("Travel Channel Africa", "Travel Channel Romania", "Travel Channel Poland"), Channels.group(copies) { _, _ -> true }.map { it.name }.toSet())
+        // A name that already says its country gets nothing added.
+        val libya = listOf(Channels.Source("l", "Ly| Libya Sport 2 HD"), Channels.Source("p", "Ps| Libya Sport 2"))
+        assertTrue(Channels.group(libya) { _, _ -> true }.any { it.name == "Libya Sport 2" })
     }
 
     @Test fun untaggedMajorityStaysApartFromATaggedFeed() {

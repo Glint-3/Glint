@@ -334,7 +334,7 @@ object Channels {
                 val region = part.firstNotNullOfOrNull { it.facts.region }
                 // One name for two channels (Arabic and French beIN Sport 1): the country or language says which.
                 var name = shownName(ordered)
-                if (parts.size > 1 && region != null) regionWord(region).let { w -> if (!name.endsWith(w, ignoreCase = true)) name = "$name $w" }
+                if (parts.size > 1 && region != null) regionWord(region).let { w -> if (!Regex("(?i)\\b${Regex.escape(w)}\\b").containsMatchIn(name)) name = "$name $w" }
                 out.add(part.minOf { firstAt.getValue(it) } to Channel(key, name, region, ordered, guideId(ordered, key, region)))
             }
         }
@@ -407,6 +407,14 @@ object Channels {
         "AR" -> "Arabic"; "EN" -> "English"; "FR" -> "French"; "TR" -> "Turkish"; "DE" -> "German"; "ES" -> "Spanish"
         "IT" -> "Italian"; "PT" -> "Portuguese"; "NL" -> "Dutch"; "RU" -> "Russian"; "IN" -> "India"; "PK" -> "Pakistan"
         "US" -> "USA"; "CA" -> "Canada"; "AU" -> "Australia"; "KSA" -> "Saudi"; "EG" -> "Egypt"
+        // Owner, 4 Dec: "Travel Channel AF" read as a leftover mark; a country is written as a word.
+        "UK" -> "UK"; "BR" -> "Brazil"; "EN" -> "English"; "IR" -> "Iran"; "KU" -> "Kurdish"; "PL" -> "Poland"
+        "GR" -> "Greece"; "AL" -> "Albania"; "SE" -> "Sweden"; "NO" -> "Norway"; "DK" -> "Denmark"; "BE" -> "Belgium"
+        "UAE" -> "UAE"; "MA" -> "Morocco"; "DZ" -> "Algeria"; "TN" -> "Tunisia"; "LB" -> "Lebanon"; "IQ" -> "Iraq"
+        "KW" -> "Kuwait"; "QA" -> "Qatar"; "JO" -> "Jordan"; "SY" -> "Syria"; "OM" -> "Oman"; "BH" -> "Bahrain"
+        "EXYU" -> "Ex-Yu"; "PS" -> "Palestine"; "YE" -> "Yemen"; "LY" -> "Libya"; "RO" -> "Romania"; "HU" -> "Hungary"
+        "IL" -> "Israel"; "MX" -> "Mexico"; "CZ" -> "Czech"; "CO" -> "Colombia"; "UA" -> "Ukraine"; "BA" -> "Bosnia"
+        "MK" -> "Macedonia"; "AM" -> "Armenia"; "AZ" -> "Azerbaijan"; "BG" -> "Bulgaria"; "AF" -> "Africa"; "AG" -> "Argentina"
         else -> code
     }
 

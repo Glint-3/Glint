@@ -23,7 +23,8 @@ object LiveChannels {
     // 5: a quality mark glued to a channel number ("SD1", 4 Dec): saved groupings are made again.
     // 6: a provider's short mark in front ("L: Roya", 4 Dec) is no longer part of the name.
     // 7: every provider mark in front ("Local:", "Ps|", "Kids | VIP:"), more countries, smileys (4 Dec).
-    private const val FORMAT = 7   // 4: tagged and untagged copies apart, glued quality marks, clean names (27 Nov)
+    // 8: a country added to tell channels apart is a word ("Travel Channel Africa", not "... AF") (4 Dec).
+    private const val FORMAT = 8   // 4: tagged and untagged copies apart, glued quality marks, clean names (27 Nov)
     private const val WARM_AFTER_MS = 4_000L
 
     private var app: Context? = null
