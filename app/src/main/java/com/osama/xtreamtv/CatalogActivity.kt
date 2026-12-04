@@ -169,7 +169,10 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         private fun nameKey(item: StreamItem) = item.name + "\t" + item.year.orEmpty()
 
         /** Another playlist was opened: its names are made again. */
-        fun forgetNames() { nameMemo.clear(); letterMemo.clear() }
+        fun forgetNames() { nameMemo.clear(); letterMemo.clear(); lastPlaces.clear() }
+
+        /** a15: Movies and Series each keep their own place when you go to another tab and back (row, card). */
+        private val lastPlaces = HashMap<ContentType, Pair<Int, Int>>()
 
         /** Glint is in the background and the TV is short of memory: the pages' kept rows go too. */
         fun releaseRows() { forgetNames(); android.os.Handler(android.os.Looper.getMainLooper()).post { memo.clear() } }
@@ -689,6 +692,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         type = runCatching { ContentType.valueOf(intent.getStringExtra(EXTRA_TYPE) ?: "MOVIE") }.getOrDefault(ContentType.MOVIE)
         pendingAllBest = intent.getBooleanExtra(EXTRA_ALL_BEST, false)
         cameFromSeeAll = pendingAllBest
+        // a15: opened from the tabs, the page goes back to where you were on it (See all opens at its own section).
+        if (!pendingAllBest && savedInstanceState == null) place = lastPlaces[type]
         scope = Scope.from(intent)
         Appearance.apply(this)
         setContentView(R.layout.activity_catalog)
@@ -846,7 +851,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val card = generateSequence(f) { it.parent as? View }.firstOrNull { it.parent === row } ?: return
         val at = built.indexOf(row)
         val pos = row.getChildAdapterPosition(card)
-        if (at >= 0 && pos >= 0) place = at to pos
+        if (at >= 0 && pos >= 0) { place = at to pos; lastPlaces[type] = at to pos }
     }
 
     private fun restorePlace(tries: Int = 0) {
@@ -1064,7 +1069,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 if (first.isEmpty() && genres.isEmpty() && rest.isEmpty()) { clearRows(); showNothing(); return@launch }
                 memo[slot] = Made(key, maker.arrange(first + genres + rest) + everyRow, list, HashMap(entries))
                 buildAhead()
-                landOnFirst()
+                if (place != null) restorePlace() else landOnFirst()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2825,6 +2830,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
     /** Back deep in the rows: to the first row (the usual TV way); from there Back leaves. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        MediaKeys.asOk(event)?.let { return dispatchKeyEvent(it) }
         lastKeyAt = android.os.SystemClock.uptimeMillis()
         // (The OK that opened this page is let go here: its release is not a use of this page. It
         // kept the highlight on the page's button instead of the first row. Owner, 2026-11-16.)

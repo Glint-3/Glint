@@ -39,7 +39,7 @@ internal object UpdateWindows {
     private fun LinearLayout.insertBeforePills(v: View, lp: LinearLayout.LayoutParams) = addView(v, (childCount - 1).coerceAtLeast(0), lp)
 
     /** 1. The offer: the size and whether there is room, before choosing. Later is highlighted first. */
-    fun offer(a: Activity, title: String, message: String, apkBytes: Long, room: Boolean, onInstall: () -> Unit): Dialog {
+    fun offer(a: Activity, title: String, message: String, apkBytes: Long, room: Boolean, notes: List<String> = emptyList(), onInstall: () -> Unit): Dialog {
         lateinit var d: Dialog
         val later = Glint.pill(a, "Later").apply { setOnClickListener { d.dismiss() } }
         val install = Glint.pill(a, "Install").apply { setOnClickListener { d.dismiss(); onInstall() } }
@@ -48,6 +48,13 @@ internal object UpdateWindows {
             gravity = Gravity.CENTER_HORIZONTAL
             if (apkBytes > 0) addView(Glint.chip(a, "${mb(apkBytes)} download", R.drawable.ic_g_download), chipLp(a))
             addView(if (room) Glint.chip(a, "Room on this TV", R.drawable.ic_g_check, GlintInk.GOOD) else Glint.chip(a, "Glint will make room first", R.drawable.ic_g_info, GlintInk.WAIT), chipLp(a))
+        }
+        // w7: What's new in this version, a few short lines, before the size and room.
+        if (notes.isNotEmpty()) {
+            val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+            list.addView(text(a, "What's new", 13f, GlintInk.SUB))
+            for (n in notes) list.addView(text(a, "·  $n", 14f, GlintInk.TEXT).apply { setPadding(0, a.dp(4), 0, 0) })
+            box.insertBeforePills(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(16) })
         }
         box.insertBeforePills(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(16); gravity = Gravity.CENTER_HORIZONTAL })
         d = GlintWindow.show(a, box)

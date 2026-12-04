@@ -158,6 +158,7 @@ class LiveActivity : AppCompatActivity() {
     private var chooser: GuideChooser? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        MediaKeys.asOk(event)?.let { return dispatchKeyEvent(it) }
         if (chooser?.onKey(event) == true) return true
         return super.dispatchKeyEvent(event)
     }

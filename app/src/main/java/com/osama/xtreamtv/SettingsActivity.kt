@@ -1308,7 +1308,7 @@ class SettingsActivity : AppCompatActivity() {
         var bar: android.widget.ProgressBar? = null
         var label: TextView? = null
         val card = DiagUi.card(this, 520) { c ->
-            c.title(title, R.drawable.ic_glass_download, c.color(R.attr.appAccent))
+            c.title(title, R.drawable.ic_g_download, c.color(R.attr.appAccent))
             c.line(if (canCancel) "Matching the backup with this TV's playlists" else "One moment", 13f)
             bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
@@ -1459,7 +1459,7 @@ class SettingsActivity : AppCompatActivity() {
     /** Add a phone: the code to scan. It closes by itself once a phone joins. */
     private fun phonePanelCard() {
         DiagUi.card(this, 760) { c ->
-            c.title("Add a phone", R.drawable.ic_glass_phone, c.color(R.attr.appAccent))
+            c.title("Add a phone", R.drawable.ic_g_phone, c.color(R.attr.appAccent))
             c.line("Search, play and use your phone as a remote. Same Wi-Fi as this TV; nothing goes through the internet.", 13f)
             val url = PhonePanel.joinAddress()
             if (url != null) {

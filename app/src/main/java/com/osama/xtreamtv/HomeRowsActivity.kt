@@ -93,7 +93,7 @@ class HomeRowsActivity : AppCompatActivity() {
         // The keys, in one line at the bottom.
         val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0) }
         // Key hints as small frosted pills, the key bright and what it does quieter (owner, 2026-11-15).
-        for ((key, what) in listOf("▲ ▼" to "Choose", "▶" to "Show or hide", "OK" to "Move a row", "Back" to "Done")) {
+        for ((key, what) in listOf("Up, Down" to "Choose", "Right" to "Show or hide", "OK" to "Move a row", "Back" to "Done")) {
             keys.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

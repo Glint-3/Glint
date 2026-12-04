@@ -227,6 +227,7 @@ class TitleActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        previewedThisVisit = false
         super.onStop()
         // The film opened ahead and not taken by the player (the page was left another way): let go.
         PlayerWarm.drop("the page was left")
@@ -1150,10 +1151,15 @@ class TitleActivity : AppCompatActivity() {
     // ---- The muted preview (tp-preview.png): 3 s resting on the top, the trailer plays without sound ----
 
     private var previewOn = false
+    private var previewedThisVisit = false
     private val startPreview = Runnable {
         val key = trailer ?: return@Runnable
         if (folded || copyList != null || menuList != null || findViewById<View>(R.id.trailer_view).visibility == View.VISIBLE) return@Runnable
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@Runnable
+        // i2: the same safety rules as Home: screen on, nothing over the page, once per visit.
+        val power = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        if (!hasWindowFocus() || !power.isInteractive || GlintIdle.asleep || previewedThisVisit) return@Runnable
+        previewedThisVisit = true
         val view = findViewById<TrailerView>(R.id.hero_trailer)
         previewOn = true
         view.alpha = 0f
@@ -1387,10 +1393,14 @@ class TitleActivity : AppCompatActivity() {
         when {
             status != null -> chips += status to 0
             further != null -> chips += (if (further.airYear > 0) "Season ${further.number}  ·  ${further.airYear}" else "Season ${further.number} announced") to 5
-            x.status == "Ended" || x.status == "Canceled" -> chips += "Ended" to 5
+            // m8: complete, with the year it ended (its last season's year).
+            x.status == "Ended" || x.status == "Canceled" -> chips += (x.seasons.maxOfOrNull { it.airYear }?.takeIf { it > 0 }?.let { "Ended $it" } ?: "Ended") to 5
         }
         val n = series?.takeIf { it.loaded }?.seasonCount ?: 0
-        if (n > 0) chips += (if (n == 1) "1 season" else "$n seasons") to 6
+        // m8: seasons and the episodes you can watch, in one chip ("3 seasons · 30 episodes").
+        val eps = series?.seasonSizes()?.values?.sum() ?: 0
+        val seasonsWord = if (n == 1) "1 season" else "$n seasons"
+        if (n > 0) chips += (if (eps > 0) "$seasonsWord  ·  ${if (eps == 1) "1 episode" else "$eps episodes"}" else seasonsWord) to 6
         if (chips == hero.extraChips) return
         hero.extraChips = chips
         hero.show(HomeHero.Content(item, trail, "Play"), now = true)
@@ -1762,6 +1772,11 @@ class TitleActivity : AppCompatActivity() {
     // ---- Keys ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // x7: Play on the remote plays the title (its main button), wherever the highlight is.
+        if (MediaKeys.isPlay(event.keyCode) && choiceBody == null) {
+            if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) buttons.getChildAt(0)?.performClick()
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN) userMoved = true
         // Sound and subtitles open: Up, Down, Left and Right move between its lines and lists.
         choiceBody?.let { body ->

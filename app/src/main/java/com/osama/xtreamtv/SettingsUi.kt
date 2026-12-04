@@ -303,10 +303,10 @@ object SettingsUi {
             setPadding(c.dp(5), c.dp(1), c.dp(5), c.dp(1))
             background = GradientDrawable().apply { cornerRadius = c.dp(8).toFloat(); setColor(if (on) c.themeColor(R.attr.appAccent) else 0x22FFFFFF) }
         }
-        addView(small(c, if (!mixedChosen) "Movies / Series switch  ✓" else "Movies / Series switch", 9f))
+        addView(small(c, if (!mixedChosen) "Movies / Series switch  · chosen" else "Movies / Series switch", 9f))
         addView(LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, c.dp(3), 0, c.dp(3)); addView(chip("Movies", true)); addView(View(c), LinearLayout.LayoutParams(c.dp(4), 1)); addView(chip("Series", false)) })
         addView(posters(intArrayOf(0xFF7A2E2E.toInt(), 0xFF3B4A6B.toInt(), 0xFF6B5A2E.toInt(), 0xFF2E5B4A.toInt(), 0xFF5A2E6B.toInt())))
-        addView(small(c, if (mixedChosen) "Mixed  ✓" else "Mixed", 9f).apply { setPadding(0, c.dp(7), 0, c.dp(3)) })
+        addView(small(c, if (mixedChosen) "Mixed  · chosen" else "Mixed", 9f).apply { setPadding(0, c.dp(7), 0, c.dp(3)) })
         addView(posters(intArrayOf(0xFF3B4A6B.toInt(), 0xFF7A2E2E.toInt(), 0xFF2E6B3A.toInt(), 0xFF6B5A2E.toInt(), 0xFF6B2E4A.toInt())))
     }
 

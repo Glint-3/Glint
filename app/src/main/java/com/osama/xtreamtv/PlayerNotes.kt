@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 
@@ -54,7 +53,7 @@ class NotePill(private val context: Context, private val root: FrameLayout) {
     }
 
     /** [tries]: dots, [done] of them lit; null: no dots. */
-    fun show(title: String, sub: String?, done: Int = 0, tries: Int? = null) {
+    fun show(title: String, sub: String?, done: Int = 0, tries: Int? = null, busy: Boolean = true) {
         hide(animate = false)
         val pill = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -63,8 +62,16 @@ class NotePill(private val context: Context, private val root: FrameLayout) {
             setPadding(dp(18), dp(12), dp(22), dp(12))
             elevation = dp(12).toFloat()
         }
-        pill.addView(ProgressBar(context).apply { isIndeterminate = true; indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt()) },
-            LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(14) })
+        // b12: Glint's own symbol turning slowly, not Android's round spinner; still on a weak TV.
+        if (busy) pill.addView(android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.ic_g_refresh)
+            setColorFilter(0xFFFFFFFF.toInt())
+            if (!Look.isLightDevice(context)) {
+                startAnimation(android.view.animation.RotateAnimation(0f, 360f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f).apply {
+                    duration = 1600; repeatCount = android.view.animation.Animation.INFINITE; interpolator = android.view.animation.LinearInterpolator()
+                })
+            }
+        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(14) })
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         words.addView(TextView(context).apply { TextViewCompat.setTextAppearance(this, R.style.GText_Body); setTextColor(0xFFFFFFFF.toInt()); text = title })
         if (!sub.isNullOrBlank()) words.addView(TextView(context).apply { TextViewCompat.setTextAppearance(this, R.style.GText_Label); setTextColor(0xCCFFFFFF.toInt()); text = sub })

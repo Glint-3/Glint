@@ -115,7 +115,7 @@ object BackupUi {
 
     private fun failed(a: AppCompatActivity, title: String, message: String) {
         DiagUi.card(a, 600) { c ->
-            c.title(title, R.drawable.ic_glass_flag, DiagUi.RED)
+            c.title(title, R.drawable.ic_g_flag, DiagUi.RED)
             c.line(message, 15f, top = 10)
             focusLater(c.pill(c.row(c.dp(18)), "OK") { c.dialog.dismiss() })
         }
@@ -133,7 +133,7 @@ object BackupUi {
         val chosen = LinkedHashSet(all.map { it.id })
         val prefs = Prefs(a)
         DiagUi.card(a, 640) { c ->
-            c.title(title, R.drawable.ic_glass_user, c.color(R.attr.appAccent))
+            c.title(title, R.drawable.ic_g_user, c.color(R.attr.appAccent))
             c.line(hint, 13f)
             lateinit var next: TextView
             val names = HashMap<String, TextView>()
@@ -167,7 +167,7 @@ object BackupUi {
     private fun backupWays(a: AppCompatActivity, saver: FileSaver, ids: Set<String>) {
         var library = true
         DiagUi.card(a, 640) { c ->
-            c.title("Backup", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("Backup", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             val now = Backup.current(a).only(ids)
             c.line(now.describe() + " (" + now.playlists.joinToString(", ") { it.name } + ")", 13f)
             focusLater(stacked(c, "Save to this TV / USB", "A locked file you can copy to a USB stick", 14) { c.dialog.dismiss(); protect(a, phone = false) { lock, secret -> saveToFile(a, saver, library, ids, lock, secret) } })
@@ -177,14 +177,14 @@ object BackupUi {
             fun show() { tick.text = Glint.symbolText(a, R.drawable.ic_g_check, "  Include library data (scores, cast, matches)", tick.textSize.toInt(), tick.currentTextColor, if (library) 255 else 60) }
             show()
             tick.setOnClickListener { library = !library; show() }
-            c.note("Never included: the MDBList and TMDB keys, and problem reports.", c.color(R.attr.appTextSecondary), R.drawable.ic_glass_key)
+            c.note("Never included: the MDBList and TMDB keys, and problem reports.", c.color(R.attr.appTextSecondary), R.drawable.ic_g_key)
         }
     }
 
     /** How to protect the file: a code made for you (recommended), your own password, or none. */
     private fun protect(a: AppCompatActivity, phone: Boolean, then: (Backup.Lock, String?) -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title("Protect this backup", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
+            c.title("Protect this backup", R.drawable.ic_g_key, c.color(R.attr.appAccent))
             if (phone) c.line("The file stays on your phone, so protect it.", 13f)
             focusLater(stacked(c, "Make a code for me (recommended)", "A new code for this backup. You type it when restoring.", 14) { c.dialog.dismiss(); then(Backup.Lock.CODE, Backup.newCode()) })
             stacked(c, "Use my own password", "Typed twice. It can't be recovered if forgotten.") { c.dialog.dismiss(); ownPassword(a) { then(Backup.Lock.PASSWORD, it) } }
@@ -194,7 +194,7 @@ object BackupUi {
 
     private fun ownPassword(a: AppCompatActivity, then: (String) -> Unit) {
         DiagUi.card(a, 600) { c ->
-            c.title("Your backup password", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
+            c.title("Your backup password", R.drawable.ic_g_key, c.color(R.attr.appAccent))
             c.line("At least 4 characters. It can't be recovered if forgotten.", 13f)
             val one = field(c, "Password", "password")
             val two = field(c, "Type it again", "password")
@@ -215,7 +215,7 @@ object BackupUi {
 
     /** A small "working" window while the backup is made (the library data can take a few seconds). */
     private fun working(a: AppCompatActivity, text: String): DiagUi.Card = DiagUi.card(a, 520) { c ->
-        c.title(text, R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+        c.title(text, R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
         c.line("A few seconds…", 14f, top = 8)
         c.dialog.setCancelable(false)
     }
@@ -241,7 +241,7 @@ object BackupUi {
     /** After saving: where it went and, with a code, the code (shown once). */
     private fun saved(a: AppCompatActivity, title: String, message: String, lock: Backup.Lock, secret: String?) {
         DiagUi.card(a, 640) { c ->
-            c.title(title, R.drawable.ic_glass_refresh, DiagUi.GREEN)
+            c.title(title, R.drawable.ic_g_refresh, DiagUi.GREEN)
             c.line(message, 14f, top = 8)
             when (lock) {
                 Backup.Lock.CODE -> {
@@ -267,7 +267,7 @@ object BackupUi {
     /** Sending TV: the code from the other TV, then [make] writes the file locked with that code, and it goes over. */
     private fun sendToTv(a: AppCompatActivity, kind: Kind, make: (File, String) -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title("Send to another TV", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("Send to another TV", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             c.step(1, kind.otherTv)
             c.step(2, "Type the 6-digit code it shows.")
             val code = field(c, "6-digit code", "digits")
@@ -348,7 +348,7 @@ object BackupUi {
         }
         if (!startServer(server!!, Transfer.TV_PORT)) { failed(a, "Receive from another TV", "Couldn't open the receiving page. Try again in a moment."); return }
         card = DiagUi.card(a, 600) { c ->
-            c.title("Receive from another TV", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("Receive from another TV", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             big(c, code.substring(0, 3) + " " + code.substring(3))
             c.line(kind.oldTv, 15f, top = 12, tint = c.color(R.attr.appText))
             val time = c.line(timeLeft(server!!.endsAt), 13f, top = 8)
@@ -426,7 +426,7 @@ object BackupUi {
         // Test builds: the page's path for the test tools (works once, 5 minutes).
         if (BuildConfig.DEBUG) android.util.Log.d("BackupPhone", "page /p/$token/")
         DiagUi.card(a, 700) { c ->
-            c.title("Send to my phone", R.drawable.ic_glass_phone, c.color(R.attr.appAccent))
+            c.title("Send to my phone", R.drawable.ic_g_phone, c.color(R.attr.appAccent))
             val text = qrRow(c, url, listOf("Scan with your phone's camera.", "Tap Save to phone.", "Same Wi-Fi as this TV."))
             val time = c.line(timeLeft(server!!.endsAt), 13f, top = 10)
             focusLater(c.pill(c.row(c.dp(16)), "Close") { c.dialog.dismiss() })
@@ -489,7 +489,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         if (!startServer(server!!, Transfer.PHONE_PORT)) { failed(a, "From my phone", "Couldn't open the phone page. Try again in a moment."); return }
         if (BuildConfig.DEBUG) android.util.Log.d("BackupPhone", "page /p/$token/")
         card = DiagUi.card(a, 700) { c ->
-            c.title("From my phone", R.drawable.ic_glass_phone, c.color(R.attr.appAccent))
+            c.title("From my phone", R.drawable.ic_g_phone, c.color(R.attr.appAccent))
             qrRow(c, url, listOf("Scan with your phone's camera.", "Choose the file.", "Tap Send to TV."))
             val time = c.line(timeLeft(server!!.endsAt), 13f, top = 10)
             focusLater(c.pill(c.row(c.dp(16)), "Cancel") { c.dialog.dismiss() })
@@ -513,7 +513,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
     /** Settings → Library data → Back up: this TV / USB ([saveFile]), another TV, or the phone. */
     fun libraryBackupMenu(a: AppCompatActivity, saveFile: () -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title("Back up library data", R.drawable.ic_glass_download, c.color(R.attr.appAccent))
+            c.title("Back up library data", R.drawable.ic_g_download, c.color(R.attr.appAccent))
             c.line("Scores, cast and which title is which. No logins, addresses or keys.", 13f)
             focusLater(stacked(c, "Save to this TV / USB", "A file you can copy to a USB stick", 14) { c.dialog.dismiss(); saveFile() })
             stacked(c, "Send to another TV", "Straight over the home Wi-Fi, with a 6-digit code") { c.dialog.dismiss(); sendToTv(a, LIBRARY) { out, digits -> Backup.writeLibrary(a, out, Backup.Lock.TRANSFER, digits) } }
@@ -529,7 +529,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
                     phoneDownload(a, out, Library.fileName(), "Library data · ${"%,d".format(titles)} titles · ${"%,d".format(works)} movies and series",
                         "No logins, addresses or keys are in this file.") {
                         DiagUi.card(a, 560) { d ->
-                            d.title("Saved on your phone", R.drawable.ic_glass_download, DiagUi.GREEN)
+                            d.title("Saved on your phone", R.drawable.ic_g_download, DiagUi.GREEN)
                             d.line("On another TV: Settings → Ratings → Library data → Restore → From my phone.", 14f, top = 8)
                             focusLater(d.pill(d.row(d.dp(16)), "Done") { d.dialog.dismiss() })
                         }
@@ -546,7 +546,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
     fun libraryRestoreMenu(a: AppCompatActivity, pickFile: () -> Unit, restore: (File) -> Unit) {
         val fromTest = LibraryShare.canBring(a)
         DiagUi.card(a, 640) { c ->
-            c.title("Restore library data", R.drawable.ic_glass_file, c.color(R.attr.appAccent))
+            c.title("Restore library data", R.drawable.ic_g_backup, c.color(R.attr.appAccent))
             c.line("Only adds: nothing on this TV is removed, and Undo puts it back.", 13f)
             if (fromTest) focusLater(stacked(c, "From Glint test on this TV", "Everything the test app has looked up, in one step", 14) { c.dialog.dismiss(); bringFromTest(a, restore) })
             stacked(c, "From this TV / USB", "A library data file on this TV or a USB stick", if (fromTest) 8 else 14) { c.dialog.dismiss(); pickFile() }
@@ -578,7 +578,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
 
     fun restoreMenu(a: AppCompatActivity, opener: FileOpener, done: () -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title("Restore", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("Restore", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             c.line("Next you choose Merge (keep everything) or Replace.", 13f)
             focusLater(stacked(c, "From this TV / USB", "A backup file on this TV or a USB stick", 14) {
                 c.dialog.dismiss()
@@ -615,7 +615,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
     private fun askSecret(a: AppCompatActivity, file: File, lock: Backup.Lock, done: () -> Unit) {
         val code = lock == Backup.Lock.CODE
         DiagUi.card(a, 600) { c ->
-            c.title(if (code) "Enter the backup code" else "Enter your backup password", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
+            c.title(if (code) "Enter the backup code" else "Enter your backup password", R.drawable.ic_g_key, c.color(R.attr.appAccent))
             c.line(if (code) "The code shown when this backup was made. No dashes needed." else "The password set when this backup was made.", 13f)
             val f = field(c, if (code) "K7P-29Q-M4X" else "Password", if (code) "code" else "password")
             val problem = c.line("", 14f, top = 8, tint = DiagUi.RED).apply { visibility = View.GONE }
@@ -652,7 +652,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
 
     private fun mergeOrReplace(a: AppCompatActivity, inc: Backup.Incoming, old: Boolean, done: () -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title("How should this backup be used?", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("How should this backup be used?", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             c.line(inc.describe(), 13f)
             focusLater(stacked(c, "Merge (recommended)", "Keep everything on this TV and add the backup's.", 14) { c.dialog.dismiss(); mergeQuestions(a, inc, old, done) })
             stacked(c, "Replace", "This TV becomes an exact copy of the backup.") { c.dialog.dismiss(); confirmReplace(a, inc, old, done) }
@@ -662,7 +662,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
 
     private fun confirmReplace(a: AppCompatActivity, inc: Backup.Incoming, old: Boolean, done: () -> Unit) {
         DiagUi.card(a, 600) { c ->
-            c.title("Replace everything?", R.drawable.ic_glass_flag, DiagUi.RED)
+            c.title("Replace everything?", R.drawable.ic_g_flag, DiagUi.RED)
             c.line("This TV's playlists, My list, favourites, Continue watching and settings are replaced by the backup's. You can undo this with Undo restore.", 15f, top = 10)
             val row = c.row(c.dp(18))
             focusLater(c.pill(row, "Cancel") { c.dialog.dismiss() })
@@ -678,7 +678,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             if (i >= q.loginConflicts.size) { apply(a, inc, old, done) { Backup.merge(a, inc, useSettings, useLogin) }; return }
             val (tv, bk) = q.loginConflicts[i]
             DiagUi.card(a, 600) { c ->
-                c.title("\"${tv.name}\" has a different login", R.drawable.ic_glass_key, c.color(R.attr.appAccent))
+                c.title("\"${tv.name}\" has a different login", R.drawable.ic_g_key, c.color(R.attr.appAccent))
                 c.line("This TV and the backup have different login details for this playlist.", 13f)
                 focusLater(stacked(c, "Keep this TV's login", "Nothing changes for this playlist's login", 14) { c.dialog.dismiss(); logins(i + 1, useSettings) })
                 stacked(c, "Use the backup's login", "The backup's server, username and password") { c.dialog.dismiss(); useLogin.add(bk.id); logins(i + 1, useSettings) }
@@ -686,7 +686,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         }
         if (!q.settingsDiffer) { logins(0, false); return }
         DiagUi.card(a, 600) { c ->
-            c.title("Settings", R.drawable.ic_glass_spark, c.color(R.attr.appAccent))
+            c.title("Settings", R.drawable.ic_g_sparkle, c.color(R.attr.appAccent))
             c.line("Theme, player and look differ between this TV and the backup.", 13f)
             focusLater(stacked(c, "Keep this TV's settings", "Only playlists and what you watched are merged", 14) { c.dialog.dismiss(); logins(0, false) })
             stacked(c, "Use the backup's settings", "This TV takes the backup's theme, player and look") { c.dialog.dismiss(); logins(0, true) }
@@ -707,12 +707,12 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
 
     private fun summary(a: AppCompatActivity, inc: Backup.Incoming, r: Backup.Result, old: Boolean, done: () -> Unit) {
         DiagUi.card(a, 640) { c ->
-            c.title(if (r.replaced) "Backup restored" else "Backup merged", R.drawable.ic_glass_refresh, DiagUi.GREEN)
+            c.title(if (r.replaced) "Backup restored" else "Backup merged", R.drawable.ic_g_refresh, DiagUi.GREEN)
             for (l in r.lines()) c.line("•  $l", 15f, top = 6, tint = c.color(R.attr.appText))
             if (!r.replaced) c.line("Nothing on this TV was removed.", 13f, top = 10)
             val lib = if (inc.hasLibrary) c.line("Adding library data…", 13f, top = 10) else null
-            if (old) c.note("This was an old unprotected backup file. Make a new protected one with Backup.", DiagUi.YELLOW, R.drawable.ic_glass_key)
-            c.note("On a friend's TV? Remove your playlist when you leave: Playlists → hold OK → Remove.", c.color(R.attr.appAccent), R.drawable.ic_glass_user)
+            if (old) c.note("This was an old unprotected backup file. Make a new protected one with Backup.", DiagUi.YELLOW, R.drawable.ic_g_key)
+            c.note("On a friend's TV? Remove your playlist when you leave: Playlists → hold OK → Remove.", c.color(R.attr.appAccent), R.drawable.ic_g_user)
             val row = c.row(c.dp(16))
             focusLater(c.pill(row, "Done") { c.dialog.dismiss() })
             c.pill(row, "Undo restore") {
@@ -746,7 +746,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
     /** Playlists → Undo restore. */
     fun confirmUndo(a: AppCompatActivity, done: () -> Unit) {
         DiagUi.card(a, 600) { c ->
-            c.title("Undo last restore?", R.drawable.ic_glass_refresh, c.color(R.attr.appAccent))
+            c.title("Undo last restore?", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             c.line("This TV goes back to how it was just before the last restore.", 15f, top = 10)
             val row = c.row(c.dp(18))
             focusLater(c.pill(row, "Cancel") { c.dialog.dismiss() })

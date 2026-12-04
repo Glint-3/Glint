@@ -578,7 +578,9 @@ class LoginActivity : AppCompatActivity() {
         dash()
         step(2, "Family library code", on = false, done = hasCode, extra = if (hasCode) "Already set" else null)
         dash()
-        step(3, "Keys (optional)", on = false, done = false)
+        // Step 3 is the keys page (GlintKeysActivity): done when this TV has both keys, as that page is then skipped.
+        val hasKeys = !KeysStep.needed(Tmdb.hasKey, Ratings.hasKey)
+        step(3, "Keys (optional)", on = false, done = hasKeys, extra = if (hasKeys) "Already added" else null)
     }
 
     /** The phone page's answer box: waiting, a tick, or a cross with Try again. */

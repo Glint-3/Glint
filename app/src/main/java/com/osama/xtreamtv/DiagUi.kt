@@ -71,27 +71,32 @@ object DiagUi {
         private val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         fun color(attr: Int) = activity.themeColor(attr)
+        // w7: the Glint window's look (picture 6-5): Glint's font, white words, quiet grey lines, white symbols.
+        private fun font(id: Int) = androidx.core.content.res.ResourcesCompat.getFont(activity, id)
+        private fun glint(c: Int) = if (c == color(R.attr.appAccent)) GlintInk.TEXT else c
 
         fun clear() = body.removeAllViews()
 
         fun title(text: String, icon: Int? = null, tint: Int? = null) = row(dp(2)).also { r ->
             if (icon != null) r.addView(ImageView(activity).apply {
                 setImageResource(icon)
-                tint?.let { setColorFilter(it) }
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(10) }
+                setColorFilter(tint?.let { glint(it) } ?: GlintInk.TEXT)
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(12) }
             })
             r.addView(TextView(activity).apply {
                 this.text = text
-                textSize = 20f
-                setTextColor(tint ?: color(R.attr.appText))
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                textSize = 22f
+                setTextColor(tint?.let { glint(it) } ?: GlintInk.TEXT)
+                typeface = font(R.font.glint_sans_light)
             })
         }
 
         fun line(text: String, size: Float = 14f, top: Int = 4, tint: Int? = null) = TextView(activity).apply {
             this.text = text
             textSize = size
-            setTextColor(tint ?: color(R.attr.appTextSecondary))
+            setTextColor(tint ?: GlintInk.SUB)
+            typeface = font(R.font.glint_sans_regular)
+            setLineSpacing(0f, 1.2f)
             setPadding(0, dp(top), 0, 0)
             body.addView(this)
         }
@@ -109,17 +114,19 @@ object DiagUi {
                 this.text = number.toString()
                 gravity = Gravity.CENTER
                 textSize = 13f
-                setTextColor(color(R.attr.appAccent))
+                setTextColor(GlintInk.TEXT)
+                typeface = font(R.font.glint_sans_regular)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor((color(R.attr.appAccent) and 0x00FFFFFF) or 0x2E000000)
+                    setColor(0x1FFFFFFF)
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(12) }
             })
             r.addView(TextView(activity).apply {
                 this.text = text
                 textSize = 15f
-                setTextColor(color(R.attr.appText))
+                setTextColor(GlintInk.TEXT)
+                typeface = font(R.font.glint_sans_regular)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
         }
@@ -147,17 +154,10 @@ object DiagUi {
 
         /** A round Glass button. */
         fun pill(parent: ViewGroup, text: String, icon: Int? = null, weight: Float = 1f, onClick: () -> Unit): TextView =
-            (LayoutInflater.from(activity).inflate(R.layout.item_glass_pill, parent, false) as TextView).also { b ->
-                b.text = text
-                b.minHeight = dp(48)
-                b.background = buttonBackground(activity, 999)
+            // w7: the Glint pill (white when highlighted), as in every Glint window.
+            Glint.pill(activity, text, icon ?: 0).also { b ->
+                b.gravity = Gravity.CENTER
                 b.setOnClickListener { onClick() }
-                if (icon != null) {
-                    val d = ContextCompat.getDrawable(activity, icon)!!.mutate()
-                    d.setBounds(0, 0, dp(20), dp(20))
-                    b.setCompoundDrawablesRelative(d, null, null, null)
-                    b.compoundDrawablePadding = dp(10)
-                }
                 b.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
                     leftMargin = dp(5)
                     rightMargin = dp(5)
@@ -182,12 +182,13 @@ object DiagUi {
                 textSize = 16f
                 isDuplicateParentStateEnabled = true
                 setTextColor(ContextCompat.getColorStateList(activity, R.color.on_focus_text))
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                typeface = font(R.font.glint_sans_regular)
             })
             addView(TextView(activity).apply {
                 text = detail
                 textSize = 13f
                 isDuplicateParentStateEnabled = true
+                typeface = font(R.font.glint_sans_regular)
                 setTextColor(ContextCompat.getColorStateList(activity, R.color.on_focus_secondary))
                 setPadding(0, dp(3), 0, 0)
             })
@@ -200,7 +201,8 @@ object DiagUi {
                 text = value
                 textSize = if (big) 28f else 20f
                 letterSpacing = if (big) 0.25f else 0.02f
-                setTextColor(if (big) color(R.attr.appAccent) else color(R.attr.appText))
+                setTextColor(GlintInk.TEXT)
+                typeface = font(if (big) R.font.glint_sans_light else R.font.glint_sans_regular)
             }
             parent.addView(LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -233,11 +235,12 @@ object DiagUi {
             // behind show through the text. The thin glass edge stays.
             background = GradientDrawable().apply {
                 cornerRadius = 24 * density
-                setColor(activity.themeColor(R.attr.appOverlay) or 0xF0000000.toInt())
-                setStroke((1 * density).toInt().coerceAtLeast(1), activity.themeColor(R.attr.appGlassStroke))
+                // w7: the Glint window's card (GlintWindow.card).
+                setColor(GlintInk.CARD)
+                setStroke(1, 0x1FFFFFFF)
             }
-            val pad = (24 * density).toInt()
-            setPadding(pad, pad, pad, pad)
+            elevation = 16 * density
+            setPadding((30 * density).toInt(), (26 * density).toInt(), (30 * density).toInt(), (24 * density).toInt())
         }
         dialog.setContentView(body, ViewGroup.LayoutParams((widthDp * density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -260,12 +263,12 @@ object DiagUi {
     /** Step one: how it works, and the choice of keeping or clearing the report. */
     fun shareFlow(activity: Activity) {
         card(activity) { c ->
-            c.title("Share the report", R.drawable.ic_glass_share, c.color(R.attr.appAccent))
+            c.title("Share the report", R.drawable.ic_g_share, c.color(R.attr.appAccent))
             c.line("Send the report to the person who helps with Glint · $version", 13f)
             c.step(1, "Make sure the TV and the computer are on the same Wi-Fi.")
             c.step(2, "Choose how to share below. The next screen shows an address and a code.")
             c.step(3, "Give them the address and the code, and keep that screen open until it says Sent.")
-            c.note("No addresses, logins or passwords are in the report. Sharing stops by itself after 15 minutes.", GREEN, R.drawable.ic_glass_lock)
+            c.note("No addresses, logins or passwords are in the report. Sharing stops by itself after 15 minutes.", GREEN, R.drawable.ic_g_lock)
             val choices = c.row(c.dp(16))
             val keep = c.choice(choices, "Share and keep", "The report stays on the TV. Recording goes on.") {
                 c.dialog.dismiss()
@@ -294,7 +297,7 @@ object DiagUi {
         c = card(activity) { card ->
             // The TV must not go to its screensaver while Claude is downloading.
             card.dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            card.title(share.name.substringBefore(" ·"), R.drawable.ic_glass_share, card.color(R.attr.appAccent))
+            card.title(share.name.substringBefore(" ·"), R.drawable.ic_g_share, card.color(R.attr.appAccent))
             card.line("${share.name.substringAfter("· ")} · $version · ${if (clear) "clears what is sent" else "keeps the report"}", 13f)
             val boxes = card.row(card.dp(16))
             card.box(boxes, "Address", share.address, 1.6f)
@@ -358,7 +361,7 @@ object DiagUi {
         if (!c.dialog.isShowing) return
         val stats = Diag.stats()
         c.clear()
-        c.title("Sent", R.drawable.ic_glass_check, GREEN)
+        c.title("Sent", R.drawable.ic_g_check, GREEN)
         c.line("${name.substringBefore(" ·")} · ${stats.entries} entries · ${stats.kb} KB", 13f)
         c.line("The report arrived. Recording goes on as before.", 15f, top = 12, tint = c.color(R.attr.appText))
         val row = c.row(c.dp(18))
@@ -379,7 +382,7 @@ object DiagUi {
                 return
             }
             card(activity) { c ->
-                c.title("What went wrong?", R.drawable.ic_glass_flag, c.color(R.attr.appAccent))
+                c.title("What went wrong?", R.drawable.ic_g_flag, c.color(R.attr.appAccent))
                 c.line("Press Back to close.", 13f)
                 val b = c.pill(c.row(c.dp(12)), "Wrong title · choose the right one") { c.dialog.dismiss(); page.openWrongTitle() }
                 b.post { b.requestFocus() }
@@ -388,7 +391,7 @@ object DiagUi {
         }
         val at = Diag.mark(from, activity, extra)
         card(activity) { c ->
-            c.title("What went wrong?", R.drawable.ic_glass_flag, c.color(R.attr.appAccent))
+            c.title("What went wrong?", R.drawable.ic_g_flag, c.color(R.attr.appAccent))
             c.line("Marked at $at on ${Diag.screen}. Pick one, or press Back to skip.", 13f)
             var first: View? = null
             for (pair in Diag.MARK_TYPES.chunked(2)) {
@@ -416,7 +419,7 @@ object DiagUi {
     fun crashPrompt(activity: Activity) {
         if (!Diag.takeCrashPrompt()) return
         card(activity) { c ->
-            c.title("The app closed unexpectedly", R.drawable.ic_glass_alert, RED)
+            c.title("The app closed unexpectedly", R.drawable.ic_g_warning, RED)
             c.line("Sharing the report helps fix it. It holds no logins or passwords.", 14f)
             val row = c.row(c.dp(18))
             val share = c.pill(row, "Share now") {

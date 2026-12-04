@@ -1142,13 +1142,17 @@ class PlayerActivity : AppCompatActivity() {
             }
             if (!isLive && !isCatchup) {
                 if (tryAnotherCopy()) return
-                showNothingPlays(plainReason(error))
+                showNothingPlaysWithAccount(error)
                 return
             }
             val lostConnection = isLive && (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
             showPlaybackError(describe(error), retrying = lostConnection)
+            // x3: a refused channel may be the account (expired, or every connection in use): say so in words.
+            if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) lifecycleScope.launch {
+                accountWords()?.let { if (errorView.visibility == View.VISIBLE) showPlaybackError(it, retrying = lostConnection) }
+            }
             if (lostConnection) {
                 playerView.removeCallbacks(keepTryingLive)
                 playerView.postDelayed(keepTryingLive, 10_000)
@@ -1433,6 +1437,28 @@ class PlayerActivity : AppCompatActivity() {
         return true
     }
 
+    /**
+     * x3 (added 18 Nov: play always works): when the provider refuses, ask the account why, so the words say
+     * "expired" or "too many connections" instead of "isn't answering". Null when the account is fine or silent.
+     */
+    private suspend fun accountWords(): String? = try {
+        val info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(6_000) { api.userInfo() } }
+        when {
+            info == null -> null
+            accountProblem(info) != null -> accountProblem(info) + ". Your provider can renew it."
+            else -> {
+                val max = info.maxConnections?.trim()?.toIntOrNull() ?: 0
+                val active = info.activeCons?.trim()?.toIntOrNull() ?: 0
+                if (max in 1..active) "Too many screens are watching on this account ($active of $max). Stop one, then try again." else null
+            }
+        }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
+    private fun showNothingPlaysWithAccount(error: PlaybackException) {
+        if (error.errorCode != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) { showNothingPlays(plainReason(error)); return }
+        lifecycleScope.launch { showNothingPlays(accountWords() ?: plainReason(error)) }
+    }
+
     private fun plainReason(error: PlaybackException): String = when (error.errorCode) {
         PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, PlaybackException.ERROR_CODE_TIMEOUT -> "The provider isn't answering."
@@ -1495,6 +1521,10 @@ class PlayerActivity : AppCompatActivity() {
         val pick = lower ?: other
         if (pick == null) {
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintPlayer", "slow connection: no other version with the same sound")
+            // y2: say it once, so the stops are not a mystery.
+            slowOffered = true
+            notePill.show(if (episodes.isNotEmpty()) "No lower quality for this episode" else "No lower quality for this film", "It keeps playing as soon as it can.", busy = false)
+            playerView.postDelayed({ notePill.hide() }, 5_000)
             return
         }
         val lowLabel = Versions.qualityLabel(pick.height) ?: "another version"
@@ -4010,9 +4040,14 @@ class PlayerActivity : AppCompatActivity() {
         items.forEachIndexed { i, (text, action) ->
             val row = layoutInflater.inflate(R.layout.item_settings_option, menuItems, false)
             val name = text.substringBefore(":  ")
-            val value = if (text.contains(":  ")) text.substringAfter(":  ") else if (i == selected) "✓" else ""
+            val value = if (text.contains(":  ")) text.substringAfter(":  ") else ""
             row.findViewById<TextView>(R.id.title).text = name
-            row.findViewById<TextView>(R.id.subtitle).text = value
+            row.findViewById<TextView>(R.id.subtitle).let { sub ->
+                sub.text = value
+                // b9: the chosen line shows the check symbol, not the text "✓".
+                if (value.isEmpty() && i == selected) sub.setCompoundDrawablesRelative(null, null,
+                    androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_g_check)?.mutate()?.apply { setTint(sub.currentTextColor); val px = (18 * resources.displayMetrics.density).toInt(); setBounds(0, 0, px, px) }, null)
+            }
             if (prefs.playerMenuStyle == 0) {
                 // Compact rows in the pop-up.
                 val d = resources.displayMetrics.density

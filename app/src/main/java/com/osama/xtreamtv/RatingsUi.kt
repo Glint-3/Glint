@@ -111,7 +111,7 @@ object RatingsUi {
         }
 
         c = DiagUi.card(activity, 760) { card ->
-            card.title(if (kind.has()) "Change your ${kind.name} key" else "Add your ${kind.name} key", R.drawable.ic_glass_key, card.color(R.attr.appAccent))
+            card.title(if (kind.has()) "Change your ${kind.name} key" else "Add your ${kind.name} key", R.drawable.ic_g_key)
             card.line("Get it free at ${kind.where}", 13f)
 
             // The QR code and the three steps beside it.
@@ -139,17 +139,17 @@ object RatingsUi {
                         this.text = n.toString()
                         gravity = Gravity.CENTER
                         textSize = 13f
-                        setTextColor(card.color(R.attr.appAccent))
+                        setTextColor(GlintInk.TEXT)
                         background = android.graphics.drawable.GradientDrawable().apply {
                             shape = android.graphics.drawable.GradientDrawable.OVAL
-                            setColor((card.color(R.attr.appAccent) and 0x00FFFFFF) or 0x2E000000)
+                            setColor(0x1FFFFFFF)
                         }
                         layoutParams = LinearLayout.LayoutParams(card.dp(26), card.dp(26)).apply { rightMargin = card.dp(12) }
                     })
                     addView(TextView(activity).apply {
                         this.text = text
                         textSize = 15f
-                        setTextColor(card.color(R.attr.appText))
+                        setTextColor(GlintInk.TEXT)
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
                 })
@@ -159,14 +159,14 @@ object RatingsUi {
                 steps.addView(TextView(activity).apply {
                     text = "No camera? Open $url on a phone or computer on the same Wi-Fi."
                     textSize = 13f
-                    setTextColor(card.color(R.attr.appTextSecondary))
+                    setTextColor(GlintInk.SUB)
                     setPadding(0, card.dp(12), 0, 0)
                 })
                 steps.addView(TextView(activity).apply {
                     tag = "phone_time"
                     text = "Works once, for 5 minutes, only on your home Wi-Fi."
                     textSize = 13f
-                    setTextColor(card.color(R.attr.appTextSecondary))
+                    setTextColor(GlintInk.SUB)
                     setPadding(0, card.dp(4), 0, 0)
                 })
                 drop = KeyDrop(token, kind) { key -> main.post { tryKey(key, "phone") } }.also { if (!it.start()) area.visibility = View.GONE }
@@ -186,8 +186,8 @@ object RatingsUi {
                 isSingleLine = true
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 imeOptions = EditorInfo.IME_ACTION_DONE
-                setTextColor(card.color(R.attr.appText))
-                setHintTextColor(card.color(R.attr.appTextSecondary))
+                setTextColor(GlintInk.TEXT)
+                setHintTextColor(GlintInk.SUB)
                 background = DiagUi.fieldBackground(activity, 14)
                 setPadding(card.dp(16), card.dp(10), card.dp(16), card.dp(10))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = card.dp(5) }
@@ -376,7 +376,7 @@ object RatingsUi {
         DiagUi.card(activity, 880) { c ->
             fun page(second: Boolean) {
                 c.clear()
-                c.title("Show IMDb and Rotten Tomatoes ratings", R.drawable.ic_glass_star, c.color(R.attr.appAccent))
+                c.title("Show IMDb and Rotten Tomatoes ratings", R.drawable.ic_g_star, c.color(R.attr.appAccent))
                 c.line(
                     if (!second) "The app gets real scores from MDBList, and works out which movie a title is with TMDB. Both are free, and each needs a free key: a kind of password that lets the app ask."
                     else "Once a key is in, the app fills in the scores by itself.",
@@ -433,7 +433,7 @@ object RatingsUi {
     fun matching(activity: Activity) {
         val m = Ratings.matching()
         DiagUi.card(activity) { c ->
-            c.title("Check matching", R.drawable.ic_glass_star, c.color(R.attr.appAccent))
+            c.title("Check matching", R.drawable.ic_g_star, c.color(R.attr.appAccent))
             c.line("The titles of this playlist looked up so far", 13f)
             val boxes = c.row(c.dp(14))
             c.box(boxes, "By ID", m.byId.toString(), 1f)

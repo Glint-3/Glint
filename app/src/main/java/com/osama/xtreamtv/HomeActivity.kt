@@ -1355,6 +1355,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        MediaKeys.asOk(event)?.let { return dispatchKeyEvent(it) }
         // A Back whose press Home never saw: the release of the Back that closed the page above
         // (a title page closes on the press). It sent Home to its first row, then "Press Back again
         // to exit" (owner, 4 Dec).
@@ -2731,8 +2732,14 @@ class HomeActivity : AppCompatActivity() {
         }
         // Premium pass pp6 (approved 28 Nov): an unchanged rank shows nothing (no "–" pill); NEW, up and down stay.
         label.visibility = if (change == null || change == "–") View.GONE else View.VISIBLE
-        label.text = change
+        // b9: up and down are the arrow symbols, not the text "▲" / "▼".
+        val arrow = when (change?.firstOrNull()) { '▲' -> R.drawable.ic_g_arrow_up; '▼' -> R.drawable.ic_g_arrow_down; else -> 0 }
+        label.text = if (arrow != 0) change!!.substring(1) else change
         label.setTextColor(if (change == "NEW") 0xFFF2F4F8.toInt() else 0xFFAEB6C4.toInt())
+        label.setCompoundDrawablesRelative(if (arrow == 0) null else androidx.core.content.ContextCompat.getDrawable(this, arrow)?.mutate()?.apply {
+            setTint(0xFFAEB6C4.toInt()); val px = (12 * resources.displayMetrics.density).toInt(); setBounds(0, 0, px, px)
+        }, null, null, null)
+        label.compoundDrawablePadding = (2 * resources.displayMetrics.density).toInt()
     }
 
     /** Hold OK in Picked for you: "Not interested" takes it away, and alike titles get fewer points. */

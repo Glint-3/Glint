@@ -87,7 +87,7 @@ class QuickMenuRowsActivity : AppCompatActivity() {
         // The keys, in one line at the bottom.
         val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0) }
         // Key hints as small frosted pills, the key bright and what it does quieter (owner, 2026-11-15).
-        for ((key, what) in listOf("▲ ▼" to "Choose", "▶" to "Add or remove", "OK" to "Move an option", "Back" to "Done")) {
+        for ((key, what) in listOf("Up, Down" to "Choose", "Right" to "Add or remove", "OK" to "Move an option", "Back" to "Done")) {
             keys.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

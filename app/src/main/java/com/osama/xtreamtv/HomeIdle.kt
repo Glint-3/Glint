@@ -84,6 +84,8 @@ class HomeIdle(
     private val prefs = Prefs(activity)
     private var running = false
     private var previewDone = false
+    // i2: each title previews once per visit to the page; a new visit (the page back in front) starts afresh.
+    private val previewed = HashSet<String>()
     private var previewing = false
     private var stalled = false
     private var lookup: Job? = null
@@ -118,6 +120,7 @@ class HomeIdle(
         endPreview()
         closeFrame()
         previewDone = false
+        previewed.clear()
     }
 
     /**
@@ -186,6 +189,7 @@ class HomeIdle(
 
     private fun startPreview() {
         val item = heroItem() ?: run { previewDone = true; return }
+        if (!previewed.add("${item.type}:${item.id}")) { previewDone = true; return }
         previewing = true
         previewDone = true
         lookup = activity.lifecycleScope.launch {

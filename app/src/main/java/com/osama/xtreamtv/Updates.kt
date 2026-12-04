@@ -31,7 +31,18 @@ object Updates {
     private val LATEST = "$REPO/latest"
 
     /** [version]: the name people see ("1.3.0"), read from the release title "Version 1.3.0 (build 31)". */
-    data class Release(val build: Int, val apkUrl: String, val version: String?, val bytes: Long = 0L)
+    data class Release(val build: Int, val apkUrl: String, val version: String?, val bytes: Long = 0L, val notes: List<String> = emptyList())
+
+    /**
+     * w7: What's new in the offer itself: the release page's first few bullet lines ("- ..." or "* "), plain words
+     * (no links, bold or code marks), at most [max].
+     */
+    internal fun notesOf(body: String, max: Int = 3): List<String> = body.lineSequence()
+        .map { it.trim() }
+        .filter { it.startsWith("- ") || it.startsWith("* ") }
+        .map { it.drop(2).replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1").replace(Regex("""[*_`]"""), "").trim() }
+        .filter { it.isNotEmpty() && !it.contains("http", ignoreCase = true) }
+        .take(max).toList()
 
     /** What people are shown: the version name, never the build number. */
     private val currentVersion: String get() = BuildConfig.VERSION_NAME
@@ -59,7 +70,7 @@ object Updates {
                 val a = assets.optJSONObject(i) ?: continue
                 if (a.optString("name").endsWith(".apk")) {
                     val version = Regex("""Version\s+([0-9][0-9A-Za-z.\-]*(?: test \d+)?)""").find(json.optString("name"))?.groupValues?.get(1)
-                    return@withContext Release(build, a.optString("browser_download_url"), version, a.optLong("size", 0L))
+                    return@withContext Release(build, a.optString("browser_download_url"), version, a.optLong("size", 0L), notesOf(json.optString("body")))
                 }
             }
             null
@@ -123,7 +134,7 @@ object Updates {
     fun offerForTests(activity: Activity, scope: LifecycleCoroutineScope, url: String, bytes: Long, needMb: Long) {
         if (!BuildConfig.GLINT_TEST) return
         testNeedMb = needMb
-        offer(activity, scope, Release(currentBuild + 1, url, "3.0.9", bytes))
+        offer(activity, scope, Release(currentBuild + 1, url, "3.0.9", bytes, listOf("Live TV names are cleaner", "Hold OK pins a category", "Faster start")))
     }
 
     /** Bytes the update needs free (an unknown size counts as 60 MB). */
@@ -137,7 +148,7 @@ object Updates {
     private fun offer(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
         // Glint's window (step 6); it opens on Later (plan y16), so a stray OK never starts a download.
         val room = StorageUse.freeBytes(activity) >= need(activity, release)
-        UpdateWindows.offer(activity, offerTitle(release), offerText(release), release.bytes, room) { download(activity, scope, release) }
+        UpdateWindows.offer(activity, offerTitle(release), offerText(release), release.bytes, room, release.notes) { download(activity, scope, release) }
     }
 
     private fun openStorage(activity: Activity) {

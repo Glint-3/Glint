@@ -708,7 +708,8 @@ class GlintLibraryActivity : AppCompatActivity() {
         if (LibraryJob.state.step == LibraryJob.Step.FOUND || LibraryJob.state.step == LibraryJob.Step.CHECKING) LibraryJob.cancel()
         // Opened from Settings: back there (its Family library line shows the result).
         if (!setup) { finish(); return }
-        startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).apply { films?.let { putExtra(EXTRA_READY, it) } })
+        // Setting up: the optional keys page (step 3) when a key is missing, else Home; the films go along for Home's note.
+        startActivity(GlintKeysActivity.next(this, films, afterUpdate))
         finish()
         // The app's own page fade (res/anim g_page_in / g_page_out), as every Glint page.
         @Suppress("DEPRECATION") overridePendingTransition(R.anim.g_page_in, R.anim.g_page_out)

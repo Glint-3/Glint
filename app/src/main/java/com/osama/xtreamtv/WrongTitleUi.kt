@@ -32,51 +32,58 @@ object WrongTitleUi {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(22), dp(28), dp(20))
             background = GradientDrawable().apply {
+                // w7: the Glint window's card.
                 cornerRadius = dp(24).toFloat()
-                setColor(a.themeColor(R.attr.appOverlay) or 0xF0000000.toInt())
-                setStroke(dp(1).coerceAtLeast(1), 0x40FFFFFF)
+                setColor(GlintInk.CARD)
+                setStroke(1, 0x1FFFFFFF)
             }
         }
         val popup = PopupWindow(box, (a.resources.displayMetrics.widthPixels * 0.5f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, true)
         box.addView(TextView(a).apply {
             text = "Which title is this?"
-            textSize = 24f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(a.themeColor(R.attr.appText))
+            textSize = 22f
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_light)
+            setTextColor(GlintInk.TEXT)
         })
         box.addView(TextView(a).apply {
             text = "${Versions.clean(name)} · the scores shown belong to the title you choose"
             textSize = 14f
-            setTextColor(a.themeColor(R.attr.appTextSecondary))
-            setPadding(0, dp(2), 0, dp(10))
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular)
+            setTextColor(GlintInk.SUB)
+            setPadding(0, dp(4), 0, dp(12))
         })
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         box.addView(list)
-        val status = TextView(a).apply { text = "Looking…"; textSize = 15f; setTextColor(a.themeColor(R.attr.appTextSecondary)); setPadding(0, dp(8), 0, dp(8)) }
+        val status = TextView(a).apply { text = "Looking…"; textSize = 15f; setTextColor(GlintInk.SUB); setPadding(0, dp(8), 0, dp(8)) }
         list.addView(status)
         val buttons = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
-        fun button(text: String, click: () -> Unit) = TextView(a).apply {
-            this.text = text
-            textSize = 15f
-            setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_text))
-            setBackgroundResource(R.drawable.bg_glass_choice)
-            setPadding(dp(16), dp(9), dp(16), dp(9))
-            isFocusable = true
-            isClickable = true
+        // w7: Glint pills.
+        fun button(text: String, click: () -> Unit) = Glint.pill(a, text).apply {
             setOnClickListener { click() }
             buttons.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(10) })
         }
         lateinit var load: (String) -> Unit
         button("Search by name") {
-            val input = android.widget.EditText(a).apply { setText(Versions.clean(name)); setSingleLine(); setSelection(text.length) }
-            androidx.appcompat.app.AlertDialog.Builder(a)
-                .setTitle("Search TMDB")
-                .setView(input)
-                .setPositiveButton("Search") { _, _ -> input.text.toString().trim().takeIf { it.length >= 2 }?.let { load(it) } }
-                .setNegativeButton("Cancel", null)
-                .show()
-                // Moves up with the TV's keyboard (Package 5, item 3).
-                .window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            // w7: a Glint window with one field (no Android box on Glint screens).
+            DiagUi.card(a, 520) { c ->
+                c.title("Search TMDB")
+                val row = c.row(c.dp(14))
+                val input = android.widget.EditText(a).apply {
+                    setText(Versions.clean(name)); setSingleLine(); setSelection(text.length)
+                    textSize = 16f
+                    setTextColor(GlintInk.TEXT)
+                    background = DiagUi.fieldBackground(a, 14)
+                    setPadding(c.dp(16), c.dp(10), c.dp(16), c.dp(10))
+                }
+                row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val go = { input.text.toString().trim().takeIf { it.length >= 2 }?.let { c.dialog.dismiss(); load(it) } }
+                input.setOnEditorActionListener { _, _, _ -> go(); true }
+                val buttons = c.row(c.dp(16))
+                c.pill(buttons, "Search") { go() }
+                c.pill(buttons, "Cancel") { c.dialog.dismiss() }
+                c.dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                input.post { input.requestFocus() }
+            }
         }
         button("None of these: show no scores") { popup.dismiss(); onNone() }
         // Cancel on the right, its edge in line with the boxes above (owner, 27 Nov).
@@ -98,7 +105,7 @@ object WrongTitleUi {
                     val extra = listOfNotNull(now, orig).distinct().filter { r -> c?.none { it.ref == r } != false && r.startsWith("tmdb/") }.mapNotNull { r ->
                         Tmdb.details(type, r).found?.let { f -> Tmdb.Candidate(r, f.name ?: return@mapNotNull null, f.year, f.poster, f.genres, 0f) }
                     }
-                    (extra + c.orEmpty()).distinctBy { it.ref }.take(6) to orig
+                    (extra + c.orEmpty()).distinctBy { it.ref }.take(5) to orig
                 }
                 list.removeAllViews()
                 if (found.isEmpty()) {
@@ -113,7 +120,7 @@ object WrongTitleUi {
                     val row = LinearLayout(a).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setBackgroundResource(R.drawable.bg_glass_choice)
+                        background = DiagUi.buttonBackground(a, 16)
                         setPadding(dp(10), dp(8), dp(16), dp(8))
                         isFocusable = true
                         isClickable = true
@@ -139,6 +146,13 @@ object WrongTitleUi {
                         setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_text))
                         isDuplicateParentStateEnabled = true
                     })
+                    // w7: one line saying why it is offered.
+                    words.addView(TextView(a).apply {
+                        text = reason(name, cand.name, cand.year)
+                        textSize = 12f
+                        setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_secondary))
+                        isDuplicateParentStateEnabled = true
+                    })
                     row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     if (cand.score > 0f) row.addView(TextView(a).apply {
                         text = "TMDB %.1f".format(java.util.Locale.US, cand.score)
@@ -159,5 +173,24 @@ object WrongTitleUi {
         popup.showAtLocation(a.window.decorView, Gravity.CENTER, 0, 0)
         cancel.requestFocus()
         load(Versions.clean(name).replace(Regex("\\s*\\(?(19|20)\\d{2}\\)?\\s*$"), ""))
+    }
+
+    /** Why a title is offered, in words: its name against the playlist's, and the year when the playlist says one. */
+    internal fun reason(ours: String, theirs: String, year: Int): String {
+        fun plain(s: String) = TextRules.fold(s).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val ourYear = Regex("(19|20)\\d{2}").findAll(ours).lastOrNull()?.value?.toIntOrNull()
+        val a = plain(Versions.clean(ours).replace(Regex("\\s*\\(?(19|20)\\d{2}\\)?\\s*$"), ""))
+        val b = plain(theirs)
+        val name = when {
+            a == b -> "Same name"
+            a.isNotEmpty() && (b.contains(a) || a.contains(b)) -> "Name close to yours"
+            else -> "Found by the words"
+        }
+        val when_ = when {
+            ourYear == null || year <= 0 -> ""
+            ourYear == year -> ", same year"
+            else -> ", $year (your playlist says $ourYear)"
+        }
+        return name + when_
     }
 }

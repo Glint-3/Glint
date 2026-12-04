@@ -63,7 +63,10 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
     private val number = text(15f, 0xFFC9CFDA.toInt(), R.font.glint_sans_light).apply { gravity = Gravity.CENTER }
     private val name = text(16f, 0xFFF2F4F8.toInt(), R.font.glint_sans_regular).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
     private val live = text(13f, 0xFFFFFFFF.toInt(), R.font.glint_sans_regular).apply {
-        text = "● LIVE"; setPadding(dp(8), dp(2), dp(8), dp(2))
+        text = "LIVE"; setPadding(dp(8), dp(2), dp(8), dp(2))
+        // b9: a drawn dot, not the text bullet "●".
+        setCompoundDrawablesRelativeWithIntrinsicBounds(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFFFFFF.toInt()); setSize(dp(6), dp(6)) }, null, null, null)
+        compoundDrawablePadding = dp(5)
         background = GradientDrawable().apply { cornerRadius = 999f; setColor(0xFFE5484D.toInt()) }
     }
     private val now = text(24f, 0xFFF2F4F8.toInt(), R.font.glint_sans_extralight).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
