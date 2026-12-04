@@ -50,8 +50,11 @@ object PageFade {
             then()
         }
         try {
-            // Half size: it is on screen for a quarter of a second, fading.
-            val b = Bitmap.createBitmap(root.width / 2, root.height / 2, Bitmap.Config.ARGB_8888)
+            // Half size for a tab's quick fade. Full size when the two pages share the picture (a title
+            // opening from Home): it stands still until the page is ready, and at half size the hero
+            // looked blurred before the page opened (owner, 4 Dec).
+            val div = if (still) 1 else 2
+            val b = Bitmap.createBitmap(root.width / div, root.height / div, Bitmap.Config.ARGB_8888)
             PixelCopy.request(activity.window, b, { result -> go(if (result == PixelCopy.SUCCESS) b else null) }, main)
             // Never wait on it: the page opens anyway.
             main.postDelayed({ go(null) }, 150)

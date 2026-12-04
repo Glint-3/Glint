@@ -387,6 +387,7 @@ class HomeActivity : AppCompatActivity() {
         super.onResume()
         // Back on Home from a page it opened: Home comes up out of the dark it left in (PageFade).
         TitleOpen.mark("Home resumes")
+        backPressedHere = false
         PageFade.arrive(this, R.id.tile_home)
         TitleOpen.rowsBack(findViewById(R.id.home_rows))
         if (::hero.isInitialized) hero.resume()
@@ -1354,6 +1355,13 @@ class HomeActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // A Back whose press Home never saw: the release of the Back that closed the page above
+        // (a title page closes on the press). It sent Home to its first row, then "Press Back again
+        // to exit" (owner, 4 Dec).
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) backPressedHere = true else if (!backPressedHere) return true }
+            else if (event.action == android.view.KeyEvent.ACTION_UP) { if (!backPressedHere) return true; backPressedHere = false }
+        }
         // Still on the start screen: the remote waits (nothing moves unseen behind it).
         // (Getting Home ready can take minutes: Back leaves Glint meanwhile, the lists go on loading.)
         if (cover != null) {
@@ -1392,6 +1400,8 @@ class HomeActivity : AppCompatActivity() {
 
     private val focusMap = FocusMap { currentFocus }
     private var backArmedAt = 0L
+    /** Home saw the press of the Back now being released (see [dispatchKeyEvent]). */
+    private var backPressedHere = false
     private val EXIT_WINDOW_MS = 2500L
 
     /** True when Back was used to go to the top row (deep in the rows); false lets Back leave as usual. */
