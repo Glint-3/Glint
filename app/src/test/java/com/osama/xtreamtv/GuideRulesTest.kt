@@ -97,5 +97,6 @@ class GuideRulesTest {
         assertEquals("News from around the world.", Guide.story("News from around the world."))
         assertEquals("Religion", Guide.story("Religion"))
         assertEquals("Religious Affairs", Guide.story("Religious Affairs"))
+        assertEquals("Comprehensive coverage of the news.", Guide.story("Investigation Comprehensive coverage of the news."))
     }
 }

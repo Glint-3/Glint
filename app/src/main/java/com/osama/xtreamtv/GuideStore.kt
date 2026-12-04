@@ -193,7 +193,8 @@ object Guide {
      */
     private val LEADING_TYPE = Regex(
         """^(Religion|Religious|News|Sport|Sports|Kids|Children|Documentary|Documentaries|Movie|Movies|Film|Series|""" +
-            """Music|Drama|Comedy|Entertainment|Talk|Cooking|Cartoon|Cartoons|Education|Educational|Islamic|Quran)\s+(?=\p{Lu}\S*\s+\S)""")
+            """Music|Drama|Comedy|Entertainment|Talk|Cooking|Cartoon|Cartoons|Education|Educational|Islamic|Quran|Investigation|Magazine|""" +
+            """Report|Interview|Debate|Variety|Reality|Health|Science|Nature|Travel|Culture|Economy|Business|Politics|Lifestyle|Animation)\s+(?=\p{Lu}\S*\s+\S)""")
 
     /** A programme's story as shown on Live TV and in the guide: "" when there is none. */
     fun story(text: String?): String = text?.trim()?.takeUnless { it.isEmpty() || NO_STORY.matches(it) }

@@ -175,6 +175,7 @@ object GuideSources {
         all.put(url, JSONObject().put("at", s.at).put("ok", s.ok).put("channels", s.channels).put("linked", s.linked)
             .put("programmes", s.programmes).put("note", s.note).put("offset", offsetHours(c)).put("arabic", arabicTitles(c)).put("fixes", GuideFixes.mark(c))
             .put("playlist", Prefs(c).activeId.orEmpty()).put("full_at", if (full && s.ok) s.at else prev?.optLong("full_at") ?: 0L)
+            .put("chmark", if (full && s.ok) channelsMark else prev?.optLong("chmark") ?: 0L)
             // A failed read keeps no validator: the next run reads in full (review 27 Nov: a kept ETag answered 304 for ever).
             .put("etag", if (!s.ok) null else etag ?: prev?.optString("etag")).put("modified", if (!s.ok) null else modified ?: prev?.optString("modified")))
         // Addresses no longer in the list lose their status.
@@ -198,6 +199,8 @@ object GuideSources {
         // three days are kept: an unchanged weekly file would otherwise run out).
         if (o == null || !o.optBoolean("ok") || o.optString("playlist") != Prefs(c).activeId.orEmpty()) return null to null
         if (System.currentTimeMillis() - o.optLong("full_at", 0L) > FULL_EVERY_MS) return null to null
+        // Our channels changed since its last full read (4 Dec: names read better after an update; the links stayed old).
+        if (o.optLong("chmark", 0L) != channelsMark) return null to null
         (o?.optString("etag")?.takeIf { it.isNotEmpty() && it != "null" }) to (o?.optString("modified")?.takeIf { it.isNotEmpty() && it != "null" })
     }.getOrDefault(null to null)
 
@@ -257,12 +260,16 @@ object GuideSources {
 
     // ---- One run ----
 
+    /** A mark of our channels at this run (their guide ids and keys): a change links every file again. */
+    @Volatile private var channelsMark = 0L
+
     private fun run(app: Context, reason: String) {
         val began = android.os.SystemClock.uptimeMillis()
         val playlist = Prefs(app).activeId ?: return log("run ($reason): no playlist")
         // Only the channels the app already has in memory: never a list read of its own (27 Nov: on a slow line
         // it waited minutes for the provider). Not ready yet: the run comes when Live TV's list is grouped.
         val channels = LiveChannels.cachedOnly(playlist) ?: return log("run ($reason): channels not ready, later")
+        channelsMark = channels.fold(channels.size.toLong()) { h, ch -> h * 31 + ch.guideId.hashCode() * 7L + ch.key.hashCode() }
         // Hand fixes first (Choose guide): those channels skip the matching; "no guide" ones lose their programmes.
         val fixes = GuideFixes.effective(app, channels.map { it.guideId })
         for ((gid, v) in fixes) if (v == GuideFixes.NONE) runCatching { GuideStore.get(app).clear(gid) }
