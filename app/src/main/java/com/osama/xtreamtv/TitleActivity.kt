@@ -143,6 +143,9 @@ class TitleActivity : AppCompatActivity() {
         hero = HomeHero(this, onMain = { series?.playMain() ?: play(0L) }, onDetails = {}, onFavourite = { prefs.toggleFavorite(it) }, isFavourite = { prefs.isFavorite(it) })
         hero.scoreChips = false
         hero.plainFacts = true
+        // Opening (t16): Home's still picture stays until this page's words are drawn where Home had
+        // them; then the buttons and rows rise in. Set before the hero's first words.
+        TitleOpen.arrive(this, hero, listOf(quick0(), buttons, findViewById(R.id.title_progress)), findViewById(R.id.home_rows))
         // The story's room never changes (22 Nov, measured: an episode with a two-line story lifted
         // the episodes and every row under them by one line, 34 px, and back).
         findViewById<TextView>(R.id.hero_story).minLines = 3
@@ -186,8 +189,6 @@ class TitleActivity : AppCompatActivity() {
             schedulePreview()
         }
         if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.onSeasonHold = ::openSeasonList }
-        // Opening (t16): the picture and the words are where Home had them; the buttons and rows rise in.
-        TitleOpen.rise(listOf(quick0(), buttons, findViewById(R.id.title_progress)), findViewById(R.id.home_rows))
         showLoadingRows()
         loadDetails()
         loadCopies()

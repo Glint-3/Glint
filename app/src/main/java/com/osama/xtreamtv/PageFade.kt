@@ -116,10 +116,17 @@ object PageFade {
     }
 
     /** The page arriving: the picture of the page before lies over it and fades away. */
-    fun arrive(activity: Activity, tab: Int = 0) {
-        val b = picture ?: return
+    fun arrive(activity: Activity, tab: Int = 0) { arrive(activity, tab, held = false) }
+
+    /**
+     * As [arrive]; with [held] the picture stays until the returned call lifts it (the page's own
+     * moment: a title page's words drawn), at the latest after GlintMotion.TITLE_WAIT_MAX.
+     * Null: no picture of the page before.
+     */
+    fun arrive(activity: Activity, tab: Int, held: Boolean): (() -> Unit)? {
+        val b = picture ?: return null
         picture = null
-        if (SystemClock.uptimeMillis() - takenAt > FRESH_MS || b.isRecycled) return
+        if (SystemClock.uptimeMillis() - takenAt > FRESH_MS || b.isRecycled) return null
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         content.findViewWithTag<View>("page_fade")?.let { content.removeView(it) }
         val over = ImageView(activity).apply {
@@ -150,6 +157,10 @@ object PageFade {
                 .setInterpolator(android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f))
                 .withEndAction { (over.parent as? ViewGroup)?.removeView(over); over.setImageDrawable(null) }.start()
         }
+        if (held) {
+            over.postDelayed({ lift() }, GlintMotion.TITLE_WAIT_MAX)
+            return { over.post { lift() } }
+        }
         over.postDelayed({ lift() }, LATEST_MS)
         // Two frames drawn, then the first quiet moment of the screen's thread.
         android.view.Choreographer.getInstance().postFrameCallback {
@@ -157,5 +168,6 @@ object PageFade {
                 Looper.myQueue().addIdleHandler { over.post { lift() }; false }
             }
         }
+        return { over.post { lift() } }
     }
 }

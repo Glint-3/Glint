@@ -18,11 +18,16 @@ object TitleOpen {
         if (rows.getTag(R.id.title_open_busy) == true) return
         rows.setTag(R.id.title_open_busy, true)
         rows.animate().cancel()
-        // The title page starts building at once (about 1 s on the emulator): Home stays on screen
-        // meanwhile, its rows going, until the page's first picture replaces it.
-        rows.animate().alpha(0f).setStartDelay(0).setDuration(GlintMotion.TITLE_ROWS_OUT).setInterpolator(GlintMotion.SOFT).start()
-        activity.startActivity(intent)
-        @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
+        // Home as it is now (the picture and the words, no rows) is kept as a picture: the title page
+        // shows it until its own words are drawn (TV build 216: the page came in black, then the
+        // picture without its words, then the words).
+        rows.animate().alpha(0f).setStartDelay(0).setDuration(GlintMotion.TITLE_ROWS_OUT).setInterpolator(GlintMotion.SOFT).withEndAction {
+            PageFade.leave(activity, still = true) {
+                if (activity.isFinishing) return@leave
+                activity.startActivity(intent)
+                @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
+            }
+        }.start()
     }
 
     /** Home again: its rows come back (whatever left them faded). */
@@ -35,7 +40,22 @@ object TitleOpen {
 
     private fun dp(v: View, d: Float) = d * v.resources.displayMetrics.density
 
-    /** The title page arriving: [buttons] then [rows] rise in under the words. */
+    /**
+     * The title page arriving: Home's still picture (when it opened from Home) stays over it until
+     * [hero]'s words are in; then it lifts while [buttons] then [rows] rise in under the words.
+     */
+    fun arrive(activity: Activity, hero: HomeHero, buttons: List<View>, rows: View) {
+        val lift = PageFade.arrive(activity, 0, held = true)
+        if (lift == null) { rise(buttons, rows); return }
+        for (v in buttons + rows) v.alpha = 0f
+        var done = false
+        fun go() { if (done) return; done = true; hero.atOnce = false; lift(); rise(buttons, rows) }
+        hero.atOnce = true
+        hero.onWordsIn = { go() }
+        rows.postDelayed({ go() }, GlintMotion.TITLE_WAIT_MAX)
+    }
+
+    /** [buttons] then [rows] rise in under the words. */
     fun rise(buttons: List<View>, rows: View) {
         fun up(v: View, wait: Long, time: Long) {
             v.alpha = 0f

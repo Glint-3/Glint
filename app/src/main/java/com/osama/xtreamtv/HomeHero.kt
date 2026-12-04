@@ -306,10 +306,23 @@ class HomeHero(
     private var sharpShown: Content? = null
     private var blurShown: Content? = null
 
+    /** A title page arriving under Home's still picture (t16): its words go in at once, with no motion of their own. */
+    var atOnce = false
+    /** Called once the words are in (the title page lifts Home's still picture then). */
+    var onWordsIn: (() -> Unit)? = null
+
     private fun fadeInInfo() {
         art.removeCallbacks(fadeInText)
         art.removeCallbacks(wordsAlone)
         if (pendingFill != null || info.alpha >= 1f) return
+        if (atOnce) {
+            info.animate().cancel()
+            info.alpha = 1f
+            for (v in stagger.flatten()) { v.animate().cancel(); v.alpha = 1f; v.translationY = 0f }
+            atOnce = false
+            onWordsIn?.invoke()
+            return
+        }
         if (changeAt > 0) android.util.Log.i("GlintSpeed", "hero ${android.os.SystemClock.uptimeMillis() - changeAt + TEXT_IN_MS} ${if (sharpShown === shown) "sharp" else if (blurShown === shown) "blurred" else "words-first"}")
         info.animate().cancel()
         // Approved animation 1 (2026-11-18): the words arrive one after another, the name first, the
