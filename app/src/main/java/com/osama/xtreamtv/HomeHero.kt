@@ -226,6 +226,12 @@ class HomeHero(
     private var expandedAt = 0L
     private val follow = Runnable { waiting?.let { change(it) } }
 
+    /**
+     * A story as one paragraph: at a line break the two lines stopped with no "…" ("every story takes an",
+     * 4 Dec on the TV), as the second line ended where the text broke.
+     */
+    private fun oneParagraph(text: String?): String = text.orEmpty().trim().replace(Regex("""\s*[\r\n]+\s*"""), " ")
+
     /** The block of words: reason, name or logo, chips and story. */
     private val info: View = activity.findViewById(R.id.hero)
     private var pendingFill: Content? = null
@@ -551,7 +557,7 @@ class HomeHero(
                 val saved = withContext(Dispatchers.IO) { runCatching { Ratings.db.saved(Ratings.keyOf(item.type, item.ratingId ?: item.id)) }.getOrNull() }
                 if (shown !== c) return@launch
                 if (saved != null) {
-                    story.text = saved.plot.orEmpty()
+                    story.text = oneParagraph(saved.plot)
                     showStory()
                     showChips(item, saved)
                 }
@@ -592,7 +598,7 @@ class HomeHero(
                 // A dubbed-only copy: its story in Arabic, kept to the left like the rest of the hero.
                 // An Arabic copy's story in Arabic; any title without a story gets TMDB's.
                 found?.story?.takeIf { Versions.hasArabic(it) || story.text.isNullOrBlank() }?.let {
-                    story.text = it
+                    story.text = oneParagraph(it)
                     showStory()
                 }
                 if (found == null) { logoSettled = true; return@launch }

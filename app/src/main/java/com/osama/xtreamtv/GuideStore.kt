@@ -187,8 +187,17 @@ object Guide {
     /** Marks a guide's text sometimes starts with (". A fast-paced...", 4 Dec): left out. */
     private val LEADING_MARKS = Regex("""^[\s.,;:\-–·]+(?=\S)""")
 
+    /**
+     * A programme type some guides put in front of the story with nothing between ("Religion A study of...",
+     * 4 Dec on the TV): left out, only when a capital letter starts the next word and some story follows.
+     */
+    private val LEADING_TYPE = Regex(
+        """^(Religion|Religious|News|Sport|Sports|Kids|Children|Documentary|Documentaries|Movie|Movies|Film|Series|""" +
+            """Music|Drama|Comedy|Entertainment|Talk|Cooking|Cartoon|Cartoons|Education|Educational|Islamic|Quran)\s+(?=\p{Lu}\S*\s+\S)""")
+
     /** A programme's story as shown on Live TV and in the guide: "" when there is none. */
-    fun story(text: String?): String = text?.trim()?.takeUnless { it.isEmpty() || NO_STORY.matches(it) }?.replace(LEADING_MARKS, "").orEmpty()
+    fun story(text: String?): String = text?.trim()?.takeUnless { it.isEmpty() || NO_STORY.matches(it) }
+        ?.replace(LEADING_MARKS, "")?.replace(LEADING_TYPE, "").orEmpty()
 
 
     /** Programmes that ended longer ago than this are cleaned up (catch-up rarely goes further back). */

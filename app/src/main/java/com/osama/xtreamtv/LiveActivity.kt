@@ -478,6 +478,8 @@ class LiveActivity : AppCompatActivity() {
                 if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_RIGHT -> { if (shown !== cat) choose(cat, focusList = true) else focusChannel(chFocusAt); true }
+                    // The last category: Down stays (owner, 4 Dec: it went over to the channels).
+                    KeyEvent.KEYCODE_DPAD_DOWN -> holder.bindingAdapterPosition == cats.size - 1
                     else -> false
                 }
             }
@@ -525,6 +527,7 @@ class LiveActivity : AppCompatActivity() {
             (v.findViewById<View>(R.id.live_now).parent as View).visibility = if (now != null) View.VISIBLE else View.GONE
             v.findViewById<TextView>(R.id.live_now).text = now?.title?.let { ProgrammeTitle.name(it) }.orEmpty()
             setBar(v.findViewById(R.id.live_bar), v.findViewById(R.id.live_bar_fill), now)
+            v.isActivated = ch === previewed
             v.setOnFocusChangeListener { _, has ->
                 if (!has) return@setOnFocusChangeListener
                 chFocusAt = holder.bindingAdapterPosition
@@ -539,6 +542,8 @@ class LiveActivity : AppCompatActivity() {
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> { if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "live: Left on a channel"); focusCategory(); true }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> { findViewById<ViewGroup>(R.id.live_p_buttons).let { b -> (b.getChildAt(0) as? ViewGroup)?.getChildAt(0)?.requestFocus() }; true }
+                    // The last channel: Down stays (as the last category).
+                    KeyEvent.KEYCODE_DPAD_DOWN -> holder.bindingAdapterPosition == channels.size - 1
                     else -> false
                 }
             }
@@ -628,9 +633,19 @@ class LiveActivity : AppCompatActivity() {
 
     // ---- The preview ----
 
+    /** The channel in the preview keeps a soft mark in the list while the highlight is on its buttons. */
+    private fun markPreviewed() {
+        for (i in 0 until chList.childCount) {
+            val v = chList.getChildAt(i)
+            val at = chList.getChildAdapterPosition(v)
+            v.isActivated = at >= 0 && channels.getOrNull(at) === previewed
+        }
+    }
+
     private fun showPreview(ch: Channels.Channel, video: Boolean) {
         val changed = previewed !== ch
         previewed = ch
+        if (changed) markPreviewed()
         val item = itemOf(ch)
         val g = nowNext[ch.guideId] ?: guideOf(ch)
         val now = g?.first
@@ -736,7 +751,12 @@ class LiveActivity : AppCompatActivity() {
             b.setOnKeyListener { v, code, e ->
                 if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 // Left from the first button goes back to the same channel in the list (as Back does).
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT && v === watch) { focusChannel(chFocusAt); true } else false
+                // Up stays: nothing is above the buttons, and the nearest line up was another channel (4 Dec on the TV).
+                when {
+                    code == KeyEvent.KEYCODE_DPAD_LEFT && v === watch -> { focusChannel(chFocusAt); true }
+                    code == KeyEvent.KEYCODE_DPAD_UP -> true
+                    else -> false
+                }
             }
         }
         box.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

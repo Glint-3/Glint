@@ -88,4 +88,14 @@ class GuideRulesTest {
         assertEquals("mbc1.ae", ch[0].guideId)
         assertNull(Channels.epg(" null "))
     }
+
+    @Test
+    fun storyLeavesOutALeadingProgrammeType() {
+        assertEquals("A study of the life of the Prophet.", Guide.story("Religion A study of the life of the Prophet."))
+        assertEquals("A fast-paced thriller.", Guide.story(". A fast-paced thriller."))
+        // Kept: a type word that is the story's own first word, or nothing after it.
+        assertEquals("News from around the world.", Guide.story("News from around the world."))
+        assertEquals("Religion", Guide.story("Religion"))
+        assertEquals("Religious Affairs", Guide.story("Religious Affairs"))
+    }
 }
