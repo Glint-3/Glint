@@ -84,6 +84,24 @@ class GuideStore private constructor(context: Context) :
         writableDatabase.delete("channel", "guide_id = ?", arrayOf(guideId))
     }
 
+    /** [clear] for many channels in one write (one by one took about a minute for 214 on the TV, 4 Dec). Returns how many had any. */
+    fun clearAll(guideIds: Collection<String>): Int = synchronized(lock) {
+        if (guideIds.isEmpty()) return 0
+        val db = writableDatabase
+        var had = 0
+        db.beginTransaction()
+        try {
+            for (id in guideIds) {
+                if (db.delete("channel", "guide_id = ?", arrayOf(id)) > 0) had++
+                db.delete("programme", "guide_id = ?", arrayOf(id))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        had
+    }
+
     private fun coversUntil(db: SQLiteDatabase, guideId: String): Long? =
         db.rawQuery("SELECT covers_until FROM channel WHERE guide_id = ?", arrayOf(guideId)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 

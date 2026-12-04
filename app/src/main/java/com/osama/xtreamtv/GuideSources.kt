@@ -371,6 +371,12 @@ object GuideSources {
                 if (have == null || link.second.rank < have.second.rank) choice[gid] = link
             }
             for ((gid, key) in fixedHere) if (!byGuide[key].isNullOrEmpty()) choice[gid] = key to GuideMatch.Link(gid, 0, GuideMatch.How.HAND, 0)
+            // Our channels whose only guide here is filler lose the programmes an earlier run kept for them (TV check,
+            // 4 Dec: Al Nas and Alfath TV still showed the shared schedule after the filler rule, until it ran out).
+            val fillerOnly = filler.flatMap { key -> linked[key].orEmpty().map { it.guideId } }.filter { it !in choice }.toSet()
+            val t1 = android.os.SystemClock.uptimeMillis()
+            val removed = store.clearAll(fillerOnly)
+            if (BuildConfig.GLINT_TEST && fillerOnly.isNotEmpty()) log("address ${index + 1}: ${fillerOnly.size} of our channels have only filler, $removed had old programmes, removed in ${android.os.SystemClock.uptimeMillis() - t1} ms")
             // The address's channel list, for the chooser.
             GuideFixes.saveCatalog(app, url, theirs.map { XmlTv.Channel(it.id, it.names) }, perChannel)
             val lists = HashMap<String, ArrayList<Guide.Programme>>()

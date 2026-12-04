@@ -187,12 +187,21 @@ class HomeHero(
         // Painted once into one small picture and shown stretched, it is one pass and looks the same.
         shade.background?.let { layers ->
             shadeLayers = layers
+            paintShade(fine = true)
+        }
+    }
+
+    /** Glint test builds (4 Dec, smoothness): the shade in plain 8-bit colour instead of fine steps, to time both on the TV. */
+    fun shadeEightBit(on: Boolean) = paintShade(fine = !on)
+
+    private fun paintShade(fine: Boolean) {
+        run {
             runCatching {
                 val w = 480
                 val h = 270
                 // Fine steps of colour where the TV has them (in plain 8 bits the merged layers came
                 // out one shade darker than drawn one over another: owner's TV, 2026-11-15).
-                val config = if (android.os.Build.VERSION.SDK_INT >= 26) android.graphics.Bitmap.Config.RGBA_F16 else android.graphics.Bitmap.Config.ARGB_8888
+                val config = if (fine && android.os.Build.VERSION.SDK_INT >= 26) android.graphics.Bitmap.Config.RGBA_F16 else android.graphics.Bitmap.Config.ARGB_8888
                 val flat = android.graphics.Bitmap.createBitmap(w, h, config)
                 // Premium pass pp2 (approved 18 Nov): dark on the left (behind the words) and at the bottom (behind the
                 // rows), the picture bright on the right and at the top right. Painted with exact stops (the three
@@ -940,11 +949,11 @@ class HomeHero(
         val scores = if (scoreChips) broughtScores(item) ?: Ratings.known(item.type, item.ratingId ?: item.id) else null
         class Score(val number: TextView, val name: TextView, val width: Int)
         fun score(n: String, color: Int, name: String): Score {
-            val a = word(n, color, label * 1.45f); val b = word(name, 0xFF9AA3B5.toInt(), label)
+            val a = word(n, color, label * 1.45f); val b = word(name, color, label)   // owner 4 Dec: the whole score in its colour
             return Score(a, b, widthOf(a) + dp(4) + widthOf(b) + dp(17))
         }
         val imdb = scores?.imdb?.let { score(it, androidx.core.content.ContextCompat.getColor(activity, R.color.g_imdb), "IMDb") }
-        val critics = scores?.tomatoes?.let { score("$it%", androidx.core.content.ContextCompat.getColor(activity, R.color.g_fresh), "critics") }
+        val critics = scores?.tomatoes?.let { score("$it%", androidx.core.content.ContextCompat.getColor(activity, if (it >= 60) R.color.g_fresh else R.color.g_rotten), "critics") }   // under 60%: rotten green, as before 2 Dec
 
         // In English like the rest of the line, whatever language the provider wrote it in ("دراما": Drama).
         val genre = saved?.genres?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { g -> runCatching { CategoryMap.read(g, item.type).genres.firstOrNull() }.getOrNull() ?: g }

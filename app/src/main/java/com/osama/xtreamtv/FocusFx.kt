@@ -368,7 +368,8 @@ private object FocusAudit {
     private fun scheduleText(new: View) {
         new.rootView.removeCallbacks(textCheck)
         textRoot = new.rootView
-        new.rootView.postDelayed(textCheck, 500)
+        // 1.5 s still, not 0.5 s: while the remote moves along a row the walk landed between moves and cost frames (TV, 4 Dec).
+        new.rootView.postDelayed(textCheck, 1500)
     }
 
     private const val SHORT_LABEL = 14

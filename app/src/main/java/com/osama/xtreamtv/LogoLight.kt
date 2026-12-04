@@ -14,16 +14,22 @@ import android.graphics.drawable.Drawable
  * letters; a light logo is left as it is. Worked out once per logo and kept.
  */
 object LogoLight {
-    private val done = java.util.WeakHashMap<Drawable, java.lang.ref.WeakReference<Drawable>>()
+    /** Keyed by the logo's picture, not its drawable: the picture cache hands the same picture back in a new drawable each time
+     *  (TV 4 Dec: every hero change copied the logo off the graphics chip and read 4,000 dots on the screen's thread). */
+    private val done = java.util.WeakHashMap<Bitmap, java.lang.ref.WeakReference<Drawable>>()
+    /** Logos found light: nothing to do (kept weakly, so the answer goes with the picture). */
+    private val light = java.util.WeakHashMap<Bitmap, Boolean>()
 
     /** Average brightness of the logo's own pixels (0 black, 1 white) below which it counts as dark. */
     private const val DARK = 0.25f
 
     fun fix(res: Resources, d: Drawable): Drawable {
-        done[d]?.get()?.let { return it }
-        val out = runCatching { make(res, d) }.getOrNull() ?: d
-        done[d] = java.lang.ref.WeakReference(out)   // weak: a light logo is its own answer, and a map must not keep it
-        return out
+        val key = (d as? BitmapDrawable)?.bitmap ?: return d
+        if (light[key] == true) return d
+        done[key]?.get()?.let { return it }
+        val out = runCatching { make(res, d) }.getOrNull()
+        if (out == null) light[key] = true else done[key] = java.lang.ref.WeakReference(out)
+        return out ?: d
     }
 
     private fun make(res: Resources, d: Drawable): Drawable? {

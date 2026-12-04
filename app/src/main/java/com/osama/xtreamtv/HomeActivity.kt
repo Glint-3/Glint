@@ -281,6 +281,7 @@ class HomeActivity : AppCompatActivity() {
         // The saved scores arrive a moment later: the cards on screen take them in place.
         if (!Ratings.loaded) Ratings.onLoaded.add(scoresLoaded)
         if (BuildConfig.GLINT_TEST) drawCostForTests()
+        if (BuildConfig.GLINT_TEST) MainSampler.register(this)
         if (BuildConfig.GLINT_TEST) Updates.testOffer?.let { (url, bytes, need) ->
             Updates.testOffer = null
             window.decorView.postDelayed({ Updates.offerForTests(this, lifecycleScope, url, bytes, need) }, 2500)
@@ -1211,10 +1212,10 @@ class HomeActivity : AppCompatActivity() {
                 })
             }
         }
-        // adb shell am broadcast -a com.osama.xtreamtv.glinttest.SHADE --ez one false|true
+        // adb shell am broadcast -a com.osama.xtreamtv.glinttest.SHADE --ez one false|true  (or --ez eight true|false: plain 8-bit shade)
         // The hero shade as its three layers (false) or as one picture (true, the default).
         val shadeSwitch = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (::hero.isInitialized) hero.shadeAsOnePicture(i.getBooleanExtra("one", true)) }
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (!::hero.isInitialized) return; if (i.hasExtra("eight")) hero.shadeEightBit(i.getBooleanExtra("eight", false)) else hero.shadeAsOnePicture(i.getBooleanExtra("one", true)) }
         }
         val shadeFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SHADE")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(shadeSwitch, shadeFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(shadeSwitch, shadeFilter)
