@@ -1184,7 +1184,8 @@ class TitleActivity : AppCompatActivity() {
         // Only resting on Play or Trailer (owner, 20 Nov): never while choosing a language or quality.
         val f = currentFocus
         val onPlayOrTrailer = f != null && (f === buttons.getChildAt(0) || (f as? TextView)?.text == "Trailer")
-        if (!folded && trailer != null && onPlayOrTrailer) root.postDelayed(startPreview, PREVIEW_AFTER_MS)
+        // The Settings switch "Trailer previews" turns this one off too, not only Home's (4 Dec).
+        if (!folded && trailer != null && onPlayOrTrailer && prefs.trailerPreviews) root.postDelayed(startPreview, PREVIEW_AFTER_MS)
     }
 
     private fun stopPreview(): Boolean {
