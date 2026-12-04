@@ -471,7 +471,11 @@ class HomeHero(
     }
 
     /** Show [content], after the usual rest or [now]. Asking for what is already there does nothing. */
+    /** Glint test builds (4 Dec, smoothness): the hero stays as it is while the rows move, to time the rows alone. */
+    var frozenForTests = false
+
     fun show(content: Content, now: Boolean = false) {
+        if (frozenForTests) return
         val same = (waiting ?: shown)?.let { it.item.type == content.item.type && it.item.id == content.item.id && it.reason == content.reason } == true
         if (same && !now) return
         waiting = content
