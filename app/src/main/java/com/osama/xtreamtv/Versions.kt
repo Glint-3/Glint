@@ -450,6 +450,13 @@ object Versions {
     fun learned(context: Context): Map<String, Int> {
         val pl = Prefs(context).activeId ?: return emptyMap()
         if (!learnedDirty && learnedFor == pl) return learnedMap
+        // Once (owner, 4 Dec: "Yes, clear them"): heights the player saved by height alone before 4 Dec (a wide
+        // 1280 x 640 film kept as 640, read "576p") are forgotten, and learned again from the provider's details or the next play.
+        val sp = context.getSharedPreferences("glint_fixes", Context.MODE_PRIVATE)
+        if (!sp.getBoolean("wide_heights_v1", false)) {
+            runCatching { Ratings.db.forgetOddHeights() }
+            sp.edit().putBoolean("wide_heights_v1", true).apply()
+        }
         learnedMap = runCatching { Ratings.db.learnedHeights(pl) }.getOrDefault(learnedMap)
         learnedFor = pl; learnedDirty = false
         return learnedMap

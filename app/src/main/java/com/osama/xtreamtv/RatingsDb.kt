@@ -1976,6 +1976,16 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return map
     }
 
+    /** Learned heights that are not a picture class (640, 800, 536…: a wide film saved by its height alone) are forgotten. */
+    fun forgetOddHeights(): Int {
+        val db = writableDatabase
+        val odd = "height > 1 AND height NOT IN (2160, 1440, 1080, 720, 576, 480, 360, 240)"
+        val n = android.database.DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM titles WHERE $odd", null).toInt()
+        if (n > 0) db.execSQL("UPDATE titles SET height = 0 WHERE $odd")
+        Diag.log("data", "learned heights: $n odd ones forgotten (wide films saved by height alone)")
+        return n
+    }
+
     /** The player saw this copy's real picture height. */
     fun saveHeight(key: String, height: Int) {
         val p = parts(key) ?: return
