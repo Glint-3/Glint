@@ -616,7 +616,11 @@ class TitleSeries(
                     onMainChanged()
                 }
                 follow()
-                MessagePill.say(activity, "Episode ${c.number} marked " + (if (to) "watched" else "not watched"), R.drawable.ic_g_check)
+                // b25 (owner, 4 Dec): with Undo, as every hold that changes something.
+                MessagePill.showWithUndo(activity, "Episode ${c.number} marked " + (if (to) "watched" else "not watched"), R.drawable.ic_g_check) {
+                    prefs.setWatchedAll(listOf(key(ep)), !to)
+                    follow()
+                }
                 true
             }
             v.id = View.generateViewId()

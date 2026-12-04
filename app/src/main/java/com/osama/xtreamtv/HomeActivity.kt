@@ -2784,10 +2784,18 @@ class HomeActivity : AppCompatActivity() {
     /** Hold OK in Picked for you: "Not interested" takes it away, and alike titles get fewer points. */
     private fun askNotInterested(item: StreamItem) {
         GlintWindow.choices(this, Versions.shownName(item), null, listOf("Not interested" to {
-            prefs.addNotInterested("${item.type.name}:${item.id}")
+            val key = "${item.type.name}:${item.id}"
+            prefs.addNotInterested(key)
             Taste.forget()
-            showToast(this, "Picked for you will show fewer titles like this", Toast.LENGTH_SHORT)
+            askedByUser() // the card leaves now, never held for later (showRow)
             loadSuggestions()
+            // Hold = second action + a message with Undo (owner, 4 Dec b_round2).
+            MessagePill.showWithUndo(this, "Picked for you will show fewer titles like this", R.drawable.ic_g_eye_off) {
+                prefs.removeNotInterested(key)
+                Taste.forget()
+                askedByUser()
+                loadSuggestions()
+            }
         }))
     }
 

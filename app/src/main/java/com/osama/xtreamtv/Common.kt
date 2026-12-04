@@ -597,6 +597,12 @@ class Prefs(context: Context) {
         sp.edit().putStringSet("not_interested", set).apply()
     }
 
+    /** Undo of [addNotInterested]. */
+    fun removeNotInterested(key: String) {
+        val set = notInterested().toMutableSet()
+        if (set.remove(key)) sp.edit().putStringSet("not_interested", set).apply()
+    }
+
     /** Home's "Recently added" rows (Settings > Home layout): 1 shown, 0 hidden. Both off: no section. */
     var homeRecentMovies: Int
         get() = global.getInt("home_recent_movies", 1)
@@ -2004,8 +2010,8 @@ object FavouriteHold {
      */
     fun tell(activity: Activity, prefs: Prefs, type: ContentType, added: Boolean, before: List<StreamItem>, gone: Boolean = false, onUndone: () -> Unit) {
         val symbol = if (added) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart
-        if (gone) MessagePill.showWithUndo(activity, words(type, added), symbol) { prefs.restoreFavorites(type, before); onUndone() }
-        else MessagePill.say(activity, words(type, added), symbol)
+        // b25 (owner, 4 Dec, mock-up 2b): every hold that changes something says so with Undo, card gone or not.
+        MessagePill.showWithUndo(activity, words(type, added), symbol) { prefs.restoreFavorites(type, before); onUndone() }
     }
 
     fun words(type: ContentType, added: Boolean): String {

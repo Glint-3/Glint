@@ -161,7 +161,8 @@ object MessagePill {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, android.widget.LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(10) })
         line.addView(word(text))
-        if (onUndo != null) line.addView(word("OK to undo", 0.7f), android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(18) })
+        // "Undo" in the light accent (mock-up 2b, approved 4 Dec); OK does it while the line runs.
+        if (onUndo != null) line.addView(word("Undo").apply { setTextColor(androidx.core.graphics.ColorUtils.blendARGB(accent or 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.45f)) }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(24) })
         val time = if (onUndo == null) null else View(activity).apply { setBackgroundColor(accent); pivotX = 0f }
         val pill = FrameLayout(activity).apply {
             tag = TAG

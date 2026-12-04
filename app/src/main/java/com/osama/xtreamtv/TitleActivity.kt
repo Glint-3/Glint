@@ -373,7 +373,30 @@ class TitleActivity : AppCompatActivity() {
             // kept beside the word as in the approved design (owner, 20 Nov).
             setPadding(dp(30), paddingTop, dp(34), paddingBottom)
             setOnClickListener { play(prefs.position(movieKey)) }
+            // b25 (owner, 4 Dec, mock-up 2): hold OK on Continue offers the start, with Cancel first in reach.
+            if (pos > 0) setOnLongClickListener { anchor -> openFromStart(anchor); true }
         }
+    }
+
+    /** Hold OK on Continue: "Play from the beginning" or Cancel, under the button. */
+    private fun openFromStart(anchor: View) {
+        closeCopies(refocus = false)
+        closeMore(refocus = false)
+        val column = GlintList.column(this)
+        val lines = listOf(
+            Triple(R.drawable.ic_g_replay, "Play from the beginning", null as String?) to { play(-1L) },
+            Triple(R.drawable.ic_g_close, "Cancel", null as String?) to {},
+        )
+        for ((what, action) in lines) {
+            val (symbol, text, note) = what
+            val line = GlintList.line(this, text, note, symbol = symbol) { closeMore(); action() }
+            closeWhenLeft(line, column) { closeMore(refocus = false) }
+            GlintList.add(column, line)
+        }
+        placeUnder(anchor, column, dp(340))
+        menuList = column
+        menuBack = anchor
+        column.getChildAt(1)?.let { v -> v.post { v.requestFocus() } }
     }
 
     private fun myListButton(): View {

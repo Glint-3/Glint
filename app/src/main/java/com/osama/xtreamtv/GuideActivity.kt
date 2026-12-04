@@ -261,7 +261,8 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         val on = GuideReminders.toggle(this, reminder(row, item, p))
         showTop(row, p)
         val said = if (on) "Reminder set  ·  ${clock.format(Date(p.start * 1000))}" else "Reminder removed"
-        MessagePill.say(this, said, R.drawable.ic_g_bell)
+        // b25 (owner, 4 Dec): with Undo; undoing toggles the same reminder back.
+        MessagePill.showWithUndo(this, said, R.drawable.ic_g_bell) { GuideReminders.toggle(this, reminder(row, item, p)); showTop(row, p) }
     }
 
     private fun catchUp(row: Int, p: Guide.Programme) {

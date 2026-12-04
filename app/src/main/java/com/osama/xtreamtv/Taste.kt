@@ -218,8 +218,15 @@ object Taste {
             addAll(favMovies.map { "MOVIE:$it" }); addAll(favSeries.map { "SERIES:$it" }); addAll(no)
         }
         val likedRefs = likes.mapNotNull { refOf(d, it.first) }.toHashSet()
+        // "Not interested" is held on the card shown, which may be another copy of the work than the pick
+        // (Home shows the best copy): the whole work leaves the row, whichever copy was held.
+        val noItems = no.mapNotNull { key ->
+            val type = runCatching { ContentType.valueOf(key.substringBefore(':')) }.getOrNull() ?: return@mapNotNull null
+            (if (type == ContentType.MOVIE) byIdMovie else byIdSeries)[key.substringAfter(':')]
+        }
+        val noRefs = noItems.mapNotNull { refOf(d, it) }.toHashSet()
         // Copies of liked titles are left out by their work (titles with no work have no facts to pick by).
-        fun allowed(s: StreamItem) = "${s.type.name}:${s.id}" !in skipIds && (refOf(d, s)?.let { it !in likedRefs } ?: true)
+        fun allowed(s: StreamItem) = "${s.type.name}:${s.id}" !in skipIds && (refOf(d, s)?.let { it !in likedRefs && it !in noRefs } ?: true)
 
         val result = if (watchedCount < 3 || d == null) {
             // Top picks in your playlist: the best rated not yet watched.
@@ -230,11 +237,7 @@ object Taste {
                 val f = refOf(d, s)?.let { d.works[it] } ?: return@mapNotNull null
                 Triple(Source(f), w, (if (watched) "Because you watched " else "Because you like ") + Versions.clean(s.name, s.year))
             }
-            val against = no.mapNotNull { key ->
-                val type = runCatching { ContentType.valueOf(key.substringBefore(':')) }.getOrNull() ?: return@mapNotNull null
-                val s = (if (type == ContentType.MOVIE) byIdMovie else byIdSeries)[key.substringAfter(':')] ?: return@mapNotNull null
-                refOf(d, s)?.let { d.works[it] }?.let(::Source)
-            }
+            val against = noRefs.mapNotNull { d.works[it]?.let(::Source) }
             val scored = ArrayList<Triple<StreamItem, Double, String?>>()
             for (c in pool) {
                 if (!allowed(c)) continue
