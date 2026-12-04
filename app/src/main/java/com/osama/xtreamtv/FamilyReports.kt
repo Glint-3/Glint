@@ -162,6 +162,29 @@ object FamilyReports {
         }
     }
 
+    // ---- What is on screen (F and the title) ----
+
+    /** A copy of what the player is playing (part F); no address, no name. */
+    class Video(val kind: String, val container: String?, val codec: String?, val audio: String?, val w: Int?, val h: Int?,
+                val fps: Double?, val kbps: Int?, val posS: Long?, val error: String?)
+
+    @Volatile private var video: Video? = null
+    @Volatile private var videoAt = 0L
+    @Volatile private var titleScreen: String? = null
+    @Volatile private var titleName: String? = null
+
+    /** The player hands its facts over as they change; null when it closes. */
+    fun video(v: Video?) { video = v; videoAt = System.currentTimeMillis() }
+
+    /** The film or series on [screen] (a channel's name is never given); sent only with "Include titles". */
+    fun title(screen: String, name: String?) { titleScreen = screen; titleName = name?.takeIf { it.isNotBlank() } }
+
+    private fun videoPart(v: Video): JSONObject = JSONObject().put("kind", v.kind).apply {
+        v.container?.let { put("container", it) }; v.codec?.let { put("codec", it) }; v.audio?.let { put("audio", it) }
+        v.w?.let { put("w", it) }; v.h?.let { put("h", it) }; v.fps?.let { put("fps", Math.round(it * 1000) / 1000.0) }
+        v.kbps?.let { put("kbps", it) }; v.posS?.let { put("pos_s", it) }; v.error?.let { put("error", it) }
+    }
+
     // ---- Sending ----
 
     /** Sends what waits (and yesterday's daily line), at most once a minute unless something new came. */
@@ -311,7 +334,10 @@ object FamilyReports {
         runCatching { parts.put("mem", memoryPart()) }
         runCatching { lists()?.let { parts.put("lists", it) } }
         runCatching { parts.put("net", netPart()) }
+        // The player's facts while it is open (or when it was the last page before a crash).
+        video?.takeIf { screen == "Player" || System.currentTimeMillis() - videoAt < 60_000 }?.let { runCatching { parts.put("video", videoPart(it)) } }
         val o = head(kind, at).put("sig", clean(sig, 160))
+        if (Diag.includeTitles && titleScreen == screen) titleName?.let { o.put("title", clean(it, 120)) }
         if (text.isNotBlank()) o.put("text", clean(text, 300))
         if (stack.isNotBlank()) o.put("stack", clean(stack, 4000))
         if (freezeMs > 0) o.put("freeze_ms", freezeMs)

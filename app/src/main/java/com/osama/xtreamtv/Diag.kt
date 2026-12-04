@@ -413,6 +413,11 @@ object Diag {
         fun ui(text: String) = count("ui") { it.contains(text) }
         val out = StringBuilder("Summary ($scope: ${entries.size} entries)\n")
         fun line(name: String, value: Any) { out.append("  $name: $value\n") }
+        // y20: how many titles the library knew at once on this playlist (first look, and the latest).
+        runCatching { Prefs(app).activeId?.let { RatingsFill.atOnceLines(it) } }.getOrNull()?.let { (first, last) ->
+            if (first != null) line("library at once, first look", first)
+            if (last != null) line("library at once, latest", last)
+        }
         line("crashes", count("crash"))
         line("ended unexpectedly", count("ended"))
         line("freezes", count("freeze"))

@@ -3564,6 +3564,29 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun diagSecs(ms: Long) = "%.1f".format(java.util.Locale.US, ms / 1000.0)
 
+    /**
+     * What is playing, for a family problem report (part F): the file's kind and formats, its size and position,
+     * never its address or (here) its name. Kept as a copy, since a freeze report is written while this thread is stuck.
+     * The title is given only for films and episodes, and sent only with "Include titles"; a channel's name never.
+     */
+    private fun noteVideoForReport(error: String? = null) {
+        val p = player ?: return
+        runCatching {
+            val v = p.videoFormat
+            val a = p.audioFormat
+            fun short(m: String?) = m?.substringAfter('/')?.removePrefix("x-")?.take(16)
+            FamilyReports.video(FamilyReports.Video(
+                kind = if (isLive) "live" else if (episodes.isNotEmpty()) "episode" else "movie",
+                container = currentUrl.substringBefore('?').substringAfterLast('.', "").take(6).lowercase().takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) },
+                codec = short(v?.sampleMimeType), audio = short(a?.sampleMimeType),
+                w = v?.width?.takeIf { it > 0 }, h = v?.height?.takeIf { it > 0 }, fps = v?.frameRate?.takeIf { it > 0 }?.toDouble(),
+                kbps = (v?.bitrate?.takeIf { it > 0 } ?: v?.averageBitrate?.takeIf { it > 0 })?.div(1000),
+                posS = if (isLive) null else p.currentPosition / 1000, error = error?.take(60),
+            ))
+            FamilyReports.title("Player", if (isLive) null else vodTitle)
+        }
+    }
+
     private val diagPlayer = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             // It played: this copy's kind is known for next time (switching versions starts right).
@@ -3597,6 +3620,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             val p = player ?: return
             val now = SystemClock.elapsedRealtime()
+            noteVideoForReport()
             if (state == Player.STATE_BUFFERING && diagSeek == null && diagPlayStart == 0L) diagBufferAt = now
             if (state != Player.STATE_READY) return
             if (diagBufferAt > 0) {
@@ -3631,6 +3655,7 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onPlayerError(error: PlaybackException) {
             val cause = error.cause
+            noteVideoForReport(error.errorCodeName)
             Diag.log("error", "${error.errorCodeName} · ${cause?.javaClass?.simpleName ?: ""} ${cause?.message ?: error.message ?: ""}")
         }
 
@@ -3690,6 +3715,7 @@ class PlayerActivity : AppCompatActivity() {
                 val f = g.getTrackFormat(i)
                 android.util.Log.i("GlintPlayer", "audio ${f.language} ${f.sampleMimeType} ${f.channelCount}ch supported=${g.isTrackSupported(i)} selected=${g.isTrackSelected(i)}")
             }
+            noteVideoForReport()
             val summary = trackSummary()
             if (summary != diagTracks) {
                 diagTracks = summary
@@ -4764,6 +4790,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         PlaybackTuning.restoreFrameRate(this)
+        FamilyReports.video(null)
         if (current?.get() === this) current = null
         wasMini = false
         if (::playerView.isInitialized) playerView.removeCallbacks(showScreensaver)

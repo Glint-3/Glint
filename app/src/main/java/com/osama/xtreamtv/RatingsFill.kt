@@ -676,6 +676,9 @@ object RatingsFill {
         val teachers = ArrayList<Pair<StreamItem, String>>()
         val minutesWanted = ArrayList<Pair<String, Job>>()
         var byPoster = 0; var byName = 0; var byMinutes = 0
+        // y20, owner 4 Dec: how many titles had their film at once, before any question (kept, saved by the library's
+        // take-in or an earlier fill, the provider's own number, or the clues), and of how many.
+        var atOnce = 0; var atKept = 0; var atNumber = 0; var titlesSeen = 0
         var minutesNanos = 0L
         for (list in lists) {
             if (list.isNullOrEmpty()) continue
@@ -702,8 +705,10 @@ object RatingsFill {
             for (item in list) {
                 val (saved, savedRef, answered) = Ratings.fillState("$pl:${type.name}:${item.id}")
                 val d = details[item.id]
+                titlesSeen++
                 if (saved != 2 && d?.first == RatingsDb.Detail.BAD_ID) continue
                 var ref = savedRef ?: item.tmdb?.let { "tmdb/$kind/$it" } ?: d?.second
+                if (savedRef != null) atKept++ else if (ref != null) atNumber++
                 // No link yet: the clues may know it at once (its poster file, or its name), with no question asked.
                 if (ref == null && d?.first != RatingsDb.Detail.BAD_ID) Harvest.lookup(type, item.name, item.year, item.image, item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }, item.rating)?.let { (found, how) ->
                     ref = found
@@ -721,6 +726,7 @@ object RatingsFill {
                     fromClues.add(Triple(type.name, item.id, found))
                     byMinutes++; unsure.add(item.id)
                 }
+                if (ref != null) atOnce++
                 // A matched title teaches its own poster file and name to the next playlist.
                 if (item.id !in unsure) ref?.takeIf { it.startsWith("tmdb/") }?.let { teachers.add(item to it) }
                 val key = "${type.name}:${item.id}"
@@ -770,6 +776,7 @@ object RatingsFill {
         }
         // (Counting a million clues is for the test builds' log only.)
         val clueTotal = if (BuildConfig.GLINT_TEST) runCatching { Ratings.db.clueCounts().let { it[0] + it[1] } }.getOrDefault(0) else 0
+        noteAtOnce(pl, atOnce, titlesSeen, atKept, atNumber, byPoster, byName, byMinutes)
         note("fill: clues knew ${fromClues.size} titles at once ($byPoster by poster, $byName by name, $byMinutes by running time), ${teachers.size} titles teach")
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintData", "clues: matched ${fromClues.size} at once ($byPoster by poster, $byName by name, $byMinutes by running time) of ${lists.sumOf { it?.size ?: 0 }} titles; clues known $clueTotal; taught by ${teachers.size}")
         ids.sortBy { it.rank }; refs.sortBy { it.rank }; more.sortBy { it.rank }
@@ -1302,6 +1309,28 @@ object RatingsFill {
     }.getOrDefault(false)
 
     /** Counts only: never ids, titles, the key or addresses. */
+    /**
+     * y20 (owner, 4 Dec): the "at once" count, for the problem report (Diag's summary) and the borrowed-playlist day:
+     * the first look at a playlist is kept as it was, the latest one beside it.
+     */
+    private fun noteAtOnce(pl: String, atOnce: Int, titles: Int, kept: Int, number: Int, poster: Int, name: Int, minutes: Int) {
+        if (titles == 0) return
+        val pct = atOnce * 100 / titles
+        val line = "$atOnce of $titles titles ($pct%): $kept kept, $number by the provider's number, $poster by poster, $name by name, $minutes by running time"
+        val store = Stores.open(app, "ratings_fill")
+        val e = store.edit().putString("at_once_last_$pl", line)
+        // Only a real first look (almost nothing kept from before): a playlist filled long ago would read as all "kept".
+        if (!store.contains("at_once_first_$pl") && kept * 20 < titles) e.putString("at_once_first_$pl", "$line · ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}")
+        e.apply()
+        note("fill: at once $line")
+    }
+
+    /** For Diag's summary: the first and the latest "at once" count of [pl], or null before the first fill. */
+    fun atOnceLines(pl: String): Pair<String?, String?> {
+        val store = Stores.open(app, "ratings_fill")
+        return store.getString("at_once_first_$pl", null) to store.getString("at_once_last_$pl", null)
+    }
+
     private fun note(text: String) {
         Diag.log("ratings", text)
         if (BuildConfig.DEBUG) android.util.Log.d("RatingsFill", text)

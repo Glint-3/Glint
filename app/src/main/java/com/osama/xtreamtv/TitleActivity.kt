@@ -201,6 +201,7 @@ class TitleActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::item.isInitialized) FamilyReports.title("Title", item.name)
         val t0 = android.os.SystemClock.elapsedRealtime()
         tick.run()
         readTracks()
