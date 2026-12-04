@@ -189,7 +189,11 @@ object GuideSources {
         JSONArray(prefs(c).getString("ids:$url", "[]")).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
     }.getOrDefault(emptySet())
 
+    /** Test builds: the next run reads every address in full (GUIDERUN --ez full true). */
+    @Volatile private var fullForTests = false
+
     private fun cached(c: Context, url: String): Pair<String?, String?> = runCatching {
+        if (fullForTests) return null to null
         val o = JSONObject(prefs(c).getString("status", "{}")).optJSONObject(url)
         // Read again in full when the time shift changed since (the kept programmes carry the old one), or
         // when the channels it gave were never noted (Settings shows them).
@@ -378,6 +382,13 @@ object GuideSources {
             val note = if (counts.stoppedAtLimit) "stopped at the size limit" else ""
             saveStatus(app, url, Status(System.currentTimeMillis(), counts.channels > 0, counts.channels, linkedOurs, programmes, note),
                 conn.getHeaderField("ETag"), conn.getHeaderField("Last-Modified"))
+            if (BuildConfig.GLINT_TEST) runCatching {
+                // Test builds: each guide channel (its place in the list, id, names, programmes, linked or not), to find
+                // the ones a channel of ours should have taken (owner, 4 Dec). Names only, never the address; on the TV only.
+                java.io.FileWriter(java.io.File(app.getExternalFilesDir(null), "guide_channels.tsv"), index > 0).buffered().use { w ->
+                    for (t in theirs) w.write("${index + 1}\t${t.id}\t${t.names.joinToString(" || ")}\t${perChannel[t.id] ?: 0}\t${if ("$index|${t.id}" in linked) "linked" else ""}\n")
+                }
+            }
             if (BuildConfig.GLINT_TEST) {
                 val how = linked.values.flatten().filter { it.rank == 0 }.groupingBy { it.how }.eachCount()
                 log("address ${index + 1}: ${counted.count / 1024} KB${if (gz) " packed" else ""}, ${counts.channels} guide channels, ${counts.programmes} programmes, " +
@@ -428,7 +439,7 @@ object GuideSources {
 
     /**
      * adb shell am broadcast -a com.osama.xtreamtv.glinttest.GUIDEADD --es url <address>   (add, then fetch now)
-     * adb shell am broadcast -a com.osama.xtreamtv.glinttest.GUIDERUN                     (fetch now)
+     * adb shell am broadcast -a com.osama.xtreamtv.glinttest.GUIDERUN [--ez full true]     (fetch now; full: every file read again)
      * adb shell am broadcast -a com.osama.xtreamtv.glinttest.GUIDECLEAR                   (remove every address)
      */
     fun listenForTests(app: android.app.Application) {
@@ -437,7 +448,7 @@ object GuideSources {
             override fun onReceive(c: Context, i: android.content.Intent) = block(i)
         }
         val add = receiver { i -> val u = i.getStringExtra("url").orEmpty(); log("test: add ${if (add(app, u)) "ok" else "refused"} (${addresses(app).size} addresses)"); start(app, "test") }
-        val run = receiver { start(app, "test") }
+        val run = receiver { i -> fullForTests = i.getBooleanExtra("full", false); start(app, "test") }
         val clear = receiver { save(app, emptyList()); log("test: addresses cleared") }
         val flags = if (android.os.Build.VERSION.SDK_INT >= 33) Context.RECEIVER_EXPORTED else 0
         for ((r, action) in listOf(add to "GUIDEADD", run to "GUIDERUN", clear to "GUIDECLEAR")) {

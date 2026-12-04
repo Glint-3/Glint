@@ -202,11 +202,11 @@ object GuideMatch {
     }
 
     /** A guide channel as matched: its country, and whether its titles are in Arabic (null: not said). */
-    private class Entry(val t: Theirs, val region: String?, val arabicTitles: Boolean?)
+    private class Entry(val t: Theirs, val region: String?, val arabicTitles: Boolean?, val regionFromId: Boolean = false)
 
     /** "beIN_SPORTS1_..._AR" / "_EN" and "ar: ..." say the language of the titles, not the channel's country. */
-    private val TITLES_AR = Regex("(?i)(^ar:|[_ ]ar$)")
-    private val TITLES_EN = Regex("(?i)[_ ]en$")
+    private val TITLES_AR = Regex("""(?i)(^ar:|[_ ]ar$|\barabic\b)""")
+    private val TITLES_EN = Regex("(?i)(^en:|[_ ]en$)")
 
     private fun titlesArabic(t: Theirs): Boolean? = when {
         t.names.any { TITLES_AR.containsMatchIn(it.trim()) || Regex("[\u0600-\u06FF]").containsMatchIn(it) } -> true
@@ -214,9 +214,9 @@ object GuideMatch {
         else -> null
     }
 
-    private fun regionOf(t: Theirs): String? =
-        t.names.firstNotNullOfOrNull { n -> Channels.read(n.trim().replace(Regex("""(?i)^ar:\s*"""), "").replace(Regex("(?i)[_ ](ar|en)$"), "")).region }
-            ?: idCountry(t.id)
+    /** "ar:" / "en:" in front of a guide's name is the titles' language, not the channel's country (4 Dec: "en: Abu Dhabi Sports 1" was English). */
+    private fun nameRegion(t: Theirs): String? =
+        t.names.firstNotNullOfOrNull { n -> Channels.read(n.trim().replace(Regex("""(?i)^(ar|en):\s*"""), "").replace(Regex("(?i)[_ ](ar|en)$"), "")).region }
 
     /**
      * Match [ours] against [theirs] (all guide files together). Returns, for each guide channel id
@@ -230,7 +230,8 @@ object GuideMatch {
         val loose = HashMap<String, MutableList<Entry>>()
         val aliased = HashMap<String, MutableList<Entry>>()
         for (t in theirs) {
-            val e = Entry(t, regionOf(t), titlesArabic(t))
+            val named = nameRegion(t)
+            val e = Entry(t, named ?: idCountry(t.id), titlesArabic(t), regionFromId = named == null)
             for (n in namesOf(t)) {
                 val k = Channels.read(n).key
                 if (k.isEmpty()) continue
@@ -263,6 +264,8 @@ object GuideMatch {
             if (o.key.isEmpty()) continue
             var shift = 0L
             var found = find(o, o.key)
+            // "Al Kahera Wal Nas 1" where the guide has only "Al Kahera Wal Nas" (4 Dec): the first of a numbered set.
+            if (found == null && o.key.endsWith(" 1")) found = find(o, o.key.dropLast(2))
             if (found == null) {
                 // "mbc 1 +2": the main channel's guide, two hours later.
                 val m = Regex("""^(.*) \+(\d{1,2})$""").find(o.key)
@@ -282,7 +285,16 @@ object GuideMatch {
     private fun fits(o: Ours, e: Entry): Boolean {
         val mine = group(o.region)
         val theirs = group(e.region)
+        // Arabic programmes go to Arabic channels (4 Dec: "France 24 Arabic" and "RT Arabic" went to the French and Russian ones).
+        if (e.arabicTitles == true && mine != null && mine != "AR") return false
         if (mine == null || theirs == null || mine == theirs) return true
+        // An Arabic country read only from the id's ending is the guide file's, not the channel's (4 Dec: epgshare01's
+        // Arabic file ends every id in ".ae", Indian channels and TRT World too). Only for what the Gulf really carries
+        // with the same programmes: Indian and Pakistani channels, and those the same everywhere. Other countries stay
+        // apart (Turkish NTV, Canadian CBC, French beIN are other channels), and so do other endings ("NickJr.ro").
+        // Never with Arabic titles ("ar: France 24" is not the French France 24), never a name too short to tell ("one").
+        if (e.regionFromId && theirs == "AR" && e.arabicTitles != true && compact(o.key).length >= 4 &&
+            (o.region == "IN" || o.region == "PK" || EVERYWHERE.containsMatchIn(o.key))) return true
         // Same everywhere: only a clear language difference stops it (Arabic beIN is not English beIN).
         if (EVERYWHERE.containsMatchIn(o.key)) return !(isLanguage(o.region) && isLanguage(e.region))
         return false

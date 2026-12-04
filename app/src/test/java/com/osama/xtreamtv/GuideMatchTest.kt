@@ -45,6 +45,28 @@ class GuideMatchTest {
         assertEquals("1|JordanSport.jo", linkOf(m, j)!!.first)
     }
 
+    @Test fun arabicFileTwinsAndForeignChannels() {
+        // Owner's family guide, 4 Dec: "en:" says English titles, not an English channel; ".ae" on TRT World is the file's.
+        val theirs = listOf(
+            GuideMatch.Theirs(0, "en:.Abu.Dhabi.Sports.1.ae", listOf("en: Abu Dhabi Sports 1")),
+            GuideMatch.Theirs(0, "TRT.World.ae", listOf("TRT World")),
+        )
+        val ad = ours("AR: Abu Dhabi Sports 1"); val trt = ours("TR: TRT World")
+        val m = GuideMatch.match(listOf(ad, trt), theirs)
+        assertEquals("0|en:.Abu.Dhabi.Sports.1.ae", linkOf(m, ad)!!.first)
+        assertEquals("0|TRT.World.ae", linkOf(m, trt)!!.first)
+        // Arabic programmes stay with Arabic channels: the French France 24 does not take the Arabic one's.
+        val f24 = ours("FR: France 24")
+        assertEquals(null, linkOf(GuideMatch.match(listOf(f24), listOf(GuideMatch.Theirs(0, "France24.Arabic.ae", listOf("France 24 Arabic")))), f24))
+    }
+
+    @Test fun theFirstOfANumberedSet() {
+        val k1 = ours("EG: Al Kahera Wal Nas 1"); val k2 = ours("EG: Al Kahera Wal Nas 2")
+        val m = GuideMatch.match(listOf(k1, k2), listOf(GuideMatch.Theirs(0, "AlKaheraWalNas.eg", listOf("Al Kahera Wal Nas"))))
+        assertEquals("0|AlKaheraWalNas.eg", linkOf(m, k1)!!.first)
+        assertEquals(null, linkOf(m, k2))      // the second one is another channel
+    }
+
     @Test fun exactName() {
         val o = ours("AR: MBC 1 FHD")
         val (id, link) = linkOf(GuideMatch.match(listOf(o), guide), o)!!
