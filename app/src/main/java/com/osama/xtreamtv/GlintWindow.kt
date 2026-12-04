@@ -81,7 +81,7 @@ object GlintWindow {
         return d
     }
 
-    private fun card(a: Activity, symbol: Int, symbolColor: Int, title: String, message: String?, pills: List<View>, left: Boolean = false): LinearLayout =
+    internal fun card(a: Activity, symbol: Int, symbolColor: Int, title: String, message: String?, pills: List<View>, left: Boolean = false): LinearLayout =
         LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (left) Gravity.START else Gravity.CENTER_HORIZONTAL
@@ -116,7 +116,7 @@ object GlintWindow {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(20); gravity = Gravity.CENTER_HORIZONTAL })
         }
 
-    private fun show(a: Activity, box: View, widthDp: Int = 480): Dialog {
+    internal fun show(a: Activity, box: View, widthDp: Int = 480): Dialog {
         val d = Dialog(a)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         d.setContentView(box, ViewGroup.LayoutParams(a.dp(widthDp), ViewGroup.LayoutParams.WRAP_CONTENT))

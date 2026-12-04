@@ -281,6 +281,10 @@ class HomeActivity : AppCompatActivity() {
         // The saved scores arrive a moment later: the cards on screen take them in place.
         if (!Ratings.loaded) Ratings.onLoaded.add(scoresLoaded)
         if (BuildConfig.GLINT_TEST) drawCostForTests()
+        if (BuildConfig.GLINT_TEST) Updates.testOffer?.let { (url, bytes, need) ->
+            Updates.testOffer = null
+            window.decorView.postDelayed({ Updates.offerForTests(this, lifecycleScope, url, bytes, need) }, 2500)
+        }
         // Home's own quick menu (it reloads Home's rows after Refresh lists) answers INFO here.
         QuickMenu.register(this, quickMenu)
         // Which titles have a dubbed copy beside their original (it decides the logo's language):

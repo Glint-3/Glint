@@ -5,15 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.View
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.lifecycle.LifecycleCoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -34,7 +31,7 @@ object Updates {
     private val LATEST = "$REPO/latest"
 
     /** [version]: the name people see ("1.3.0"), read from the release title "Version 1.3.0 (build 31)". */
-    data class Release(val build: Int, val apkUrl: String, val version: String?)
+    data class Release(val build: Int, val apkUrl: String, val version: String?, val bytes: Long = 0L)
 
     /** What people are shown: the version name, never the build number. */
     private val currentVersion: String get() = BuildConfig.VERSION_NAME
@@ -62,7 +59,7 @@ object Updates {
                 val a = assets.optJSONObject(i) ?: continue
                 if (a.optString("name").endsWith(".apk")) {
                     val version = Regex("""Version\s+([0-9][0-9A-Za-z.\-]*(?: test \d+)?)""").find(json.optString("name"))?.groupValues?.get(1)
-                    return@withContext Release(build, a.optString("browser_download_url"), version)
+                    return@withContext Release(build, a.optString("browser_download_url"), version, a.optLong("size", 0L))
                 }
             }
             null
@@ -102,63 +99,114 @@ object Updates {
         }
     }
 
-    /** "Version 1.3.0 is ready (you have version 1.2.0)"; when the name didn't change, "An update to version 1.2.0 is ready." */
-    private fun offerText(release: Release): String {
-        val version = release.version
-        return when {
-            version == null -> "An update is ready (you have version $currentVersion)."
-            version == currentVersion -> "An update to version $version is ready."
-            else -> "Version $version is ready (you have version $currentVersion)."
-        }
+    /** The offer's title and words (approved 4 Dec, storage v2 picture 1). */
+    private fun offerTitle(release: Release): String = when (val v = release.version) {
+        null, currentVersion -> "An update is ready"
+        else -> "Glint $v is ready"
+    }
+
+    private fun offerText(release: Release): String =
+        (if (release.version != null && release.version != currentVersion) "You have version $currentVersion. " else "") +
+            "Your playlists, My list, favourites and progress are kept."
+
+    private fun updatesDir(activity: Activity) = if (Build.VERSION.SDK_INT >= 24) File(activity.cacheDir, "updates") else activity.getExternalFilesDir(null)!!
+    private fun apkFile(activity: Activity, build: Int) = File(updatesDir(activity), "xtream-tv-player-$build.apk")
+
+    /** Test builds only: a made-up room need (MB) so the "not enough room" window can be checked on a TV with room. */
+    private var testNeedMb = 0L
+    @Volatile var testOffer: Triple<String, Long, Long>? = null
+
+    /**
+     * Test builds only (emulator checks of the storage windows, 4 Dec): offers a made-up release from [url]
+     * (the computer's test server), as if GitHub had a newer one.
+     */
+    fun offerForTests(activity: Activity, scope: LifecycleCoroutineScope, url: String, bytes: Long, needMb: Long) {
+        if (!BuildConfig.GLINT_TEST) return
+        testNeedMb = needMb
+        offer(activity, scope, Release(currentBuild + 1, url, "3.0.9", bytes))
+    }
+
+    /** Bytes the update needs free (an unknown size counts as 60 MB). */
+    private fun need(activity: Activity, release: Release): Long {
+        if (BuildConfig.GLINT_TEST && testNeedMb > 0) return testNeedMb * MB
+        val size = release.bytes.takeIf { it > 0 } ?: (60L * 1024 * 1024)
+        return StorageUse.neededFor(size, apkFile(activity, release.build).length() > 0)
     }
 
     private fun offer(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
         // Glint's window (step 6); it opens on Later (plan y16), so a stray OK never starts a download.
-        GlintWindow.confirm(activity, "Update available", offerText(release) + " Your playlists, My list, favourites and progress are kept.", "Install", keep = "Later") { download(activity, scope, release) }
+        val room = StorageUse.freeBytes(activity) >= need(activity, release)
+        UpdateWindows.offer(activity, offerTitle(release), offerText(release), release.bytes, room) { download(activity, scope, release) }
     }
 
+    private fun openStorage(activity: Activity) {
+        for (action in listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS)) {
+            try { activity.startActivity(Intent(action)); return } catch (e: android.content.ActivityNotFoundException) { } catch (e: SecurityException) { }
+        }
+    }
+
+    /** "Updating Glint" (storage v2 picture 2): make room, download, then the TV's installer. */
     private fun download(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
-        val view = activity.layoutInflater.inflate(R.layout.dialog_progress, null)
-        val bar = view.findViewById<ProgressBar>(R.id.dialog_progress)
-        val label = view.findViewById<TextView>(R.id.dialog_progress_text)
-        val dialog = AlertDialog.Builder(activity).setTitle("Downloading update").setView(view).setCancelable(false).show()
-        scope.launch {
+        var job: kotlinx.coroutines.Job? = null
+        val window = UpdateWindows.Progress(activity) {
+            job?.cancel()
+            Diag.log("update", "download of build ${release.build} cancelled")
+        }
+        job = scope.launch {
             try {
-                val file = fetch(activity, release.apkUrl, release.build) { percent ->
-                    bar.isIndeterminate = percent < 0
-                    if (percent >= 0) bar.progress = percent
-                    label.text = if (percent >= 0) "$percent%" else "Starting…"
+                val need = need(activity, release)
+                val target = apkFile(activity, release.build)
+                val cleared = withContext(Dispatchers.IO) { StorageUse.makeRoom(activity, need, target) }
+                val free = StorageUse.freeBytes(activity)
+                if (free < need) {
+                    StorageUse.noteCheck(activity, "short: ${free / MB} MB free, needs ${need / MB} MB, cleared ${cleared / MB} MB")
+                    window.closeQuietly()
+                    UpdateWindows.short(activity, cleared, { StorageUse.freeBytes(activity) }, need, { openStorage(activity) },
+                        onRoom = { download(activity, scope, release) }, onTryAgain = { download(activity, scope, release) })
+                    return@launch
                 }
-                dialog.dismiss()
+                StorageUse.noteCheck(activity, "room: ${free / MB} MB free, needs ${need / MB} MB, cleared ${cleared / MB} MB")
+                window.roomDone(cleared, free)
+                val started = System.currentTimeMillis()
+                val file = fetch(activity, release.apkUrl, release.build) { done, total ->
+                    val secs = (System.currentTimeMillis() - started) / 1000.0
+                    val left = if (total > 0 && done > 0 && secs > 2) ((total - done) / (done / secs)).toInt() else null
+                    window.downloading(done, total, left)
+                }
+                window.close()
                 Diag.log("update", "build ${release.build} downloaded, installing")
                 install(activity, file)
             } catch (e: CancellationException) {
+                window.closeQuietly()
+                updatesDir(activity).listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
                 throw e
             } catch (e: Exception) {
-                dialog.dismiss()
+                window.closeQuietly()
                 Diag.log("update", "download of build ${release.build} failed: ${e.message ?: "network error"}")
                 showToast(activity, "The update couldn't be downloaded. Check the internet, then try again.", Toast.LENGTH_LONG)
             }
         }
     }
 
+    private const val MB = 1024L * 1024
+
     /**
      * Downloads the APK of [build], kept under its build number: pressing Install again for the same
      * build reuses it (a TV whose installer didn't open the first time downloaded it all twice).
      */
-    private suspend fun fetch(activity: Activity, url: String, build: Int, onProgress: (Int) -> Unit): File {
-        val dir = if (Build.VERSION.SDK_INT >= 24) File(activity.cacheDir, "updates") else activity.getExternalFilesDir(null)!!
+    private suspend fun fetch(activity: Activity, url: String, build: Int, onProgress: (Long, Long) -> Unit): File {
+        val dir = updatesDir(activity)
         dir.mkdirs()
         val target = File(dir, "xtream-tv-player-$build.apk")
         // Older builds' files (and the old single name) are no longer needed.
         dir.listFiles()?.filter { it.name.endsWith(".apk") && it.name != target.name }?.forEach { it.delete() }
         if (target.length() > 0) {
             Diag.log("update", "build $build already downloaded, opening the installer again")
-            withContext(Dispatchers.Main) { onProgress(100) }
+            withContext(Dispatchers.Main) { onProgress(target.length(), target.length()) }
             return target
         }
         val partial = File(dir, target.name + ".part")
-        withContext(Dispatchers.Main) { onProgress(-1) }
+        withContext(Dispatchers.Main) { onProgress(0, -1) }
         withContext(Dispatchers.IO) {
             val conn = URL(url).openConnection() as HttpURLConnection
             try {
@@ -169,7 +217,7 @@ object Updates {
                 if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
                 val total = conn.contentLength.toLong()
                 var done = 0L
-                var lastPercent = -1
+                var lastShown = 0L
                 conn.inputStream.use { input ->
                     partial.outputStream().use { out ->
                         val buffer = ByteArray(64 * 1024)
@@ -178,12 +226,11 @@ object Updates {
                             if (n < 0) break
                             out.write(buffer, 0, n)
                             done += n
-                            if (total > 0) {
-                                val percent = (done * 100 / total).toInt()
-                                if (percent != lastPercent) {
-                                    lastPercent = percent
-                                    withContext(Dispatchers.Main) { onProgress(percent) }
-                                }
+                            ensureActive()
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastShown >= 250) {
+                                lastShown = now
+                                withContext(Dispatchers.Main) { onProgress(done, total) }
                             }
                         }
                     }

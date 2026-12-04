@@ -85,6 +85,11 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
             }
         }, "hero-font").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+        // Test builds: what Glint keeps on the TV, in the system log 20 s after the start (4 Dec: find the unnamed 133 MB).
+        if (BuildConfig.GLINT_TEST) Thread({
+            Thread.sleep(20_000)
+            runCatching { StorageUse.reportLines(this).lines().forEach { android.util.Log.i("GlintStorage", it) } }
+        }, "storage-log").apply { priority = Thread.MIN_PRIORITY }.start()
         ProviderNote.init(this)
         Ratings.init(this)
         // Moving to 3.0 (fd15): the library can now be handed to Glint on the same TV.
