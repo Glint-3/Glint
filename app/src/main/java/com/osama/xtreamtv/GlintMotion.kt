@@ -186,6 +186,16 @@ object GlintMotion {
     const val FRAME_IN = 2_200L   // the picture frame comes
     // PageFade
     const val TAB_CHANGE = 340L   // one page of the top bar into another
+    // TitleOpen: opening a title (t16, approved 3 Dec, mock-up b_round/7_opening_a_title)
+    const val TITLE_ROWS_OUT = 120L   // Home's rows go; the picture and the words stay
+    const val TITLE_BUTTONS_IN = 250L   // the title page's buttons rise in under the words
+    const val TITLE_BUTTONS_WAIT = 40L
+    const val TITLE_ROWS_IN = 280L   // and its rows after them: the page is whole by 0.4 s
+    const val TITLE_ROWS_WAIT = 120L
+    const val TITLE_RISE_DP = 14f   // dp they rise from
+    const val TITLE_BACK_OUT = 120L   // Back: the buttons and rows sink away first
+    const val TITLE_HOME_ROWS_BACK = 250L   // then Home's rows come back
+    const val TITLE_HOME_ROWS_WAIT = 80L
     // VodControls
     const val CONTROLS_FADE = 200L   // the player's controls
 }

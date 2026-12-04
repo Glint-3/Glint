@@ -17,4 +17,6 @@
     <item name="row_fresh" type="id" />
     <!-- Glint.skeleton: this view is showing a loading shape. -->
     <item name="g_skeleton" type="id" />
+    <!-- TitleOpen: Home is opening a title (its rows are fading). -->
+    <item name="title_open_busy" type="id" />
 </resources>

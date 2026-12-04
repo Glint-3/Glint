@@ -30,11 +30,14 @@ object PageFade {
     private var fromTab = 0
     private var picture: Bitmap? = null
     private var takenAt = 0L
+    /** The two pages share their picture (a title opening from Home): the picture of the page before fades without growing. */
+    private var still = false
     private val main = Handler(Looper.getMainLooper())
 
     /** The page as it is now is kept as a picture, then [then] (opening the next page, or closing this one). */
-    fun leave(activity: Activity, tab: Int = 0, then: () -> Unit) {
+    fun leave(activity: Activity, tab: Int = 0, still: Boolean = false, then: () -> Unit) {
         fromTab = tab
+        this.still = still
         val root = activity.window.decorView
         if (Build.VERSION.SDK_INT < 26 || root.width <= 0 || root.height <= 0) { picture = null; then(); return }
         var done = false
@@ -142,7 +145,8 @@ object PageFade {
             slideMarker(activity, content, fromTab, tab)
             over.pivotX = over.width / 2f
             over.pivotY = over.height * 0.35f
-            over.animate().alpha(0f).scaleX(1.035f).scaleY(1.035f).setDuration(FADE_MS)
+            val grow = if (still) 1f else 1.035f
+            over.animate().alpha(0f).scaleX(grow).scaleY(grow).setDuration(if (still) GlintMotion.TITLE_BUTTONS_IN else FADE_MS)
                 .setInterpolator(android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f))
                 .withEndAction { (over.parent as? ViewGroup)?.removeView(over); over.setImageDrawable(null) }.start()
         }

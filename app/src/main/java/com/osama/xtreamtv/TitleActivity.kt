@@ -186,6 +186,8 @@ class TitleActivity : AppCompatActivity() {
             schedulePreview()
         }
         if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.onSeasonHold = ::openSeasonList }
+        // Opening (t16): the picture and the words are where Home had them; the buttons and rows rise in.
+        TitleOpen.rise(listOf(quick0(), buttons, findViewById(R.id.title_progress)), findViewById(R.id.home_rows))
         showLoadingRows()
         loadDetails()
         loadCopies()
@@ -1789,6 +1791,9 @@ class TitleActivity : AppCompatActivity() {
                     buttons.getChildAt(0)?.let { b -> b.post { b.requestFocus() } }
                     return true
                 }
+                // Leaving: the opening in reverse (t16).
+                if (!leaving) { leaving = true; TitleOpen.leave(this, listOf(quick0(), buttons, findViewById(R.id.title_progress), findViewById(R.id.home_rows))) }
+                return true
             }
             // The list of copies keeps the highlight: up and down only.
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (copyList != null || menuList != null) return true
@@ -1827,6 +1832,9 @@ class TitleActivity : AppCompatActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
+
+    private var leaving = false
+    private fun quick0(): View = findViewById(R.id.title_quick)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }

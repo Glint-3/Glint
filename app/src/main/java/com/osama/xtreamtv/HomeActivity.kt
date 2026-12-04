@@ -204,7 +204,7 @@ class HomeActivity : AppCompatActivity() {
             Session.zapTitle = "Favourites"
             startActivity(PlayerActivity.liveIntent(this, index))
         })
-        favoritesAdapter = row(R.id.row_favorites, R.layout.item_g_poster, { _, item -> startActivity(DetailsActivity.intent(this, item, homeTrail())) },
+        favoritesAdapter = row(R.id.row_favorites, R.layout.item_g_poster, { _, item -> openTitle(item) },
             // Long-press on Home: remove from favorites, after asking (owner, 2026-11-07). In Movies,
             // Series and More like this a long-press adds or removes straight away.
             // Hold OK removes at once, as on every row (owner, 28 Nov): only this row and the marks change (it asked
@@ -218,12 +218,12 @@ class HomeActivity : AppCompatActivity() {
                     vh.subtitle.visibility = View.VISIBLE
                 }
             })
-        recentAdapter = row(R.id.row_recent, R.layout.item_g_poster, { _, item -> startActivity(DetailsActivity.intent(this, item, homeTrail())) }, onLongClick = ::toggleHomeFavorite)
-        recentSeriesAdapter = row(R.id.row_recent_series, R.layout.item_g_poster, { _, item -> startActivity(DetailsActivity.intent(this, item, homeTrail())) }, onLongClick = ::toggleHomeFavorite)
+        recentAdapter = row(R.id.row_recent, R.layout.item_g_poster, { _, item -> openTitle(item) }, onLongClick = ::toggleHomeFavorite)
+        recentSeriesAdapter = row(R.id.row_recent_series, R.layout.item_g_poster, { _, item -> openTitle(item) }, onLongClick = ::toggleHomeFavorite)
         // New episodes of your series: the Series page's own card (owner, 23 Nov: "make the home row like
         // series"), and OK plays the new episode.
         newAdapter = row(R.id.row_new, R.layout.item_g_new_episode, { _, item ->
-            val e = freshById[item.id] ?: return@row startActivity(DetailsActivity.intent(this, item, homeTrail()))
+            val e = freshById[item.id] ?: return@row openTitle(item)
             resumeWatching(WatchEntry("ep_${e.episodeId}", ContentType.SERIES, e.episodeId, e.ext, e.name, e.label, e.image, seriesId = e.seriesId), api)
         }, onLongClick = ::toggleHomeFavorite, onBindExtra = ::bindNewEpisode)
         topRatedAdapter = row(R.id.row_top_rated, R.layout.item_g_poster, { _, item -> openTitleOrMore(item) }, onLongClick = ::toggleHomeFavorite)
@@ -231,18 +231,18 @@ class HomeActivity : AppCompatActivity() {
         freshAdapter = row(R.id.row_fresh, R.layout.item_g_poster, { _, item ->
             if (item.id.startsWith("more:")) {
                 startActivity(if (item.type == ContentType.LIVE) Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_TYPE, item.type.name).putExtra(BrowseActivity.EXTRA_NEWEST_FIRST, true) else CatalogActivity.intent(this, item.type))
-            } else startActivity(DetailsActivity.intent(this, item, homeTrail()))
+            } else openTitle(item)
         }, onLongClick = ::toggleHomeFavorite)
-        pickedAdapter = row(R.id.row_picked, R.layout.item_g_poster, { _, item -> startActivity(DetailsActivity.intent(this, item, homeTrail())) },
+        pickedAdapter = row(R.id.row_picked, R.layout.item_g_poster, { _, item -> openTitle(item) },
             onLongClick = { _, item -> askNotInterested(item) }, onFocus = ::showPickedWhy)
         trendingAdapter = row(R.id.row_trending, R.layout.item_g_top, { _, item ->
-            if (Trending.isPlaceholder(item)) startActivity(MissingTitleActivity.fromTop10(this, item, trendingEntries[trendKey(item)])) else startActivity(DetailsActivity.intent(this, item, homeTrail()))
+            if (Trending.isPlaceholder(item)) startActivity(MissingTitleActivity.fromTop10(this, item, trendingEntries[trendKey(item)])) else openTitle(item)
         }, onLongClick = ::toggleHomeFavorite, onFocus = ::showTrendLine, onBindExtra = { vh, item -> markTrending(vh, item) })
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> clearSuggestionLines(now) }
         hero = HomeHero(
             this,
             onMain = ::heroMain,
-            onDetails = { item -> if (Trending.isPlaceholder(item)) startActivity(MissingTitleActivity.fromTop10(this, item, trendingEntries[trendKey(item)])) else startActivity(DetailsActivity.intent(this, item, homeTrail())) },
+            onDetails = { item -> if (Trending.isPlaceholder(item)) startActivity(MissingTitleActivity.fromTop10(this, item, trendingEntries[trendKey(item)])) else openTitle(item) },
             onFavourite = { item ->
                 val added = prefs.toggleFavorite(item)
                 window.decorView.post { askedByUser(); refreshStars(); loadFavoritesRow() }
@@ -261,7 +261,7 @@ class HomeActivity : AppCompatActivity() {
             // The picture frame: best rated first, then what is new and what is in progress.
             ambientItems = { topRatedAdapter.items + topSeriesAdapter.items + recentAdapter.items + recentSeriesAdapter.items + continueAdapter.items },
             busy = { quickMenu.isOpen || onRowSwitch() },
-            open = { item -> if (item.id.startsWith("movie_") || item.id.startsWith("ep_")) resume(item.id) else startActivity(DetailsActivity.intent(this, item, homeTrail())) },
+            open = { item -> if (item.id.startsWith("movie_") || item.id.startsWith("ep_")) resume(item.id) else openTitle(item) },
         )
         // The first time for this playlist (nothing saved to draw from): "Getting Home ready", with
         // real steps, until Home is whole. Otherwise, opened from the start screen: the Glint word
@@ -319,6 +319,9 @@ class HomeActivity : AppCompatActivity() {
      * Continue watching and the Favorites row keep their own long-press (remove, after asking).
      */
     /** A title's page, or for a See all card the full list: best rated first, or newest first. */
+    /** A title's page: Home's rows go first, the picture and words stay (t16, TitleOpen). */
+    private fun openTitle(item: StreamItem) = TitleOpen.from(this, findViewById(R.id.home_rows), DetailsActivity.intent(this, item, homeTrail()))
+
     private fun openTitleOrMore(item: StreamItem) {
         when (item.id) {
             // The Movies or Series page (its Top 10, and everything with Sort): not the old grid.
@@ -326,7 +329,7 @@ class HomeActivity : AppCompatActivity() {
             // See all after the 40 best rated: the page's "All of ..." section, best rated first (owner, 29 Nov).
             else startActivity(CatalogActivity.allBestIntent(this, item.type))
             "more:fresh" -> startActivity(if (item.type == ContentType.LIVE) Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_TYPE, item.type.name).putExtra(BrowseActivity.EXTRA_NEWEST_FIRST, true) else CatalogActivity.intent(this, item.type))
-            else -> startActivity(DetailsActivity.intent(this, item, homeTrail()))
+            else -> openTitle(item)
         }
     }
 
@@ -380,6 +383,7 @@ class HomeActivity : AppCompatActivity() {
         super.onResume()
         // Back on Home from a page it opened: Home comes up out of the dark it left in (PageFade).
         PageFade.arrive(this, R.id.tile_home)
+        TitleOpen.rowsBack(findViewById(R.id.home_rows))
         if (::hero.isInitialized) hero.resume()
         if (!firstFrameDrawn) window.decorView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
@@ -2050,7 +2054,7 @@ class HomeActivity : AppCompatActivity() {
                 val entry = WatchEntry(key, ContentType.MOVIE, item.id, item.ext, Versions.shownName(item), null, item.image)
                 startActivities(arrayOf(DetailsActivity.intent(this, item), PlayerActivity.vodIntent(this, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)))
             }
-            else -> startActivity(DetailsActivity.intent(this, item, homeTrail()))
+            else -> openTitle(item)
         }
     }
 
