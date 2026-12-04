@@ -127,6 +127,10 @@ object PageFade {
         val b = picture ?: return null
         picture = null
         if (SystemClock.uptimeMillis() - takenAt > FRESH_MS || b.isRecycled) return null
+        return cover(activity, b, tab, held)
+    }
+
+    private fun cover(activity: Activity, b: Bitmap, tab: Int, held: Boolean): () -> Unit {
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         content.findViewWithTag<View>("page_fade")?.let { content.removeView(it) }
         val over = ImageView(activity).apply {

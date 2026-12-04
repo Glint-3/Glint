@@ -256,6 +256,7 @@ class HomeHero(
 
     /** The words of [shown] are ready: in together with a picture that waits, or after a short wait for it. */
     private fun wordsReady() {
+        TitleOpen.mark("hero words ready (logo settled)")
         art.removeCallbacks(fadeInText)
         val c = shown ?: return
         if (wordsFor === c) return
@@ -278,6 +279,7 @@ class HomeHero(
 
     /** A picture for [c] is ready: with its words if they are ready, else held for them. */
     private fun offerPicture(d: android.graphics.drawable.Drawable, c: Content, sharp: Boolean = true) {
+        TitleOpen.mark(if (sharp) "picture ready" else "blurred picture ready")
         if (pictureFor !== c) return
         // The blurred poster never replaces the sharp picture of the same title.
         if (!sharp && sharpShown === c) return
@@ -475,6 +477,7 @@ class HomeHero(
     private fun minutes(m: Int): String? = if (m <= 0) null else if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
 
     private fun fill(c: Content) {
+        TitleOpen.mark("hero words filled")
         loading(false)
         waiting = null
         shown = c

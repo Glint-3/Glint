@@ -116,6 +116,7 @@ class TitleActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TitleOpen.mark("page starts")
         api = Session.api(this) ?: return goToLogin()
         prefs = Prefs(this)
         val id = intent.getStringExtra(EXTRA_ID) ?: return finish()
@@ -134,6 +135,7 @@ class TitleActivity : AppCompatActivity() {
         ext = item.ext
         Appearance.apply(this)
         setContentView(R.layout.activity_title_glint)
+        TitleOpen.mark("page laid out")
         clock = findViewById(R.id.clock)
         buttons = findViewById(R.id.title_buttons)
         quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
@@ -194,6 +196,7 @@ class TitleActivity : AppCompatActivity() {
         loadCopies()
         loadTrailer()
         loadRows()
+        TitleOpen.mark("page made")
     }
 
     override fun onResume() {
@@ -1028,6 +1031,7 @@ class TitleActivity : AppCompatActivity() {
             view.text = line
             view.visibility = if (scoresText != null) View.VISIBLE else View.GONE
             findViewById<View>(R.id.title_scores_row).visibility = if (hasScores && !folded) View.VISIBLE else View.GONE
+            TitleOpen.mark("scores in")
             arrival?.ready("scores")
         }
     }
