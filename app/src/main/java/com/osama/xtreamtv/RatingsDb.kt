@@ -646,7 +646,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val big = needsNamesRebuild() || runCatching { readableDatabase.rawQuery(NAMES_TODO_COUNT, null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } }.getOrDefault(Int.MAX_VALUE) > 2_000
         if (!big) return syncNamesNow()
         namesIndexed = true
-        synchronized(this) {
+        synchronized(namesLock) {
             if (namesJob?.isAlive != true) namesJob = Thread({
                 runCatching { HeavyGate.run("names index") { namesInTurn.set(true); try { syncNamesNow() } finally { namesInTurn.set(false) } } }
             }, "names-index").apply { priority = Thread.MIN_PRIORITY + 1; start() }
@@ -655,6 +655,12 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     }
 
     private val namesInTurn = ThreadLocal<Boolean>()
+    /**
+     * The names index's own lock. Never this object's: Android's SQLiteOpenHelper takes `this` in every
+     * readableDatabase / writableDatabase, so a rebuild holding it froze every library use, the screen's too
+     * (TV 4 Dec: 31 s).
+     */
+    private val namesLock = Any()
     @Volatile private var namesJob: Thread? = null
     private val NAMES_TODO_COUNT = "SELECT count(DISTINCT ref) FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)"
 
@@ -666,8 +672,9 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             !db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'names_fts_refs'", null).use { it.moveToFirst() }
     }.getOrDefault(true)
 
-    @Synchronized
-    private fun syncNamesNow(): Long {
+    private fun syncNamesNow(): Long = synchronized(namesLock) { syncNamesLocked() }
+
+    private fun syncNamesLocked(): Long {
         val db = writableDatabase
         val t0 = android.os.SystemClock.elapsedRealtime()
         val mine = !needsNamesRebuild()
