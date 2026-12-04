@@ -341,6 +341,8 @@ object GuideSources {
             val fixedHere = fixes.filterValues { it.startsWith("$url\t") }.mapValues { (_, v) -> "$index|" + v.substringAfter('\t') }
             val fixedKeys = fixedHere.values.toSet()
             val perChannel = HashMap<String, Int>()
+            // Each guide channel's whole list as one number (start, end and title of every programme), to find filler.
+            val prints = HashMap<String, Long>()
             val counts = XmlTv.read(InputStreamReader(input, Charsets.UTF_8), MAX_CHARS,
                 onChannel = { ch -> if (links == null) theirs.add(GuideMatch.Theirs(index, ch.id, ch.names)) },
                 onProgramme = { p ->
@@ -350,6 +352,7 @@ object GuideSources {
                         GuideMatch.match(ours, theirs, arabic).also { links = it; log("address ${index + 1}: matched in ${android.os.SystemClock.uptimeMillis() - t0} ms") }
                     }
                     perChannel.merge(p.channel, 1, Int::plus)
+                    prints[p.channel] = (prints[p.channel] ?: 17L) * 1_000_003L + (p.start * 31 + p.end) * 31 + p.title.hashCode()
                     val key = "$index|${p.channel}"
                     if (key !in l && key !in fixedKeys) return@read
                     if (p.end + 13 * 3600 <= from || p.start - 13 * 3600 >= to) return@read
@@ -357,10 +360,13 @@ object GuideSources {
                     if (list.size < MAX_PER_CHANNEL) list.add(p)
                 })
             val linked = links ?: GuideMatch.match(ours, theirs, arabic)
+            // Guide channels sharing one made-up schedule with other channels: never taken (GuideMatch.fillers).
+            val filler = GuideMatch.fillers(theirs, theirs.mapNotNull { t -> prints[t.id]?.let { "$index|${t.id}" to (it to (perChannel[t.id] ?: 0)) } }.toMap())
+            if (BuildConfig.GLINT_TEST && filler.isNotEmpty()) log("address ${index + 1}: ${filler.size} guide channels share a filler schedule, not used")
             // For each channel of ours: the best-ranked candidate with programmes (a twin listed but empty is passed over).
             val choice = HashMap<String, Pair<String, GuideMatch.Link>>()
             for ((gid, link) in linked.flatMap { (id, ls) -> ls.map { it.guideId to (id to it) } }) {
-                if (byGuide[link.first].isNullOrEmpty()) continue
+                if (byGuide[link.first].isNullOrEmpty() || link.first in filler) continue
                 val have = choice[gid]
                 if (have == null || link.second.rank < have.second.rank) choice[gid] = link
             }

@@ -172,4 +172,39 @@ class GuideMatchTest {
         val o = ours("beIN Sport English 1")
         assertEquals("0|8C1EC4FC", linkOf(GuideMatch.match(listOf(o), g), o)!!.first)
     }
+
+    @Test fun fillerSchedulesAreNotUsed() {
+        // TV walk, 4 Dec: one made-up schedule copied onto different channels of the public Gulf file.
+        val g = listOf(
+            GuideMatch.Theirs(0, "Al.Nas.ae", listOf("Al Nas")),
+            GuideMatch.Theirs(0, "Misr.Quran.Kareem.ae", listOf("Misr Quran Kareem")),
+            GuideMatch.Theirs(0, "Alfath.TV.ae", listOf("Alfath TV")),
+            GuideMatch.Theirs(0, "MBC1.ae", listOf("MBC 1")),
+            GuideMatch.Theirs(0, "MBC1.ae@SD", listOf("MBC 1 SD")),      // one channel listed twice: keeps it
+            GuideMatch.Theirs(0, "Closed.A.ae", listOf("Channel A")),     // too few to call filler
+            GuideMatch.Theirs(0, "Closed.B.ae", listOf("Channel B")),
+            GuideMatch.Theirs(0, "Rotana.Cinema.ae", listOf("Rotana Cinema")),
+        )
+        val lists = mapOf(
+            "0|Al.Nas.ae" to (42L to 153), "0|Misr.Quran.Kareem.ae" to (42L to 153), "0|Alfath.TV.ae" to (42L to 153),
+            "0|MBC1.ae" to (7L to 105), "0|MBC1.ae@SD" to (7L to 105),
+            "0|Closed.A.ae" to (9L to 2), "0|Closed.B.ae" to (9L to 2),
+            "0|Rotana.Cinema.ae" to (42L to 152),
+        )
+        assertEquals(setOf("0|Al.Nas.ae", "0|Misr.Quran.Kareem.ae", "0|Alfath.TV.ae"), GuideMatch.fillers(g, lists))
+    }
+
+    @Test fun arabicTitlesCopyWinsWhenFoundOnlyOneWay() {
+        // 4 Dec: Saudia Quran took "Saudi.Quran.TV.HD.ae" (filler) though the Arabic-titles copy is the real one.
+        val arabicName = "ar: القرآن الكريم السعودية"
+        val g = listOf(
+            GuideMatch.Theirs(0, "Saudi.Quran.TV.HD.ae", listOf("Saudi Quran TV HD")),
+            GuideMatch.Theirs(0, "en:.Saudi.Quran.ae", listOf("en: Saudi Quran")),
+            GuideMatch.Theirs(0, "ar:.sq.ae", listOf(arabicName)),
+        )
+        val o = ours("AR: Saudia Quran")
+        assertEquals("0|ar:.sq.ae", linkOf(GuideMatch.match(listOf(o), g, true), o)!!.first)
+        // Arabic titles off: the English-titles copy first.
+        assertEquals("0|en:.Saudi.Quran.ae", linkOf(GuideMatch.match(listOf(o), g, false), o)!!.first)
+    }
 }

@@ -48,6 +48,8 @@ object GuideMatch {
         Regex("^bein (alkass|al kass)") to "$1",
         Regex("quran kareem") to "holy quran",
         Regex("\\bsaudia\\b") to "saudi",
+        // The Arabic name read word by word keeps the Arabic order: "القرآن الكريم السعودية" is "quran kareem saudi" (4 Dec).
+        Regex("^quran kareem saudi$") to "saudi quran",
         Regex("^mbc masr 1$") to "mbc masr",
         Regex("\\bal kass\\b") to "alkass",
         Regex("\\bxtra hd (\\d)") to "xtra $1",
@@ -257,10 +259,11 @@ object GuideMatch {
         fun find(o: Ours, key: String): Pair<List<Entry>, How>? {
             ranked(o, exact[key]).takeIf { it.isNotEmpty() }?.let { return it to How.EXACT }
             ranked(o, loose[compact(key)]).takeIf { it.isNotEmpty() }?.let { return it to How.RULES }
-            // An alias on either side: ours written the guide's way, or the guide's written ours.
-            for (v in aliasesOf(key)) ranked(o, loose[compact(v)]).takeIf { it.isNotEmpty() }?.let { return it to How.ALIAS }
-            ranked(o, aliased[compact(key)]).takeIf { it.isNotEmpty() }?.let { return it to How.ALIAS }
-            return null
+            // An alias on either side: ours written the guide's way, or the guide's written ours. Both sides are ranked
+            // together, so an Arabic-titles twin found only one way still wins as the setting says (4 Dec: Saudia Quran).
+            val mine = aliasesOf(key)
+            val both = mine.flatMap { v -> loose[compact(v)].orEmpty() } + (mine + key).flatMap { v -> aliased[compact(v)].orEmpty() }
+            return ranked(o, both).takeIf { it.isNotEmpty() }?.let { it to How.ALIAS }
         }
         for (o in ours) {
             if (o.key.isEmpty()) continue
@@ -280,6 +283,33 @@ object GuideMatch {
         }
         return out
     }
+
+    /**
+     * Filler schedules (TV walk, 4 Dec): a guide file that copies one made-up schedule onto channels that are not the
+     * same (Al Nas, Alfath TV and Misr Quran Kareem: the same 153 programmes; a dozen Quran channels: the same 83).
+     * [lists]: for each guide channel ("source|id"), a fingerprint of its whole programme list and how many programmes.
+     * Every channel of a group of identical lists ([FILLER_MIN] programmes or more) whose names are not all one channel
+     * is filler: our channels do not take it ("No guide for this channel"). One channel listed twice ("MBC1.ae",
+     * "MBC1.ae@SD") keeps its programmes.
+     */
+    fun fillers(theirs: List<Theirs>, lists: Map<String, Pair<Long, Int>>): Set<String> {
+        val byList = HashMap<Pair<Long, Int>, MutableList<Theirs>>()
+        for (t in theirs) {
+            val l = lists[id(t)] ?: continue
+            if (l.second < FILLER_MIN) continue
+            byList.getOrPut(l) { ArrayList() }.add(t)
+        }
+        val out = HashSet<String>()
+        for (group in byList.values) {
+            if (group.size < 2) continue
+            val channels = group.map { t -> compact(Channels.read(tidyName(t.names.firstOrNull() ?: idWords(t.id))).key).ifEmpty { compact(idWords(t.id).lowercase()) } }.toSet()
+            if (channels.size >= 2) group.forEach { out += id(it) }
+        }
+        return out
+    }
+
+    /** Below this many programmes two equal lists may be chance ("Closed" all day): not called filler. */
+    const val FILLER_MIN = 6
 
     /** The id a guide channel is known by across files: its address's place, then its id. */
     fun id(t: Theirs): String = "${t.source}|${t.id}"
