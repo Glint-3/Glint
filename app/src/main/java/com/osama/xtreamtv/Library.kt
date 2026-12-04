@@ -404,7 +404,10 @@ object Library {
                     db.execSQL("INSERT OR IGNORE INTO poster_clue (file, ref, sure) SELECT file, ref, sure FROM b.poster_clue")
                     val nc = shared(db, "name_clue")
                     val cols = nc.joinToString()
-                    db.execSQL("INSERT OR REPLACE INTO name_clue ($cols) SELECT ${nc.joinToString { "bn.$it" }} FROM b.name_clue bn JOIN name_clue n ON n.k = bn.k AND n.ref = bn.ref WHERE bn.sure > n.sure")
+                    // Same name and work: Search already has it (the trigger would add it twice).
+                    RatingsDb.withoutNamesTrigger(db) {
+                        db.execSQL("INSERT OR REPLACE INTO name_clue ($cols) SELECT ${nc.joinToString { "bn.$it" }} FROM b.name_clue bn JOIN name_clue n ON n.k = bn.k AND n.ref = bn.ref WHERE bn.sure > n.sure")
+                    }
                     db.execSQL("INSERT OR IGNORE INTO name_clue ($cols) SELECT $cols FROM b.name_clue")
                     // A film's average score the file knows and this TV does not.
                     if ("rating" in nc) db.execSQL("UPDATE name_clue SET rating = (SELECT bn.rating FROM b.name_clue bn WHERE bn.k = name_clue.k AND bn.ref = name_clue.ref) " +

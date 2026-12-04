@@ -233,8 +233,8 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
                 else -> null
             }
             ok?.let { dot(); val at = line.length; line.append(it); line.setSpan(android.text.style.ForegroundColorSpan(TEXT), at, line.length, 0) }
-            story.text = p.description
-            story.visibility = if (p.description.isBlank()) View.INVISIBLE else View.VISIBLE
+            story.text = Guide.story(p.description)
+            story.visibility = if (story.text.isBlank()) View.INVISIBLE else View.VISIBLE
         } else {
             line.append("No guide for this channel  ·  OK to watch")
             story.text = ""; story.visibility = View.INVISIBLE

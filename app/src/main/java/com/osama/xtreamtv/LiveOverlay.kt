@@ -173,8 +173,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
 
     private fun letters(n: String) {
         logo.setImageDrawable(null); logo.visibility = View.GONE; letter.visibility = View.VISIBLE
-        val w = n.split(' ').filter { it.isNotBlank() }
-        letter.text = (if (w.size >= 2) "${w[0].first()}${w[1].first()}" else n.take(2)).uppercase()
+        letter.text = Channels.letters(n)
     }
 
     private var category: String? = null

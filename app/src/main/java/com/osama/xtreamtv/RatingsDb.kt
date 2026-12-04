@@ -36,6 +36,21 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     }
 
     companion object {
+        /** Search's names trigger: every new name of a work already in the index goes into it. */
+        private const val NAMES_TRIGGER = "CREATE TRIGGER names_fts_add AFTER INSERT ON name_clue WHEN NEW.ref IN (SELECT ref FROM names_fts_refs) " +
+            "BEGIN INSERT INTO names_fts (name, ref) VALUES (substr(NEW.k, instr(NEW.k, '|') + 1), NEW.ref); END"
+
+        /**
+         * [block] with Search's names trigger off, put back after (inside the caller's transaction). For an
+         * INSERT OR REPLACE of a name already there: SQLite's REPLACE deletes then inserts, so the trigger
+         * added the same name to Search a second time (library session, 4 Dec).
+         */
+        fun withoutNamesTrigger(db: SQLiteDatabase, block: () -> Unit) {
+            val had = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'names_fts_add'", null).use { it.moveToFirst() }
+            if (had) db.execSQL("DROP TRIGGER names_fts_add")
+            try { block() } finally { if (had) db.execSQL(NAMES_TRIGGER) }
+        }
+
         /** Rows read at a time where a whole table is read (well under one 2 MB read window). */
         const val LOAD_PAGE = 1000
         /** Version 9 (2026-11-17): the library upgrade, Foundations fd0. */
@@ -691,8 +706,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
                 db.execSQL("CREATE TABLE names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
                 // Every new name of a work already in the index goes in too, whoever adds it (the library update,
                 // a restore, a match learned on this TV): one rule in the library instead of one in each of them.
-                db.execSQL("CREATE TRIGGER names_fts_add AFTER INSERT ON name_clue WHEN NEW.ref IN (SELECT ref FROM names_fts_refs) " +
-                    "BEGIN INSERT INTO names_fts (name, ref) VALUES (substr(NEW.k, instr(NEW.k, '|') + 1), NEW.ref); END")
+                db.execSQL(NAMES_TRIGGER)
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_mine', ?)", arrayOf(System.currentTimeMillis().toString()))
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_merge', '1')")
                 db.execSQL("DELETE FROM meta WHERE k = 'names_fts_filled'")
@@ -978,7 +992,18 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val indexed = db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'names_fts_refs'", null).use { it.moveToFirst() }
             for (ref in refs) {
+                // The names leaving go out of Search too (only an insert had a rule: library session, 4 Dec).
+                // Found through the word index by name, not by ref (ref is not indexed: a whole-table read each).
+                if (indexed && db.rawQuery("SELECT 1 FROM names_fts_refs WHERE ref = ?", arrayOf(ref)).use { it.moveToFirst() }) {
+                    val names = ArrayList<String>()
+                    db.rawQuery("SELECT substr(k, instr(k, '|') + 1) FROM name_clue WHERE ref = ? AND src = 1", arrayOf(ref)).use { c -> while (c.moveToNext()) names.add(c.getString(0)) }
+                    for (name in names) runCatching {
+                        db.execSQL("DELETE FROM names_fts WHERE rowid IN (SELECT rowid FROM names_fts WHERE names_fts MATCH ? AND name = ? AND ref = ?)",
+                            arrayOf("name:\"${name.replace("\"", " ")}\"", name, ref))
+                    }
+                }
                 db.execSQL("DELETE FROM name_clue WHERE ref = ? AND src = 1", arrayOf(ref))
                 db.execSQL("DELETE FROM poster_clue WHERE ref = ? AND src = 1", arrayOf(ref))
             }

@@ -527,7 +527,9 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         /** The provider's own categories as one row of tiles (in the user's order, hidden ones left out); and the panel's list. */
         fun categoryRows(all: List<StreamItem>, d: RatingsDb.TasteData?, categories: List<Category>): Pair<List<Row>, List<Choice>> {
             val lines = ArrayList<Choice>()
-            lines += Choice(BrowseActivity.CAT_ALL, if (type == ContentType.SERIES) "All series" else "All movies", all.size)
+            // Counted as the page counts them (one per work; 4 Dec: 21,790 here, 21,787 on the page).
+            val titles = Works.distinct(all, prefs.activeId?.let { Taste.refs(it) }).size
+            lines += Choice(BrowseActivity.CAT_ALL, if (type == ContentType.SERIES) "All series" else "All movies", titles)
             val hidden = prefs.hiddenCategories(type)
             val order = prefs.categoryOrder(type).withIndex().associate { it.value to it.index }
             val inCategory = HashMap<String, ArrayList<StreamItem>>()
@@ -2453,8 +2455,10 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 for ((i, view) in posters.withIndex()) {
                     val item = best.getOrNull(i)
                     view.visibility = if (item == null) View.INVISIBLE else View.VISIBLE
-                    if (item != null) loader.enqueue(coil.request.ImageRequest.Builder(this@CatalogActivity).data(TitleArt.posterNow(item))
-                        .size(dp(200), dp(300)).precision(coil.size.Precision.INEXACT).crossfade(250).target(view).build())
+                    // A title without a poster shows its name card, as everywhere else (4 Dec: an empty grey box).
+                    if (item != null) { val named = NamePoster(this@CatalogActivity, item.name)
+                        loader.enqueue(coil.request.ImageRequest.Builder(this@CatalogActivity).data(TitleArt.posterNow(item))
+                        .size(dp(200), dp(300)).precision(coil.size.Precision.INEXACT).crossfade(250).placeholder(named).error(named).fallback(named).target(view).build()) }
                 }
                 bestBox.animate().alpha(if (best.isEmpty()) 0f else 1f).setDuration(GlintMotion.BEST_IN).start()
                 val wide = best.firstNotNullOfOrNull { item -> TitleArt.art(this@CatalogActivity, item)?.backdropUrl }

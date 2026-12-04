@@ -130,8 +130,7 @@ class PlayerChannels(
         val url = item.image?.takeIf { it.isNotBlank() }
         fun letters() {
             logo.setImageDrawable(null); logo.visibility = View.GONE; letter.visibility = View.VISIBLE
-            val words = name.split(' ').filter { it.isNotBlank() }
-            letter.text = (if (words.size >= 2) "${words[0].first()}${words[1].first()}" else name.take(2)).uppercase()
+            letter.text = Channels.letters(name)
         }
         if (url == null) { letters(); return }
         letter.visibility = View.GONE; logo.visibility = View.VISIBLE

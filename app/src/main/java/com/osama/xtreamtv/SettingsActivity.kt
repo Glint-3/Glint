@@ -999,6 +999,8 @@ class SettingsActivity : AppCompatActivity() {
         add(Open("reminders", "Reminders", "See and remove the programmes you asked to be reminded of",
             { GuideReminders.all(this@SettingsActivity).size.let { if (it == 0) "None" else "$it set" } },
             Help("A reminder shows a minute before its programme starts. OK on one removes it.")) { v ->
+            // None yet: OK said nothing at all (4 Dec); it says how to set one.
+            if (GuideReminders.all(this@SettingsActivity).isEmpty()) { MessagePill.show(this@SettingsActivity, "No reminders yet. In the TV guide, OK on a later programme sets one.", android.widget.Toast.LENGTH_LONG); return@Open }
             val time = java.text.SimpleDateFormat(if (prefs.clock24) "EEE HH:mm" else "EEE h:mm a", java.util.Locale.getDefault())
             openActions(v, GuideReminders.all(this@SettingsActivity).sortedBy { it.start }.map { r ->
                 Triple("${r.title} · ${r.channel}", time.format(java.util.Date(r.start * 1000))) {

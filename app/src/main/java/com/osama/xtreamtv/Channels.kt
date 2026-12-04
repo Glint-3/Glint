@@ -22,6 +22,20 @@ package com.osama.xtreamtv
  * No Android classes: the unit tests run it on any computer (`GoldenChannelsTest`).
  */
 object Channels {
+    /**
+     * The letters on a channel without a logo: the first letters of its first two words, a number kept
+     * whole ("Channel 10" -> "C10", not "C1" like Channel 1: 4 Dec), at most three characters.
+     */
+    fun letters(name: String): String {
+        val w = name.split(' ').filter { it.isNotBlank() }
+        val out = when {
+            w.size >= 2 && w[1].all { it.isDigit() } -> "${w[0].first()}${w[1]}"
+            w.size >= 2 -> "${w[0].first()}${w[1].first()}"
+            else -> name.trim().take(2)
+        }
+        return out.take(3).uppercase()
+    }
+
 
     /** What one copy's name says. [height]: 2160, 1080, 720, 480, 360, 0 when the name says nothing. */
     data class Facts(

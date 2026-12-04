@@ -243,7 +243,7 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
             d.setBounds((rect.left + pad).toInt(), (rect.top + pad / 2).toInt(), (rect.right - pad).toInt(), (rect.bottom - pad * 1.5f).toInt())
             d.draw(canvas)
         } else {
-            val letters = row.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+            val letters = Channels.letters(row.name)
             canvas.drawText(letters, rect.centerX() - title.measureText(letters) / 2, rect.centerY() + title.textSize * 0.35f, title)
         }
         row.number?.let { n ->
@@ -284,7 +284,12 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
             fill.color = if (focusedHere) 0xF2FFFFFF.toInt() else 0xFF14171F.toInt()
             rect.set(left, top, right, top + rowH); canvas.drawRoundRect(rect, radius, radius, fill)
             small.color = if (focusedHere) 0xFF3A4150.toInt() else 0xFF6E7687.toInt()
-            canvas.drawText(if (progs.isEmpty()) "No guide for this channel  ·  OK to watch" else "Nothing in these hours", left + dp(18f), top + rowH * 0.58f, small)
+            val words = if (progs.isEmpty()) "No guide for this channel  ·  OK to watch" else "Nothing in these hours"
+            // The red "now" line never runs through the words (4 Dec): they start after it when it would.
+            var tx = left + dp(18f)
+            val nx = if (now in windowStart until we) x(now) else -1e6f
+            if (nx > tx - dp(8f) && nx < tx + small.measureText(words) + dp(8f)) tx = nx + dp(14f)
+            canvas.drawText(words, tx, top + rowH * 0.58f, small)
             small.color = 0xFF9AA3B5.toInt()
             return
         }

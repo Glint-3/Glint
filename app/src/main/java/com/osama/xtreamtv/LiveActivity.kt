@@ -371,6 +371,7 @@ class LiveActivity : AppCompatActivity() {
         // off it, and it fell on the top bar (seen on the TV, 26 Nov).
         if (changed) { cats.indexOf(old).takeIf { it >= 0 }?.let { catList.adapter?.notifyItemChanged(it) }; catList.adapter?.notifyItemChanged(cats.indexOf(cat)) }
         if (channels.isEmpty()) { showEmpty(cat); return }
+        hideEmpty()
         if (focusList) chList.post { focusChannel(chFocusAt) }
         if (previewed == null || changed) showPreview(channels[chFocusAt], video = false)
     }
@@ -386,16 +387,37 @@ class LiveActivity : AppCompatActivity() {
         findViewById<View>(R.id.live_p_bar).visibility = View.INVISIBLE
         findViewById<ViewGroup>(R.id.live_p_buttons).removeAllViews()
         findViewById<View>(R.id.live_p_coming_title).visibility = View.GONE
-        findViewById<ViewGroup>(R.id.live_p_coming).apply {
-            removeAllViews()
-            addView(when (cat.key) {
-                FAVOURITES -> GlintState.box(this@LiveActivity, R.drawable.ic_g_heart, "No favourite channels yet", "Hold OK on a channel to keep it here.")
-                RECENT -> GlintState.box(this@LiveActivity, R.drawable.ic_g_replay, "Nothing watched yet", "Channels you watch for a while show here.")
-                else -> GlintState.box(this@LiveActivity, R.drawable.ic_g_guide, "No channels here", null)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        findViewById<ViewGroup>(R.id.live_p_coming).removeAllViews()
+        // The message alone, in the middle of where the channels and the preview would be (mock-up 12):
+        // no empty "LIVE" box above it, no blank column beside it (4 Dec).
+        val box = when (cat.key) {
+            FAVOURITES -> GlintState.box(this, R.drawable.ic_g_heart, "No favourite channels yet", "Hold OK on a channel to keep it here.")
+            RECENT -> GlintState.box(this, R.drawable.ic_g_replay, "Nothing watched yet", "Channels you watch for a while show here.")
+            else -> GlintState.box(this, R.drawable.ic_g_guide, "No channels here", null)
         }
+        hideEmpty()
+        val preview = findViewById<View>(R.id.live_preview)
+        preview.visibility = View.INVISIBLE
+        val root = findViewById<FrameLayout>(R.id.home_root)
+        val over = FrameLayout(this).apply { tag = "live_empty" }
+        over.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
+        root.addView(over, FrameLayout.LayoutParams(0, 0))
+        fun place() {
+            val o = IntArray(2).also { root.getLocationInWindow(it) }
+            val l = IntArray(2).also { chList.getLocationInWindow(it) }
+            val r = IntArray(2).also { preview.getLocationInWindow(it) }
+            over.layoutParams = FrameLayout.LayoutParams(r[0] + preview.width - l[0], chList.height).apply { leftMargin = l[0] - o[0]; topMargin = l[1] - o[1] }
+        }
+        if (chList.height > 0) place() else chList.post { place() }
         findViewById<ImageView>(R.id.live_video_logo).setImageDrawable(null)
         findViewById<View>(R.id.live_video_letter).visibility = View.GONE
+    }
+
+    /** The empty-list message goes, the preview comes back. */
+    private fun hideEmpty() {
+        val root = findViewById<FrameLayout>(R.id.home_root)
+        root.findViewWithTag<View>("live_empty")?.let { root.removeView(it) }
+        findViewById<View>(R.id.live_preview).visibility = View.VISIBLE
     }
 
     private inner class CatAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -552,8 +574,7 @@ class LiveActivity : AppCompatActivity() {
         logo.setImageDrawable(null)
         logo.visibility = View.GONE
         letter.visibility = View.VISIBLE
-        val words = ch.name.split(' ').filter { it.isNotBlank() }
-        letter.text = (if (words.size >= 2) "${words[0].first()}${words[1].first()}" else ch.name.take(2)).uppercase()
+        letter.text = Channels.letters(ch.name)
         val tone = TILE_TONES[Math.floorMod(ch.key.hashCode(), TILE_TONES.size)]
         letter.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 8 * resources.displayMetrics.density; setColor(tone) }
     }
@@ -631,9 +652,9 @@ class LiveActivity : AppCompatActivity() {
         }.orEmpty()
         (findViewById<View>(R.id.live_p_time).parent as View).visibility = if (now != null) View.VISIBLE else View.GONE
         facts(ch, if (now == null) item else null)
-        findViewById<TextView>(R.id.live_p_left).text = now?.let { val m = ((it.end - Guide.now()) / 60).coerceAtLeast(0); if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left" }.orEmpty()
+        findViewById<TextView>(R.id.live_p_left).text = now?.let { val m = ((it.end - Guide.now()) / 60).coerceAtLeast(0); if (m >= 60) "${m / 60} h ${m % 60} min left" else if (m < 1) "Ending now" else "$m min left" }.orEmpty()
         setBar(findViewById(R.id.live_p_bar), findViewById(R.id.live_p_bar_fill), now)
-        findViewById<TextView>(R.id.live_p_story).apply { ArabicLines.follow(this); text = now?.description?.takeUnless { NO_STORY.matches(it.trim()) }.orEmpty(); visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
+        findViewById<TextView>(R.id.live_p_story).apply { ArabicLines.follow(this); text = Guide.story(now?.description); visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
         if (changed) {
             buttons(ch)
             bindTile(findViewById(R.id.live_video_logo), findViewById(R.id.live_video_letter), ch, item)
@@ -837,8 +858,6 @@ class LiveActivity : AppCompatActivity() {
             }
     }
 
-    /** The provider's words for "no story" (shown as nothing rather than as a message). */
-    private val NO_STORY = Regex("""(?i)(no\s+des\w*\s+(is\s+)?available|n/?a|none|-+|\.+)\.?""")
 
     override fun onDestroy() {
         stopVideo(release = true)

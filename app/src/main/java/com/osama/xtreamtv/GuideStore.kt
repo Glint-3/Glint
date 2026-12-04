@@ -182,6 +182,14 @@ class GuideStore private constructor(context: Context) :
 
 /** The rules of the programme guide, with no Android classes (`GuideRulesTest`). */
 object Guide {
+    /** The provider's words for "no story" (shown as nothing rather than as a message). */
+    private val NO_STORY = Regex("""(?i)(no\s+des\w*\s+(is\s+)?available|n/?a|none|-+|\.+)\.?""")
+    /** Marks a guide's text sometimes starts with (". A fast-paced...", 4 Dec): left out. */
+    private val LEADING_MARKS = Regex("""^[\s.,;:\-–·]+(?=\S)""")
+
+    /** A programme's story as shown on Live TV and in the guide: "" when there is none. */
+    fun story(text: String?): String = text?.trim()?.takeUnless { it.isEmpty() || NO_STORY.matches(it) }?.replace(LEADING_MARKS, "").orEmpty()
+
 
     /** Programmes that ended longer ago than this are cleaned up (catch-up rarely goes further back). */
     const val KEEP_PAST_DAYS = 7
