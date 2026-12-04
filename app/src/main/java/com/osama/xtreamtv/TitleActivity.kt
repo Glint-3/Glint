@@ -145,7 +145,7 @@ class TitleActivity : AppCompatActivity() {
         hero.plainFacts = true
         // Opening (t16): Home's still picture stays until this page's words are drawn where Home had
         // them; then the buttons and rows rise in. Set before the hero's first words.
-        TitleOpen.arrive(this, hero, listOf(quick0(), buttons, findViewById(R.id.title_progress)), findViewById(R.id.home_rows))
+        arrival = TitleOpen.arrive(this, hero, listOf(quick0(), buttons, findViewById(R.id.title_progress)), findViewById(R.id.home_rows))
         // The story's room never changes (22 Nov, measured: an episode with a two-line story lifted
         // the episodes and every row under them by one line, 34 px, and back).
         findViewById<TextView>(R.id.hero_story).minLines = 3
@@ -1028,6 +1028,7 @@ class TitleActivity : AppCompatActivity() {
             view.text = line
             view.visibility = if (scoresText != null) View.VISIBLE else View.GONE
             findViewById<View>(R.id.title_scores_row).visibility = if (hasScores && !folded) View.VISIBLE else View.GONE
+            arrival?.ready("scores")
         }
     }
 
@@ -1835,6 +1836,7 @@ class TitleActivity : AppCompatActivity() {
     }
 
     private var leaving = false
+    private var arrival: TitleOpen.Arrival? = null
     private fun quick0(): View = findViewById(R.id.title_quick)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

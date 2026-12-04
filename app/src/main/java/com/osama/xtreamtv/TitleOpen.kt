@@ -22,11 +22,14 @@ object TitleOpen {
         // shows it until its own words are drawn (TV build 216: the page came in black, then the
         // picture without its words, then the words).
         rows.animate().alpha(0f).setStartDelay(0).setDuration(GlintMotion.TITLE_ROWS_OUT).setInterpolator(GlintMotion.SOFT).withEndAction {
-            PageFade.leave(activity, still = true) {
-                if (activity.isFinishing) return@leave
-                activity.startActivity(intent)
-                @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
-            }
+            // Two frames later, so the picture has the rows gone (TV build 217: it caught them half faded).
+            rows.postOnAnimation { rows.postOnAnimation {
+                PageFade.leave(activity, still = true) {
+                    if (activity.isFinishing) return@leave
+                    activity.startActivity(intent)
+                    @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
+                }
+            } }
         }.start()
     }
 
@@ -40,19 +43,27 @@ object TitleOpen {
 
     private fun dp(v: View, d: Float) = d * v.resources.displayMetrics.density
 
+    /** A title page arriving under Home's still picture: it lifts once every part is [ready], or after TITLE_WAIT_MAX. */
+    class Arrival internal constructor(private val waiting: MutableSet<String>, private val go: () -> Unit) {
+        fun ready(part: String) { if (waiting.remove(part) && waiting.isEmpty()) go() }
+    }
+
     /**
      * The title page arriving: Home's still picture (when it opened from Home) stays over it until
-     * [hero]'s words are in; then it lifts while [buttons] then [rows] rise in under the words.
+     * [hero]'s words and the page's scores line are in (TV build 217: lifted on the name alone, the
+     * scores and story came after); then it lifts while [buttons] then [rows] rise in.
      */
-    fun arrive(activity: Activity, hero: HomeHero, buttons: List<View>, rows: View) {
+    fun arrive(activity: Activity, hero: HomeHero, buttons: List<View>, rows: View): Arrival? {
         val lift = PageFade.arrive(activity, 0, held = true)
-        if (lift == null) { rise(buttons, rows); return }
+        if (lift == null) { rise(buttons, rows); return null }
         for (v in buttons + rows) v.alpha = 0f
         var done = false
         fun go() { if (done) return; done = true; hero.atOnce = false; lift(); rise(buttons, rows) }
+        val arrival = Arrival(mutableSetOf("words", "scores")) { go() }
         hero.atOnce = true
-        hero.onWordsIn = { go() }
+        hero.onWordsIn = { arrival.ready("words") }
         rows.postDelayed({ go() }, GlintMotion.TITLE_WAIT_MAX)
+        return arrival
     }
 
     /** [buttons] then [rows] rise in under the words. */
