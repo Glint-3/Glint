@@ -139,11 +139,15 @@ object FocusFx {
         v.elevation = 0f
     }
 
+    /**
+     * The raised poster's shadow stays a plain dark shadow: no coloured glow behind it (owner, 18 Nov: "it looks
+     * like cheap design"; 5 Dec: a blue glow behind Continue watching on Royal, left from 2.x). The highlight is
+     * the white ring with its soft white glow.
+     */
     private fun accentShadow(v: View) {
         if (android.os.Build.VERSION.SDK_INT < 28) return
-        val accent = v.context.themeColor(R.attr.appAccent)
-        v.outlineSpotShadowColor = accent
-        v.outlineAmbientShadowColor = accent
+        v.outlineSpotShadowColor = android.graphics.Color.BLACK
+        v.outlineAmbientShadowColor = android.graphics.Color.BLACK
     }
 
     /** At most [style], at most [growDp] a side, and never past what would cut it off across the scroll. */

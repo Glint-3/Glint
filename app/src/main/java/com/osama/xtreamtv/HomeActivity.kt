@@ -268,6 +268,10 @@ class HomeActivity : AppCompatActivity() {
         // stays over Home until its pictures are in.
         val firstTime = savedInstanceState == null && prefs.activeId?.let { HomeSnapshot.load(this, it) } == null
         if (firstTime) { intent.removeExtra(EXTRA_SPLASH); coverFirstTime() }
+        // Android closed Home behind a page to free memory and builds it again on Back (the TV, 5 Dec):
+        // that is a return, not a start. No Glint word over it (the start's mark comes back with the
+        // saved start request), Home shows at once from its saved rows.
+        else if (savedInstanceState != null) intent.removeExtra(EXTRA_SPLASH)
         else if (intent.getBooleanExtra(EXTRA_SPLASH, false)) { intent.removeExtra(EXTRA_SPLASH); coverWhileLoading() }
         // Instant start: every row as it was when Home was last left, at once (the lists load behind).
         applySnapshot()
@@ -1378,6 +1382,11 @@ class HomeActivity : AppCompatActivity() {
         // (a title page closes on the press). It sent Home to its first row, then "Press Back again
         // to exit" (owner, 4 Dec).
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val now = android.os.SystemClock.uptimeMillis()
+                backRushed = now - lastBackAt < BACK_PAUSE_MS
+                lastBackAt = now
+            }
             if (event.action == android.view.KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) backPressedHere = true else if (!backPressedHere) return true }
             else if (event.action == android.view.KeyEvent.ACTION_UP) { if (!backPressedHere) return true; backPressedHere = false }
         }
@@ -1414,11 +1423,23 @@ class HomeActivity : AppCompatActivity() {
             }
             return true
         }
+        // Back pressed many times in a row (from a title page) never closes Glint: the press that leaves comes
+        // after a short pause, on its own (owner, 5 Dec: "press Back many times and the app closes").
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && (backRushed || event.repeatCount > 0)) {
+            // The message stays up while Back is pressed in a hurry.
+            if (event.action == android.view.KeyEvent.ACTION_UP) backArmedAt = android.os.SystemClock.uptimeMillis()
+            return true
+        }
         return focusMap.handle(event) || super.dispatchKeyEvent(event)
     }
 
     private val focusMap = FocusMap { currentFocus }
     private var backArmedAt = 0L
+    /** The last Back pressed on Home (any), for [BACK_PAUSE_MS]. */
+    private var lastBackAt = 0L
+    /** This Back came less than [BACK_PAUSE_MS] after the one before. */
+    private var backRushed = false
+    private val BACK_PAUSE_MS = 450L
     /** Home saw the press of the Back now being released (see [dispatchKeyEvent]). */
     private var backPressedHere = false
     private val EXIT_WINDOW_MS = 2500L
