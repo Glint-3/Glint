@@ -64,7 +64,7 @@ object Channels {
         /** The country or language the name is tagged with ("AR", "UK", "TR"), or null. Not part of [key]. */
         val region: String? = null,
     ) {
-        /** "4K", "1080p", "720p", "480p" ([Versions.qualityLabel]); null when the name says nothing. */
+        /** "4K", "Full HD", "HD", "SD" ([Versions.qualityLabel]); null when the name says nothing. */
         val quality: String? get() = Versions.qualityLabel(height)
     }
 

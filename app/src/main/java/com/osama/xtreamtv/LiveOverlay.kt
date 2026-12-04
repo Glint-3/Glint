@@ -49,7 +49,7 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
 
     private val d = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * d).toInt()
-    private val time = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val time get() = Clock.fmt()
 
     /** Night comfort is on: the moon beside the clock. */
     fun moon(on: Boolean) = Glint.moon(clock, on)
@@ -218,7 +218,12 @@ class LiveOverlay(private val context: Context, private val root: FrameLayout, p
             val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             line.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = if (i == 0) "Next" else "Later" }, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT))
             line.addView(edge(p), LinearLayout.LayoutParams(dp(3), dp(16)).apply { rightMargin = dp(10) })
-            line.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply { text = time.format(Date(p.start * 1000)) }, LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT))
+            // The times line up in a column as wide as the longest time in the chosen clock ("10:20 PM" is
+            // wider than "22:20", b25), with room before the name; never a fixed width that cuts it.
+            line.addView(text(13f, 0xFF9AA3B5.toInt(), R.font.glint_sans_regular).apply {
+                text = time.format(Date(p.start * 1000))
+                minWidth = paint.measureText(if (Clock.pattern() == "HH:mm") "00:00" else "12:00 PM").toInt() + dp(12)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             line.addView(text(14f, if (i == 0) 0xFFF2F4F8.toInt() else 0xFFC9CFDA.toInt(), R.font.glint_sans_regular).apply { text = ProgrammeTitle.name(p.title); isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })
             later.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
         }

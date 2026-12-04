@@ -93,7 +93,9 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
     private val LOADING = arrayOf(floatArrayOf(.24f, .35f, .18f, .23f), floatArrayOf(.41f, .19f, .40f), floatArrayOf(.18f, .18f, .29f, .35f),
         floatArrayOf(.51f, .49f), floatArrayOf(.22f, .38f, .40f), floatArrayOf(.31f, .28f, .41f), floatArrayOf(.18f, .44f, .38f))
     private val rect = RectF()
-    private val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val clock = Clock.fmt()
+    /** The widest time label in the chosen clock (b25: 12 hours is wider). */
+    private val clockSample = if (Clock.pattern() == "HH:mm") "00:00" else "12:00 PM"
 
     init {
         isFocusable = true
@@ -201,10 +203,10 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         var t = windowStart
         // (an hour that would sit under the red time label is left out)
         val nowX = if (now in windowStart until we) x(now) else -1e6f
-        val labelHalf = headerPaint.measureText("00:00") / 2 + dp(10f)
+        val labelHalf = headerPaint.measureText(clockSample) / 2 + dp(10f)
         while (t < we) {
             val hx = x(t) + dp(6f)
-            if (hx + headerPaint.measureText("00:00") < nowX - labelHalf || hx > nowX + labelHalf) canvas.drawText(clock.format(Date(t * 1000)), hx, headerH * 0.62f, headerPaint)
+            if (hx + headerPaint.measureText(clockSample) < nowX - labelHalf || hx > nowX + labelHalf) canvas.drawText(clock.format(Date(t * 1000)), hx, headerH * 0.62f, headerPaint)
             t += half
         }
         // Rows.

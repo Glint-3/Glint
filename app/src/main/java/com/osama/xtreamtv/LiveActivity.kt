@@ -108,7 +108,7 @@ class LiveActivity : AppCompatActivity() {
     private var playingId: String? = null
     private var tsIsHls = false
 
-    private val time = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val time get() = Clock.fmt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

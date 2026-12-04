@@ -1745,7 +1745,7 @@ class PlayerActivity : AppCompatActivity() {
         rootFrame().addView(view, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         screensaver = view
         fun tick() {
-            clock.text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            clock.text = Clock.fmt().format(java.util.Date())
             date.text = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date())
         }
         tick()

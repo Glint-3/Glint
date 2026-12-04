@@ -461,7 +461,7 @@ class Prefs(context: Context) {
     /** The clock in 24 hours (default) or 12 hours (Settings > Look, agreed 18 Nov). */
     var clock24: Boolean
         get() = global.getBoolean("clock_24", true)
-        set(value) = global.edit().putBoolean("clock_24", value).apply()
+        set(value) { global.edit().putBoolean("clock_24", value).apply(); Clock.is24 = value }
 
     /** Performance (Settings > Look): 0 Auto (Light on a weak TV), 1 Full, 2 Light. */
     var performance: Int
@@ -958,8 +958,8 @@ class Prefs(context: Context) {
             .putInt("habit_${kind}_n", if (same) sp.getInt("habit_${kind}_n", 0) + 1 else 1).apply()
     }
 
-    /** The quality picked for this title ("720p"), or null: the best. A choice the rules weigh, never a hold on one file. */
-    fun chosenQuality(item: StreamItem): String? = sp.getString("quality_${WorkKeys.workOf(item) ?: item.id}", null)
+    /** The quality picked for this title ("HD"), or null: the best. A choice the rules weigh, never a hold on one file. */
+    fun chosenQuality(item: StreamItem): String? = Versions.qualityWord(sp.getString("quality_${WorkKeys.workOf(item) ?: item.id}", null))
 
     fun setChosenQuality(item: StreamItem, quality: String?) {
         val k = "quality_${WorkKeys.workOf(item) ?: item.id}"
@@ -1270,8 +1270,19 @@ fun displayRating(raw: String?): String? {
 fun formatDate(unixSeconds: Long): String =
     SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(unixSeconds * 1000))
 
-fun formatClock(unixSeconds: Long): String =
-    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(unixSeconds * 1000))
+fun formatClock(unixSeconds: Long): String = Clock.fmt().format(Date(unixSeconds * 1000))
+
+/**
+ * b25: every clock in the app follows Settings > Look > Clock (24 hours by default, or 12 hours).
+ * The choice is read once and kept here, so the guide's drawing and the player's second-by-second clock
+ * don't read the settings file each time.
+ */
+object Clock {
+    @Volatile var is24: Boolean? = null
+    private fun on24(): Boolean = is24 ?: runCatching { Prefs(XtreamApp.context).clock24 }.getOrDefault(true).also { is24 = it }
+    fun pattern(): String = if (on24()) "HH:mm" else "h:mm a"
+    fun fmt(): SimpleDateFormat = SimpleDateFormat(pattern(), Locale.getDefault())
+}
 
 fun formatDuration(ms: Long): String {
     val total = ms / 1000

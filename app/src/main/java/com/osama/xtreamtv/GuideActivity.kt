@@ -195,7 +195,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
 
     // ---- The top: the highlighted programme ----
 
-    private val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val clock get() = Clock.fmt()
 
     private fun dayWord(t: Long): String {
         val a = Calendar.getInstance(); val b = Calendar.getInstance().apply { timeInMillis = t * 1000 }

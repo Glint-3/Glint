@@ -46,7 +46,7 @@ object MessagePill {
         val label: CharSequence = when {
             // Our heart (full when added, outline when removed), not ★ / ☆ (design rule b9, 29 Nov).
             plain.startsWith("Added ") && (plain.contains(" to My list", ignoreCase = true) || plain.contains(" to Favourites", ignoreCase = true)) ->
-                Glint.symbolText(activity, R.drawable.ic_g_heart_fill, "  $plain", (15f * activity.resources.displayMetrics.scaledDensity).toInt(), accent)
+                Glint.symbolText(activity, R.drawable.ic_g_heart_fill, "  $plain", (15f * activity.resources.displayMetrics.scaledDensity).toInt(), 0xFFFFFFFF.toInt())  // b21: solid white when added
             plain.startsWith("Removed ") && (plain.contains(" from My list", ignoreCase = true) || plain.contains(" from Favourites", ignoreCase = true)) ->
                 Glint.symbolText(activity, R.drawable.ic_g_heart, "  $plain", (15f * activity.resources.displayMetrics.scaledDensity).toInt(), activity.themeColor(R.attr.appText))
             else -> text
@@ -157,7 +157,7 @@ object MessagePill {
         }
         if (symbol != 0) line.addView(android.widget.ImageView(activity).apply {
             setImageResource(symbol)
-            imageTintList = android.content.res.ColorStateList.valueOf(if (symbol == R.drawable.ic_g_heart_fill) accent else ink)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (symbol == R.drawable.ic_g_heart_fill) 0xFFFFFFFF.toInt() else ink)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, android.widget.LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(10) })
         line.addView(word(text))

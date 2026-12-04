@@ -46,7 +46,7 @@ class VodControls(private val root: View, private val host: Host) {
         private const val FADE_MS = GlintMotion.CONTROLS_FADE
         private const val TITLE_ONLY_MS = 3_000L
         private const val TIMELINE_STEP_MS = 10_000L
-        private val CLOCK = SimpleDateFormat("HH:mm", Locale.getDefault())
+        private val CLOCK get() = Clock.fmt()
     }
 
     private val shadeBottom: View = root.findViewById(R.id.vc_shade_bottom)

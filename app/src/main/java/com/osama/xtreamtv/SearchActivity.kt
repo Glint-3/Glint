@@ -164,7 +164,7 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var scroll: View
     private lateinit var topBar: GlintTopBar
     private val prefs by lazy { Prefs(this) }
-    private val clock = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val clock get() = Clock.fmt()
 
     private var library: List<StreamItem>? = null
     private var found: Map<ContentType, List<StreamItem>> = emptyMap()

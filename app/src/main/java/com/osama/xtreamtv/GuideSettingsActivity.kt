@@ -402,7 +402,7 @@ class GuideSettingsActivity : AppCompatActivity() {
     private fun whenText(ms: Long): String {
         val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
         val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(ms))
-        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+        val time = Clock.fmt().format(Date(ms))
         return if (day == today) "today $time" else SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
     }
 }

@@ -591,7 +591,7 @@ object Versions {
     /** The edition a copy's name says ("Director's cut", "Extended", "IMAX"…), or null for none. */
     fun edition(item: StreamItem): String? = EDITIONS.firstOrNull { it.second.containsMatchIn(item.name) }?.first
 
-    /** "4K", "1080p", "720p", "CAM"; null when unknown. */
+    /** "4K", "Full HD", "HD", "SD", "CAM"; null when unknown. */
     /**
      * The height a picture counts as. A wide cinema picture is full width and short (1920 x 800,
      * 1280 x 536): by its height alone it read "544p" for a film that is 720p or 1080p in every
@@ -599,13 +599,21 @@ object Versions {
      */
     fun pictureHeight(width: Int, height: Int): Int = if (width <= 0) height else maxOf(height, (width * 9 + 8) / 16)
 
+    // b21: quality as words, never codes ("1080p", "FHD"): 4K, Full HD, HD, SD (owner's design rule).
     fun qualityLabel(height: Int): String? = when {
         height >= 2000 -> "4K"
-        height >= 1000 -> "1080p"
-        height >= 700 -> "720p"
-        height >= 400 -> "${height}p"
+        height >= 1000 -> "Full HD"
+        height >= 700 -> "HD"
+        height >= 400 -> "SD"
         height == 1 -> "CAM"
         else -> null
+    }
+
+    /** A quality saved before the words (b21, 4 Dec) said "1080p" or "720p": read as the word it is now. */
+    fun qualityWord(saved: String?): String? = when {
+        saved == null -> null
+        Regex("""\d{3,4}p""").matches(saved) -> qualityLabel(saved.dropLast(1).toInt()) ?: saved
+        else -> saved
     }
 
     // ---- Copies of one title, for its page and the player ----
