@@ -519,8 +519,10 @@ class LiveActivity : AppCompatActivity() {
             val pinned = cat.key.startsWith("cat:") && cat.key.removePrefix("cat:") in pinnedIds()
             val d = resources.displayMetrics.density
             name.setCompoundDrawables(null, null, if (!pinned) null else androidx.core.content.ContextCompat.getDrawable(this@LiveActivity, R.drawable.ic_g_pin)?.mutate()
-                ?.apply { setBounds(0, 0, (12 * d).toInt(), (12 * d).toInt()); setTint(0xB3FFFFFF.toInt()) }, null)
+                ?.apply { setBounds(0, 0, (12 * d).toInt(), (12 * d).toInt()) }, null)
             name.compoundDrawablePadding = (6 * d).toInt()
+            // The text's own colours: dark on the white highlight, light elsewhere.
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(name, name.textColors)
             row.setOnLongClickListener { if (cat.key.startsWith("cat:")) { togglePin(cat); true } else false }
             row.setOnFocusChangeListener { _, has ->
                 if (!has) return@setOnFocusChangeListener
