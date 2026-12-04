@@ -1,0 +1,68 @@
+package com.osama.xtreamtv
+
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+
+/**
+ * b22 "readable over any picture" (TV 4 Dec: a black film logo on the hero's dark shade was nearly invisible).
+ * The hero's words sit on the dark side of the picture, so a dark logo gets a soft light glow behind its
+ * letters; a light logo is left as it is. Worked out once per logo and kept.
+ */
+object LogoLight {
+    private val done = java.util.WeakHashMap<Drawable, java.lang.ref.WeakReference<Drawable>>()
+
+    /** Average brightness of the logo's own pixels (0 black, 1 white) below which it counts as dark. */
+    private const val DARK = 0.25f
+
+    fun fix(res: Resources, d: Drawable): Drawable {
+        done[d]?.get()?.let { return it }
+        val out = runCatching { make(res, d) }.getOrNull() ?: d
+        done[d] = java.lang.ref.WeakReference(out)   // weak: a light logo is its own answer, and a map must not keep it
+        return out
+    }
+
+    private fun make(res: Resources, d: Drawable): Drawable? {
+        val src = (d as? BitmapDrawable)?.bitmap ?: return null
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 26 && src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) ?: return null else src
+        if (brightness(bmp) >= DARK) return null
+        val pad = (bmp.height * 0.08f).toInt().coerceAtLeast(4)
+        val out = Bitmap.createBitmap(bmp.width + 2 * pad, bmp.height + 2 * pad, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val shape = bmp.extractAlpha()
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xB3FFFFFF.toInt()
+            maskFilter = BlurMaskFilter(pad * 0.9f, BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawBitmap(shape, pad.toFloat(), pad.toFloat(), glow)
+        canvas.drawBitmap(shape, pad.toFloat(), pad.toFloat(), glow)
+        shape.recycle()
+        canvas.drawBitmap(bmp, pad.toFloat(), pad.toFloat(), null)
+        return BitmapDrawable(res, out)
+    }
+
+    /** The mean brightness of the logo's visible pixels, from a sample of at most about 4,000. */
+    internal fun brightness(bmp: Bitmap): Float {
+        val step = maxOf(1, kotlin.math.sqrt((bmp.width.toFloat() * bmp.height) / 4000f).toInt())
+        var sum = 0f
+        var n = 0
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val p = bmp.getPixel(x, y)
+                if ((p ushr 24) > 128) {
+                    sum += (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)) / 255f
+                    n++
+                }
+                x += step
+            }
+            y += step
+        }
+        return if (n == 0) 1f else sum / n
+    }
+}

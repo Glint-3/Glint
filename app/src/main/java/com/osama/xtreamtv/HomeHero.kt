@@ -560,7 +560,7 @@ class HomeHero(
         val readyLogo = known?.logoUrl?.let { logos.get(it) }
         when {
             readyLogo != null -> {
-                logo.setImageDrawable(readyLogo)
+                logo.setImageDrawable(LogoLight.fix(activity.resources, readyLogo))
                 logo.visibility = View.VISIBLE
                 titleBox.visibility = View.INVISIBLE
                 logoSettled = true
@@ -854,8 +854,9 @@ class HomeHero(
     private fun showLogo(d: android.graphics.drawable.Drawable, c: Content) {
         if (shown !== c) return
         logoSettled = true
-        if (logo.visibility == View.VISIBLE && logo.drawable === d) return
-        logo.setImageDrawable(d)
+        val shownLogo = LogoLight.fix(activity.resources, d)   // b22: a dark logo gets a light glow
+        if (logo.visibility == View.VISIBLE && logo.drawable === shownLogo) return
+        logo.setImageDrawable(shownLogo)
         val wordsIn = info.alpha > 0.05f
         logo.animate().cancel()
         logo.alpha = if (wordsIn) 0f else 1f

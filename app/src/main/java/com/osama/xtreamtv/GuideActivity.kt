@@ -152,7 +152,7 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         factsLine = text("", R.style.GText_Label, DIM).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }
         page.addView(factsLine, LinearLayout.LayoutParams(topW, ViewGroup.LayoutParams.WRAP_CONTENT))
         // The story as on the title page: Body at 14, two lines.
-        story = text("", R.style.GText_Body, 0xFFD4DAE6.toInt()).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0); ArabicLines.follow(this) }
+        story = text("", R.style.GText_Body, 0xFFD4DAE6.toInt()).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); minLines = 2; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0); ArabicLines.follow(this); minHeight = (paint.fontMetricsInt.let { it.descent - it.ascent } * ArabicLines.ROOM * 2).toInt() + paddingTop + paddingBottom }   // two lines kept always: the grid below never moves (TV 4 Dec)
         page.addView(story, LinearLayout.LayoutParams(dp(820), ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // The jumps (no colour key: the colours are the same everywhere and read without one).

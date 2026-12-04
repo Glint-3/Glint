@@ -63,6 +63,8 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
     private val radius = dp(10f)
     private val windowSec = 2 * 3600L
     private val half = 1800L
+    /** From an empty row, a highlight within this of now goes back to now (fromEmptyRow); further away it stays. */
+    private val EMPTY_ROW_BACK_SEC = 4 * 3600L
 
     /** The first hour shown (on a half hour), the highlighted row and the time the highlight follows. */
     var windowStart: Long = align(now() - half)
@@ -119,14 +121,28 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         keepRowShown(); invalidate(); report()
     }
 
+    /**
+     * Leaving a row with no programme under the highlight ("No guide for this channel"): the next row lands on
+     * what is on now, not on whatever time the highlight had drifted to there (TV 4 Dec: Iqraa -> Al Nas TV
+     * landed on a show at 21:30 instead of the one on now). If Right on the empty row had moved the hours on,
+     * they come back to now too. Not when the highlight is far from now (Tomorrow, a later day): that stays.
+     */
+    private fun fromEmptyRow() {
+        if (current() != null) return
+        val n = now()
+        if (kotlin.math.abs(focusTime - n) > EMPTY_ROW_BACK_SEC) return
+        focusTime = n
+        if (n < windowStart || n >= windowStart + windowSec) windowStart = align(n - half).coerceIn(earliest, latest)
+    }
+
     private fun current(): Guide.Programme? =
         rows.getOrNull(focusRow)?.programmes?.firstOrNull { it.start <= focusTime && it.end > focusTime }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (rows.isEmpty()) return super.onKeyDown(keyCode, event)
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> { if (focusRow == 0) { host.leaveTop(); return true }; focusRow--; keepRowShown() }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { if (focusRow >= rows.size - 1) return true; focusRow++; keepRowShown() }
+            KeyEvent.KEYCODE_DPAD_UP -> { if (focusRow == 0) { host.leaveTop(); return true }; fromEmptyRow(); focusRow--; keepRowShown() }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (focusRow >= rows.size - 1) return true; fromEmptyRow(); focusRow++; keepRowShown() }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 val p = current()
                 val target = (p?.start ?: focusTime) - 1

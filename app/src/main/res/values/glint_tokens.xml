@@ -45,7 +45,7 @@
     <color name="g_guide_movie">#FF8A7CF0</color>
     <color name="g_guide_kids">#FFE27AA8</color>
     <!-- Over video (player, trailers): dark glass, readable on any scene. -->
-    <color name="g_video_glass">#8C0A0C12</color>
+    <color name="g_video_glass">#D90A0C12</color>   <!-- b22 (TV 4 Dec): 55% let a white picture turn the live panel grey; now as dark as the other player cards -->
     <color name="g_video_glass_edge">#2EFFFFFF</color>
 
     <!-- Text: thin only when large, Regular for everything small. -->
