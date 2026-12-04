@@ -41,7 +41,7 @@ object StorageUse {
         val parts = parts(context)
         val total = parts.sumOf { it.bytes }.coerceAtLeast(1)
         val out = StringBuilder()
-        out.append("Storage use: TV free ${freeBytes(context) / MB} MB · Glint ${total / MB} MB\n")
+        out.append("Storage use: TV free ${freeBytes(context) / MB} MB (Android keeps ${reserveBytes(context) / MB} MB) · Glint ${total / MB} MB\n")
         val big = parts.filter { it.bytes >= MB }.take(14)
         big.forEach { out.append("  ${it.name}: ${it.bytes / MB} MB (${it.bytes * 100 / total}%)\n") }
         val rest = total - big.sumOf { it.bytes }
@@ -53,6 +53,18 @@ object StorageUse {
     const val LAST_CHECK = "update_room_check"
     fun prefs(context: Context) = context.applicationContext.getSharedPreferences("xtream", Context.MODE_PRIVATE)
     fun noteCheck(context: Context, text: String) { prefs(context).edit().putString(LAST_CHECK, text).apply(); Diag.log("update", "room check: $text") }
+
+    /**
+     * What Android keeps free for itself: below it, it refuses every install (TV 4 Dec: 227 MB free of 4.3 GB,
+     * a 13 MB update refused). The TV's own setting, else Android's rule: 5% of the storage, at most 500 MB.
+     */
+    fun reserveBytes(context: Context): Long {
+        val cr = context.contentResolver
+        val total = runCatching { context.filesDir.totalSpace }.getOrDefault(0L)
+        val pct = runCatching { android.provider.Settings.Global.getInt(cr, "sys_storage_threshold_percentage", 5) }.getOrDefault(5)
+        val max = runCatching { android.provider.Settings.Global.getLong(cr, "sys_storage_threshold_max_bytes", 500 * MB) }.getOrDefault(500 * MB)
+        return minOf(total * pct / 100, max)
+    }
 
     /** Room an update needs: the download, the installer's copy and the installed app, with a margin. */
     fun neededFor(apkBytes: Long, alreadyDownloaded: Boolean): Long =

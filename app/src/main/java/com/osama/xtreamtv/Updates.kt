@@ -130,7 +130,8 @@ object Updates {
     private fun need(activity: Activity, release: Release): Long {
         if (BuildConfig.GLINT_TEST && testNeedMb > 0) return testNeedMb * MB
         val size = release.bytes.takeIf { it > 0 } ?: (60L * 1024 * 1024)
-        return StorageUse.neededFor(size, apkFile(activity, release.build).length() > 0)
+        // Android refuses an install that would leave less than its own reserve free: counted too (TV 4 Dec).
+        return StorageUse.neededFor(size, apkFile(activity, release.build).length() > 0) + StorageUse.reserveBytes(activity)
     }
 
     private fun offer(activity: Activity, scope: LifecycleCoroutineScope, release: Release) {
