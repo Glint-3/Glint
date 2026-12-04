@@ -134,6 +134,8 @@ object StorageUse {
                     "works rows of titles here" to "SELECT count(*) FROM works WHERE ref IN (SELECT ref FROM titles)",
                 )
                 qs.forEach { (n, q) -> log("  count $n: ${runCatching { long(q) }.getOrDefault(-2)}") }
+                // Both in one statement (one moment): a library update writing meanwhile cannot make them differ.
+                runCatching { db.rawQuery("SELECT (SELECT count(*) FROM names_fts), (SELECT count(*) FROM name_clue WHERE ref IN (SELECT ref FROM names_fts_refs))", null).use { c -> if (c.moveToFirst()) log("  count names_fts rows now ${c.getLong(0)} of ${c.getLong(1)}") } }
                 runCatching { db.rawQuery("SELECT k, ref, year, sure FROM name_clue LIMIT 3", null).use { c -> while (c.moveToNext()) log("  sample name_clue: ${c.getString(0).take(3)}… ${c.getString(1).take(9)} ${c.getLong(2)} ${c.getLong(3)}") } }
                 runCatching { db.rawQuery("SELECT file FROM poster_clue LIMIT 2", null).use { c -> while (c.moveToNext()) log("  sample poster_clue file length ${c.getString(0).length}") } }
                 // Smaller library checks (4 Dec): a packed title page row reads back as its text; a title is found by another of its names.

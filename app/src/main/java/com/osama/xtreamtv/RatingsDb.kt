@@ -638,14 +638,40 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
      * that way; afterwards each call adds the names of works newly on the playlists. [names_fts_refs] lists the works
      * indexed. Off the screen's thread; Search and the fill both call it.
      */
-    @Synchronized
     fun syncNameSearch(): Long {
+        if (namesInTurn.get() == true) return syncNamesNow()
+        // A rebuild or a big top-up is a big background job (TV 4 Dec: run 30 s after the start it met Home's loading and
+        // the library update, pieces up to 9 s): it waits for its turn (HeavyGate) on its own thread; Search goes on
+        // with the index as it is. A few new works are added at once.
+        val big = needsNamesRebuild() || runCatching { readableDatabase.rawQuery(NAMES_TODO_COUNT, null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } }.getOrDefault(Int.MAX_VALUE) > 2_000
+        if (!big) return syncNamesNow()
+        namesIndexed = true
+        synchronized(this) {
+            if (namesJob?.isAlive != true) namesJob = Thread({
+                runCatching { HeavyGate.run("names index") { namesInTurn.set(true); try { syncNamesNow() } finally { namesInTurn.set(false) } } }
+            }, "names-index").apply { priority = Thread.MIN_PRIORITY + 1; start() }
+        }
+        return 0
+    }
+
+    private val namesInTurn = ThreadLocal<Boolean>()
+    @Volatile private var namesJob: Thread? = null
+    private val NAMES_TODO_COUNT = "SELECT count(DISTINCT ref) FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)"
+
+    /** 'names_fts_add' (4 Dec): an index made before the trigger missed the names the library update brought: rebuilt once. */
+    private fun needsNamesRebuild(): Boolean = (BuildConfig.GLINT_TEST && rebuildNamesForTests) || runCatching {
+        val db = readableDatabase
+        !db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() } ||
+            !db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'names_fts_add'", null).use { it.moveToFirst() } ||
+            !db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'names_fts_refs'", null).use { it.moveToFirst() }
+    }.getOrDefault(true)
+
+    @Synchronized
+    private fun syncNamesNow(): Long {
         val db = writableDatabase
         val t0 = android.os.SystemClock.elapsedRealtime()
-        // 'names_fts_add' (4 Dec): an index made before the trigger missed the names the library update brought: rebuilt once.
-        val mine = !(BuildConfig.GLINT_TEST && rebuildNamesForTests).also { rebuildNamesForTests = false } &&
-            db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() } &&
-            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'names_fts_add'", null).use { it.moveToFirst() }
+        val mine = !needsNamesRebuild()
+        rebuildNamesForTests = false
         if (!mine) {
             // Dropped, not emptied (removing 990,000 rows one by one takes minutes), in one short step. Marked at once:
             // a rebuild cut off (Glint closed) goes on from where it was, the works already done are listed.
@@ -676,11 +702,10 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         db.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' AND ref NOT IN (SELECT ref FROM names_fts_refs)", null).use { c -> while (c.moveToNext()) todo.add(c.getString(0)) }
         var longest = 0L
         var longestWait = 0L
-        // At background priority while it works (the screen first), back to the thread's own after.
-        val tid = android.os.Process.myTid()
-        val priority = runCatching { android.os.Process.getThreadPriority(tid) }.getOrDefault(android.os.Process.THREAD_PRIORITY_DEFAULT)
-        if (todo.isNotEmpty()) runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
-        try { for (piece in todo.chunked(namesPiece)) {
+        // Not at background priority (TV 4 Dec: a low-priority piece was set aside with the library in hand, 13 s);
+        // instead it stops between pieces while the remote is in use.
+        for (piece in todo.chunked(namesPiece)) {
+            while (android.os.SystemClock.uptimeMillis() - Diag.lastKeyAt < 3_000) Thread.sleep(500)
             val w0 = android.os.SystemClock.elapsedRealtime()
             db.beginTransaction()
             // Waiting for another writer (the library update) is not this piece's own time.
@@ -698,7 +723,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             }
             longest = maxOf(longest, android.os.SystemClock.elapsedRealtime() - p0)
             Thread.sleep(60)
-        } } finally { runCatching { android.os.Process.setThreadPriority(priority) } }
+        }
         if (BuildConfig.GLINT_TEST && todo.isNotEmpty()) android.util.Log.i("GlintSearch", "names index: ${todo.size} works in ${(todo.size + namesPiece - 1) / namesPiece} pieces, longest piece $longest ms, longest wait for the library $longestWait ms")
         // After a rebuild the index is tidied into fewer pieces, a small step at a time ('merge'), then the room is given back at the next tidying.
         val merge = db.rawQuery("SELECT 1 FROM meta WHERE k = 'names_fts_merge'", null).use { it.moveToFirst() }
