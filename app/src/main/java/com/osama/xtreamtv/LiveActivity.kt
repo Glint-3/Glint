@@ -552,10 +552,7 @@ class LiveActivity : AppCompatActivity() {
     }
 
     /** The channel number on its logo (none: no tag). */
-    private fun setNumber(v: TextView, num: String?) {
-        v.text = num.orEmpty()
-        v.visibility = if (num.isNullOrBlank()) View.GONE else View.VISIBLE
-    }
+    private fun setNumber(v: TextView, num: String?) = Channels.numberTag(v, num)
 
     private fun bindTile(logo: ImageView, letter: TextView, ch: Channels.Channel, item: StreamItem?) {
         val url = item?.image?.takeIf { it.isNotBlank() }

@@ -23,6 +23,19 @@ package com.osama.xtreamtv
  */
 object Channels {
     /**
+     * The channel number on a logo tile (none: no tag), on Live TV and the player's list. A long number
+     * ("9137", 4 Dec on the TV) covered the letters: it is smaller, and the letters sit above it.
+     */
+    fun numberTag(v: android.widget.TextView, num: String?) {
+        v.text = num.orEmpty()
+        v.visibility = if (num.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
+        val long = (num?.trim()?.length ?: 0) >= 3
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (long) 11f else 13f)
+        (v.parent as? android.view.ViewGroup)?.findViewById<android.widget.TextView>(R.id.live_letter)
+            ?.setPadding(0, 0, 0, if (long) (13 * v.resources.displayMetrics.density).toInt() else 0)
+    }
+
+    /**
      * The letters on a channel without a logo: the first letters of its first two words, a number kept
      * whole ("Channel 10" -> "C10", not "C1" like Channel 1: 4 Dec), at most three characters.
      */

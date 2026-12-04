@@ -244,7 +244,9 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
             d.draw(canvas)
         } else {
             val letters = Channels.letters(row.name)
-            canvas.drawText(letters, rect.centerX() - title.measureText(letters) / 2, rect.centerY() + title.textSize * 0.35f, title)
+            // A long number ("732", 4 Dec on the TV) covered the letters: they sit above its tag.
+            val lift = if ((row.number?.length ?: 0) >= 3) (numberPaint.textSize + dp(2f)) / 2 else 0f
+            canvas.drawText(letters, rect.centerX() - title.measureText(letters) / 2, rect.centerY() + title.textSize * 0.35f - lift, title)
         }
         row.number?.let { n ->
             val tw = numberPaint.measureText(n) + dp(8f)

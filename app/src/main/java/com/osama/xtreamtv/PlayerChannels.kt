@@ -71,7 +71,7 @@ class PlayerChannels(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val item = items[position]
         val v = holder.itemView
-        v.findViewById<TextView>(R.id.live_num).apply { text = item.num.orEmpty(); visibility = if (item.num.isNullOrBlank()) View.GONE else View.VISIBLE }
+        Channels.numberTag(v.findViewById(R.id.live_num), item.num)
         val name = LiveOverlay.displayName(item.name)
         v.findViewById<TextView>(R.id.live_name).text = if (position == playing) {
             android.text.SpannableStringBuilder(name).apply {
