@@ -315,6 +315,9 @@ class HomeHero(
     /** The sharp picture on screen (for [handOff]). */
     private var sharpPicture: android.graphics.drawable.Drawable? = null
 
+    /** This hero shows [item]'s words now. */
+    fun shows(item: StreamItem) = shown?.item?.let { it.type == item.type && it.id == item.id } == true
+
     /** Opening [item]'s page: its sharp picture, when this hero shows it, goes with it. */
     fun handOff(item: StreamItem) {
         val c = sharpShown

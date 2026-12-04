@@ -1169,6 +1169,7 @@ class TitleActivity : AppCompatActivity() {
 
     /** (Re)starts the 3-second wait for the preview; any move starts it again. */
     private fun schedulePreview() {
+        if (arrival?.hold { schedulePreview() } == true) return
         scheduleWarm()
         val root = findViewById<View>(R.id.home_root)
         root.removeCallbacks(startPreview)
@@ -1234,6 +1235,8 @@ class TitleActivity : AppCompatActivity() {
 
     /** Fills a row: its title with a quiet count ([TitlePlan.rowTitle]) and its cards. */
     private fun fillRow(kind: TitlePlan.RowKind, count: Int, adapter: androidx.recyclerview.widget.RecyclerView.Adapter<*>, before: String? = null) {
+        // Opening (t16): rows filled while the page moves would take its worker; they wait for the end.
+        if (arrival?.hold { fillRow(kind, count, adapter, before) } == true) return
         val box = section(kind)
         box.removeAllViews()
         box.tag = null
@@ -1277,6 +1280,7 @@ class TitleActivity : AppCompatActivity() {
      * directors and the provider's names. A thin line stands between the two.
      */
     private fun showCast() {
+        if (arrival?.hold { showCast() } == true) return
         val fromLibrary = libraryPeople.isNotEmpty()
         val dirs = (if (fromLibrary) libraryPeople.filter { it.role == RatingsDb.Detail.DIRECTOR }.map { it.name }
             else directors.ifEmpty { providerPeople.firstOrNull { it.startsWith("D:") }?.removePrefix("D:")?.split(',').orEmpty() })

@@ -157,7 +157,7 @@ object PageFade {
             over.pivotX = over.width / 2f
             over.pivotY = over.height * 0.35f
             val grow = if (still) 1f else 1.035f
-            over.animate().alpha(0f).scaleX(grow).scaleY(grow).setDuration(if (still) GlintMotion.TITLE_BUTTONS_IN else FADE_MS)
+            over.animate().alpha(0f).scaleX(grow).scaleY(grow).setDuration(if (still) GlintMotion.TITLE_COVER_OUT else FADE_MS)
                 .setInterpolator(android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f))
                 .withEndAction { (over.parent as? ViewGroup)?.removeView(over); over.setImageDrawable(null) }.start()
         }

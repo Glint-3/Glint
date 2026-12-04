@@ -193,7 +193,9 @@ object GlintMotion {
     const val TITLE_ROWS_IN = 280L   // and its rows after them: the page is whole by 0.4 s
     const val TITLE_ROWS_WAIT = 120L
     const val TITLE_RISE_DP = 14f   // dp they rise from
-    const val TITLE_WAIT_MAX = 900L   // Home's still picture waits at most this long for the page's words
+    const val TITLE_WAIT_MAX = 1200L   // Home's still picture waits at most this long for the page to be ready
+    const val TITLE_COVER_OUT = 200L   // Home's still picture fades off the ready page (t16 v2, 4 Dec)
+    const val TITLE_WORDS_MOVE = 360L   // the words travel from Home's lines to the page's
     const val TITLE_BACK_OUT = 120L   // Back: the buttons and rows sink away first
     const val TITLE_HOME_ROWS_BACK = 250L   // then Home's rows come back
     const val TITLE_HOME_ROWS_WAIT = 80L
