@@ -66,6 +66,25 @@ class XtreamApp : Application(), ImageLoaderFactory {
         }, "picture-store").start()
         // The category words are put in order once (over a second on the TV when the hero asked first): now, off the screen's thread.
         Thread({ runCatching { CategoryMap.read("Drama", ContentType.MOVIE) } }, "category-words").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+        // The hero's name: the first measuring of the heavy font read its file on the screen's thread,
+        // 1.1 s on the TV (3 Dec). Read and measured once here, before Home is shown.
+        Thread({
+            runCatching {
+                val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                paint.typeface = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.glint_sans_medium)
+                paint.letterSpacing = 0.02f
+                for (sp in floatArrayOf(40f, 36f, 32f, 28f, 34f, 30f, 26f, 23f, 20f)) {
+                    paint.textSize = sp * resources.displayMetrics.scaledDensity
+                    paint.measureText("The Quick Brown Fox Jumps Over 0123456789: Season")
+                }
+                // The first date written (the top bar's clock, Trending's day) read the calendar and
+                // the language's date words on the screen's thread: 1.9 and 2.2 s on the TV (4 Dec).
+                java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+                java.text.SimpleDateFormat("EEE d MMM h:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
+                android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
+            }
+        }, "hero-font").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
         ProviderNote.init(this)
         Ratings.init(this)
         // Moving to 3.0 (fd15): the library can now be handed to Glint on the same TV.

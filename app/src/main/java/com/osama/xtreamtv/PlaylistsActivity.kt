@@ -425,7 +425,7 @@ class PlaylistsActivity : AppCompatActivity() {
                 // (after a cold start, a moment later, so the drawing (about 2.2 s) is done by then:
                 // Home takes over a second to build, and the drawing keeps going meanwhile).
                 decor.postDelayed({
-                    startActivity(libraryFirst(resumeKey) ?: Intent(this@PlaylistsActivity, HomeActivity::class.java).putExtra(WatchNext.EXTRA_RESUME_KEY, resumeKey).putExtra(HomeActivity.EXTRA_SPLASH, true))
+                    startActivity(alone(libraryFirst(resumeKey) ?: Intent(this@PlaylistsActivity, HomeActivity::class.java).putExtra(WatchNext.EXTRA_RESUME_KEY, resumeKey).putExtra(HomeActivity.EXTRA_SPLASH, true)))
                     finish()
                     @Suppress("DEPRECATION") overridePendingTransition(0, 0)
                 }, if (cold) 1_500L else 0L)
@@ -445,6 +445,15 @@ class PlaylistsActivity : AppCompatActivity() {
         Diag.log("start", "library page once after the update")
         return GlintLibraryActivity.afterUpdate(this)
     }
+
+    /**
+     * The page opened from here, with no older pages left under it. Opened again while Glint was
+     * still running (a card on the TV's own home screen), this screen sits on top of the old pages:
+     * each time left one more Home in memory (night test, 4 Dec: 10 pages became 36, 276 MB became
+     * 412 MB in two and a half hours).
+     */
+    private fun alone(next: Intent): Intent =
+        if (isTaskRoot) next else next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
     private fun open(p: Playlist, resumeKey: String? = null) {
         if (busy) return
@@ -474,7 +483,7 @@ class PlaylistsActivity : AppCompatActivity() {
                 prefs.formats = info.formats.joinToString(",")
                 prefs.saveInfo(p.id, info)
                 Session.start(api, info)
-                startActivity(libraryFirst(resumeKey) ?: Intent(this@PlaylistsActivity, HomeActivity::class.java).putExtra(WatchNext.EXTRA_RESUME_KEY, resumeKey))
+                startActivity(alone(libraryFirst(resumeKey) ?: Intent(this@PlaylistsActivity, HomeActivity::class.java).putExtra(WatchNext.EXTRA_RESUME_KEY, resumeKey)))
                 finish()
             } catch (e: CancellationException) {
                 throw e

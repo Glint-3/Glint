@@ -649,6 +649,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private val scoresLoadedNow: () -> Unit = {
+        continueRegroup()
         scoresRowByRow(listOf(newAdapter, pickedAdapter, freshAdapter, favoritesAdapter, topRatedAdapter, topSeriesAdapter, recentAdapter, recentSeriesAdapter).filter { it.itemCount > 0 })
         Ratings.onLoaded.remove(scoresLoaded)
     }
@@ -1739,6 +1740,7 @@ class HomeActivity : AppCompatActivity() {
     /** Rows stored on the device: Continue watching and favorites. */
     private fun loadLocalRows() {
         val entries = continueEntries()
+        continueEntries = entries
         showHero(entries.firstOrNull())
         val watching = entries.map(::continueCard)
         showRow(R.id.row_continue, R.id.row_continue_title, continueAdapter, watching)
@@ -1791,6 +1793,9 @@ class HomeActivity : AppCompatActivity() {
     /** A saved title -> its cleaned, folded name and the year written in it (made once: this runs at every return to Home). */
     private val continueNames = HashMap<String, Pair<String, Int?>>()
 
+    /** The entries Continue watching shows now, one per work. */
+    private var continueEntries: List<WatchEntry> = emptyList()
+
     /**
      * Continue watching, one entry per film or series, the newest first: a series watched from two
      * copies (1080p, 720p French) left two saved entries and showed twice (owner on the TV, 21 Nov).
@@ -1814,7 +1819,19 @@ class HomeActivity : AppCompatActivity() {
      */
     // Before the library is in memory each question reads one row, and only so many are allowed
     // (the hero and the cards on screen need theirs): the first cards ask, the rest go by name.
-    private fun continueWork(e: WatchEntry, at: Int): ContinueRow.Work = ContinueRow.workOf(e, Ratings.loaded || at < 12, continueNames)
+    // 4 Dec: those reads waited 1.1 s on the TV while the big read held the library, so before it is in
+    // memory only the first card asks (the hero is on it); the row is grouped again once it is in.
+    private fun continueWork(e: WatchEntry, at: Int): ContinueRow.Work = ContinueRow.workOf(e, Ratings.loaded || at < 1, continueNames)
+
+    /** The library came into memory: Continue watching is grouped again, and drawn again only if that changed it. */
+    private fun continueRegroup() {
+        val before = continueEntries.map { it.key }
+        val entries = continueEntries()
+        if (entries.map { it.key } == before) return
+        continueEntries = entries
+        showRow(R.id.row_continue, R.id.row_continue_title, continueAdapter, entries.map(::continueCard))
+        findLengths(entries)
+    }
 
     /**
      * One Continue watching card. A series says its episode before the time ("S1 · E1  ·  57 min

@@ -106,16 +106,21 @@ object Look {
         }
         val key = "${prefs.look}/${prefs.glintAccent}/${prefs.themeIndex}/${prefs.paletteIndex}/${prefs.backgroundStyle}/${prefs.accentIndex}/${prefs.glassScene}/${prefs.glassStyle}/${prefs.movingBackground}/${w}x$h"
         val bitmap = flatBitmap.takeIf { flatKey == key } ?: try {
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            // Painted at half the size and stretched by the screen: soft glows look the same, the
+            // painting (on the screen's thread, without the graphics chip) is a quarter of the work.
+            // At full size it held Home 1.3 to 3.4 s on the TV (4 Dec); the picture is 2 MB, not 8.
+            android.graphics.Bitmap.createBitmap((w + 1) / 2, (h + 1) / 2, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
                 bg.setBounds(0, 0, w, h)
-                bg.draw(Canvas(b))
+                val canvas = Canvas(b)
+                canvas.scale(0.5f, 0.5f)
+                bg.draw(canvas)
                 flatBitmap = b
                 flatKey = key
             }
         } catch (e: OutOfMemoryError) {
             return true
         }
-        holder.background = android.graphics.drawable.BitmapDrawable(activity.resources, bitmap)
+        holder.background = android.graphics.drawable.BitmapDrawable(activity.resources, bitmap).apply { setFilterBitmap(true) }
         activity.window.setBackgroundDrawable(null)
         return true
     }

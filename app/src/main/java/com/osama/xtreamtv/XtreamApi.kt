@@ -363,10 +363,15 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             ContentType.MOVIE -> "get_vod_categories"
             ContentType.SERIES -> "get_series_categories"
         }
-        return objects(call("action" to action)).mapNotNull { o ->
-            val id = o.str("category_id") ?: return@mapNotNull null
-            Category(id, o.str("category_name") ?: "Category $id")
-        }.also { Versions.noteCategories(type, it) }.let { all -> withoutAdult(type, all) }
+        val answer = call("action" to action)
+        // Reading what each category name says takes up to 2 s on a big list (TV, 3 Dec): never on
+        // the screen's thread, which called this.
+        return withContext(Dispatchers.Default) {
+            objects(answer).mapNotNull { o ->
+                val id = o.str("category_id") ?: return@mapNotNull null
+                Category(id, o.str("category_name") ?: "Category $id")
+            }.also { Versions.noteCategories(type, it) }.let { all -> withoutAdult(type, all) }
+        }
     }
 
     /** PIN lock (x5): adults-only categories leave the list while "Hide adult categories" is on. */
