@@ -318,7 +318,7 @@ object FamilyReports {
 
     private fun tv(): JSONObject {
         val nick = LibraryUpdate.nick(app).take(24)
-        return JSONObject().put("model", Build.MODEL.orEmpty().take(40)).put("android", Build.VERSION.SDK_INT)
+        return JSONObject().put("model", Build.MODEL.orEmpty().take(40)).put("android", Build.VERSION.RELEASE?.takeWhile { it.isDigit() }?.toIntOrNull() ?: Build.VERSION.SDK_INT)   // "11", as in the match report
             .put("app", LibraryUpdate.appVersion(BuildConfig.VERSION_NAME)).apply { if (nick.isNotBlank()) put("nick", clean(nick, 24)) }
     }
 
