@@ -34,7 +34,8 @@ object WrongTitleUi {
             background = GradientDrawable().apply {
                 // w7: the Glint window's card.
                 cornerRadius = dp(24).toFloat()
-                setColor(GlintInk.CARD)
+                // Solid: this window has no dimmed screen behind it, and the page's words showed through.
+                setColor(0xFF141822.toInt())
                 setStroke(1, 0x1FFFFFFF)
             }
         }
@@ -54,7 +55,7 @@ object WrongTitleUi {
         })
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         box.addView(list)
-        val status = TextView(a).apply { text = "Looking…"; textSize = 15f; setTextColor(GlintInk.SUB); setPadding(0, dp(8), 0, dp(8)) }
+        val status = TextView(a).apply { text = "Looking…"; textSize = 15f; typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular); setTextColor(GlintInk.SUB); setPadding(0, dp(8), 0, dp(8)) }
         list.addView(status)
         val buttons = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
         // w7: Glint pills.
@@ -135,6 +136,7 @@ object WrongTitleUi {
                     words.addView(TextView(a).apply {
                         text = cand.name
                         textSize = 17f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular)
                         setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_text))
                         isDuplicateParentStateEnabled = true
                     })
@@ -143,6 +145,7 @@ object WrongTitleUi {
                     words.addView(TextView(a).apply {
                         text = (listOfNotNull(cand.year.takeIf { it > 0 }?.toString(), kind, cand.genres) + marks).joinToString(" · ")
                         textSize = 13f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular)
                         setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_text))
                         isDuplicateParentStateEnabled = true
                     })
@@ -150,6 +153,7 @@ object WrongTitleUi {
                     words.addView(TextView(a).apply {
                         text = reason(name, cand.name, cand.year)
                         textSize = 12f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular)
                         setTextColor(ContextCompat.getColorStateList(a, R.color.on_focus_secondary))
                         isDuplicateParentStateEnabled = true
                     })
@@ -157,6 +161,7 @@ object WrongTitleUi {
                     if (cand.score > 0f) row.addView(TextView(a).apply {
                         text = "TMDB %.1f".format(java.util.Locale.US, cand.score)
                         textSize = 14f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(a, R.font.glint_sans_regular)
                         setTextColor(0xFFF5C518.toInt())
                     })
                     if (isNow || focus == null && !isNow) focus = if (isNow) focus ?: row else focus ?: row

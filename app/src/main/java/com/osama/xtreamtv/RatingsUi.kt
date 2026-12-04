@@ -139,6 +139,7 @@ object RatingsUi {
                         this.text = n.toString()
                         gravity = Gravity.CENTER
                         textSize = 13f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
                         setTextColor(GlintInk.TEXT)
                         background = android.graphics.drawable.GradientDrawable().apply {
                             shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -149,6 +150,7 @@ object RatingsUi {
                     addView(TextView(activity).apply {
                         this.text = text
                         textSize = 15f
+                        typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
                         setTextColor(GlintInk.TEXT)
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
@@ -159,6 +161,7 @@ object RatingsUi {
                 steps.addView(TextView(activity).apply {
                     text = "No camera? Open $url on a phone or computer on the same Wi-Fi."
                     textSize = 13f
+                    typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
                     setTextColor(GlintInk.SUB)
                     setPadding(0, card.dp(12), 0, 0)
                 })
@@ -166,6 +169,7 @@ object RatingsUi {
                     tag = "phone_time"
                     text = "Works once, for 5 minutes, only on your home Wi-Fi."
                     textSize = 13f
+                    typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
                     setTextColor(GlintInk.SUB)
                     setPadding(0, card.dp(4), 0, 0)
                 })
@@ -183,6 +187,7 @@ object RatingsUi {
             val field = EditText(activity).apply {
                 hint = "Your ${kind.name} key"
                 textSize = 16f
+                typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
                 isSingleLine = true
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 imeOptions = EditorInfo.IME_ACTION_DONE
