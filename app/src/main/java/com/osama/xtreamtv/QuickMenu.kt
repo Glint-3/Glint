@@ -215,7 +215,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         scrim.animate().alpha(1f).setDuration(GlintMotion.MENU_SCRIM_IN).start()
         // It slides in from the side it lives on.
         panel.translationX = dp(48).toFloat()
-        panel.animate().translationX(0f).setDuration(GlintMotion.MENU_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        panel.animate().translationX(0f).setDuration(GlintMotion.MENU_IN).setInterpolator(GlintMotion.ARRIVE).start()
         // pp8 (to try on the TV): the lines follow one by one, top to bottom. Full look only; a key moves on at once
         // (only the look waits, the highlight is already there).
         if (!Look.isLightDevice(activity)) for (i in 0 until panel.childCount) panel.getChildAt(i).apply {
@@ -271,7 +271,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         (view as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         if (animated) {
             view.isClickable = false
-            column?.animate()?.translationX(dp(48).toFloat())?.setDuration(GlintMotion.MENU_OUT)?.setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))?.start()
+            column?.animate()?.translationX(dp(48).toFloat())?.setDuration(GlintMotion.MENU_OUT)?.setInterpolator(GlintMotion.LEAVE)?.start()
             view.animate().alpha(0f).setDuration(GlintMotion.MENU_OUT).withEndAction { (view.parent as? ViewGroup)?.removeView(view) }.start()
         } else (view.parent as? ViewGroup)?.removeView(view)
     }

@@ -426,7 +426,7 @@ class TitleSeries(
         set = set.coerceIn(0, (r.sets - 1).coerceAtLeast(0))
         drawTabs()
         drawSet(if (focusCard) r.focus - set * EpisodeRow.SET else -1)
-        if (changed) { cards.alpha = 0f; cards.animate().alpha(1f).setDuration(GlintMotion.EPISODES_IN).start() }
+        if (changed) { cards.alpha = 0f; cards.animate().alpha(1f).setDuration(GlintMotion.EPISODES_IN).setInterpolator(GlintMotion.ARRIVE).start() }
         // Not measured yet (the data came before the first layout): drawn again at its real width.
         if (box.width == 0) box.post { drawTabs(); drawSet(-1) }
     }
@@ -873,7 +873,7 @@ class TitleSeries(
         scrim.alpha = 0f
         scrim.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
         side.translationX = -dp(48).toFloat()
-        side.animate().translationX(0f).setDuration(GlintMotion.SEASONS_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        side.animate().translationX(0f).setDuration(GlintMotion.SEASONS_IN).setInterpolator(GlintMotion.ARRIVE).start()
         val first = focus ?: column.getChildAt(0)
         first?.post { first.requestFocus(); GlintList.showLine(column, column.indexOfChild(first)) }
     }

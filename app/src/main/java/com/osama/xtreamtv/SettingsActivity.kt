@@ -405,7 +405,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun fadeIn() {
         body.animate().cancel()
         body.alpha = 0f
-        body.animate().alpha(1f).setDuration(GlintMotion.SETTINGS_IN).start()
+        body.animate().alpha(1f).setDuration(GlintMotion.SETTINGS_IN).setInterpolator(GlintMotion.ARRIVE).start()
     }
 
     /** On a group, the help panel says something worth reading: what is changed here (approved 4). */

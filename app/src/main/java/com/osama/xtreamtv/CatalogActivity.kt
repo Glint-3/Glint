@@ -729,7 +729,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 leftMargin = resources.getDimensionPixelSize(R.dimen.g_edge); bottomMargin = dp(120)
             })
             // Whatever happens, the page shows after 45 s (the jump still comes when the list is ready).
-            column.postDelayed({ if (column.alpha < 1f) { dropAllBestNote(); column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start() } }, 45_000)
+            column.postDelayed({ if (column.alpha < 1f) { dropAllBestNote(); column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).setInterpolator(GlintMotion.ARRIVE).start() } }, 45_000)
         }
         // The page moves by follow() alone, in one glide. (The view's own scroll to the highlight
         // and ours, started a moment apart, made the second one a jump: owner, 2026-11-16,
@@ -1508,7 +1508,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val first = built.firstOrNull { it in allLists }
         // Changed behind the quick menu (Sort there): the section's rows only cross-fade, the page stays.
         if (!focus && !inRows && first != null) {
-            for (row in built.filter { it in allLists }) { row.alpha = 0f; row.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start() }
+            for (row in built.filter { it in allLists }) { row.alpha = 0f; row.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).setInterpolator(GlintMotion.ARRIVE).start() }
             // Sorted from the quick menu: a new order starts at its beginning. The page behind goes to
             // the section's start, and closing the menu lands on its first poster. (It went back to
             // the old row number, the third row of the new order: owner, 2026-11-17.)
@@ -1527,7 +1527,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             column.alpha = 0f
             column.post {
                 if (header != null) scroll.scrollTo(0, (header.top - (header.layoutParams as ViewGroup.MarginLayoutParams).topMargin).coerceAtLeast(0))
-                column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).start()
+                column.animate().alpha(1f).setDuration(GlintMotion.ROWS_IN).setInterpolator(GlintMotion.ARRIVE).start()
             }
         }
         // Back onto the first poster when the highlight came from the posters or the letters; it

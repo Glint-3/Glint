@@ -1,5 +1,6 @@
 package com.osama.xtreamtv
 
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
 
@@ -72,6 +73,14 @@ object GlintMotion {
     val SOFT get() = PathInterpolator(0.2f, 0f, 0f, 1f)
     val SETTLE get() = DecelerateInterpolator(1.6f)
 
+    // ---- The three curves (pp9 tuning, 5 Dec): the same kind of motion moves the same way everywhere ----
+    /** Arriving, and answering a key: starts at once, lands softly. */
+    val ARRIVE get() = DecelerateInterpolator(1.6f)
+    /** Leaving: starts softly, goes quickly. */
+    val LEAVE get() = AccelerateInterpolator(1.4f)
+    /** Travelling across the screen: gentle start, gentle landing. */
+    val TRAVEL get() = PathInterpolator(0.2f, 0f, 0f, 1f)
+
     /** The top bar going quieter deeper down a page and back (premium pass pp1). */
     const val TOP_BAR_QUIET_MS = 220L
     /** The top bar back to full at the first row (approved 18 Nov). */
@@ -91,12 +100,12 @@ object GlintMotion {
     // Common
     const val CARD_DIM = 140L   // a watched card dims or clears
     // FilterUi
-    const val SIDE_OUT = 200L   // the Filter panel leaves
-    const val FILTER_IN = 260L   // the Filter panel comes
+    const val SIDE_OUT = 180L   // the Filter panel leaves
+    const val FILTER_IN = 280L   // the Filter panel comes (pp9: every side panel in 280, out 180)
     // FocusFx
-    const val GROW = 140L   // a card grows under the highlight
-    const val BUTTON_GROW = 150L   // a button grows
-    const val LINE_GROW = 120L   // a line or tile grows and returns
+    const val GROW = 180L   // a card grows under the highlight (pp9: with the ring, RING_GLIDE, as one motion)
+    const val BUTTON_GROW = 180L   // a button grows
+    const val LINE_GROW = 150L   // a line or tile grows and returns
     const val JUMP_OUT = 110L   // a long jump: the rows fade out
     const val JUMP_IN = 220L   // and back in
     const val JUMP_WAIT = 30L   // with this wait between
@@ -155,10 +164,13 @@ object GlintMotion {
     const val END_IN = 300L   // then comes
     const val END_VIDEO_OUT = 250L   // the video leaves
     const val SIGN_OUT = 200L   // and goes
+    /** Chosen from the quick menu, the Filter panel waits at most this long for its numbers (pp9: one hand-over). */
+    const val FILTER_WAIT_FROM_MENU = 180L
+    const val FILTER_WAIT = 350L
     const val SIGN_IN = 80L   // a small sign over the video (pause, seek)
     // QuickMenu
-    const val MENU_SCRIM_IN = 220L   // the page dims behind the quick menu
-    const val MENU_IN = 320L   // the quick menu slides in
+    const val MENU_SCRIM_IN = 200L   // the page dims behind the quick menu
+    const val MENU_IN = 280L   // the quick menu slides in
     const val MENU_LINE_IN = 240L   // pp8: each line of the quick menu fades in after the one above
     const val MENU_LINE_STEP = 35L   // this far apart
     const val MENU_LINE_DP = 14f   // sliding in this far from the right
@@ -172,7 +184,7 @@ object GlintMotion {
     const val SETTINGS_BACKDROP_IN = 900L   // the picture behind Settings
     // TitleSeries
     const val EPISODES_IN = 180L   // episode cards of another season
-    const val SEASONS_IN = 300L   // the seasons panel slides in
+    const val SEASONS_IN = 280L   // the seasons panel slides in
     // VideoCorner
     const val CORNER_IN = 600L   // the video shrinks to its corner
     const val CORNER_OUT = 450L   // and back

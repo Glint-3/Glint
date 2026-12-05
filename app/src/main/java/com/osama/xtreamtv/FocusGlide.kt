@@ -119,7 +119,7 @@ class FocusGlide(private val activity: Activity, private val topLimit: (() -> In
         ring.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         run = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = GlintMotion.RING_GLIDE
-            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            interpolator = GlintMotion.ARRIVE
             addUpdateListener { a ->
                 val t = a.animatedValue as Float
                 // Where the card is at this very moment: it grows, and its row or the page may be moving.

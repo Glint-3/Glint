@@ -121,7 +121,7 @@ object GlintList {
     fun appear(panel: View) {
         panel.alpha = 0f
         panel.translationY = -panel.context.dp(8).toFloat()
-        panel.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.LIST_IN).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        panel.animate().alpha(1f).translationY(0f).setDuration(GlintMotion.LIST_IN).setInterpolator(GlintMotion.ARRIVE).start()
     }
 
     /** Keeps line [i] of the panel holding [column] in sight, moving by whole lines. */

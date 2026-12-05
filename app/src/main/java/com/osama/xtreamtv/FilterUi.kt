@@ -493,7 +493,7 @@ class FilterUi(
             if (closing) return
             closing = true
             then()
-            sheet.animate().translationX(dp(40).toFloat()).setDuration(GlintMotion.SIDE_OUT).setInterpolator(android.view.animation.AccelerateInterpolator(1.4f)).start()
+            sheet.animate().translationX(dp(40).toFloat()).setDuration(GlintMotion.SIDE_OUT).setInterpolator(GlintMotion.LEAVE).start()
             root.animate().alpha(0f).setDuration(GlintMotion.SIDE_OUT).withEndAction { popup.dismiss() }.start()
         }
         softClose = { leave {} }
@@ -519,9 +519,9 @@ class FilterUi(
         fun bringIn() {
             if (shown) return
             shown = true
-            sheet.animate().alpha(1f).translationX(0f).setDuration(GlintMotion.FILTER_IN).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+            sheet.animate().alpha(1f).translationX(0f).setDuration(GlintMotion.FILTER_IN).setInterpolator(GlintMotion.ARRIVE).start()
         }
-        sheet.postDelayed({ bringIn() }, 350)
+        sheet.postDelayed({ bringIn() }, if (fromMenu) GlintMotion.FILTER_WAIT_FROM_MENU else GlintMotion.FILTER_WAIT)
         sheet.translationX = dp(40).toFloat()
         root.animate().alpha(1f).setDuration(GlintMotion.SCRIM_IN).start()
         count(pending) { r ->
