@@ -308,6 +308,9 @@ class HomeHero(
             if (heldSharp) { sharpShown = c; sharpPicture = held } else blurShown = c
             fadeTo(held, 1f)
             fitShade(held, heldSharp)
+            // pp8: a sharp picture that came before the words drifts too (the TV, 5 Dec: it never started
+            // there, because the picture nearly always arrives first and was shown from here).
+            if (heldSharp) startDrift()
             fadeInInfo()
         } else if (pictureSettled && pictureFor === c) {
             fadeInInfo()

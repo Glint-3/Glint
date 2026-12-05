@@ -1846,7 +1846,11 @@ class TitleActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_BACK -> {
                 if (closeCopies() || closeTrailer()) return true
                 // Deep in the rows, Back goes up to the main button first (as the remote table says).
-                if (closeMore() || stopPreview()) return true
+                if (closeMore()) return true
+                // A preview still loading out of sight is stopped and Back goes on: the TV (5 Dec) swallowed
+                // a Back this way, 3 s after coming back from the player, with nothing seen to close.
+                val previewSeen = findViewById<View>(R.id.hero_trailer).visibility == View.VISIBLE
+                if (stopPreview() && previewSeen) return true
                 if (inRows(currentFocus)) {
                     fold(false)
                     findViewById<android.widget.ScrollView>(R.id.home_scroll).scrollTo(0, 0)
