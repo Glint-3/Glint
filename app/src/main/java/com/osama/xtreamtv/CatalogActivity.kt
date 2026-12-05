@@ -1016,6 +1016,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 val order = prefs.catalogRowOrder(type)
                 fun before(a: String, b: String) = order.indexOf(a).let { i -> i >= 0 && i < order.indexOf(b) }
                 android.util.Log.i("GlintSpeed", "catalog ${type.name} first rows ${took()} ms")
+                Diag.ready(if (type == ContentType.SERIES) "Series" else "Movies", "first rows", loadStartedAt)
                 // Genres next (the rows right under the first two), the provider's categories last.
                 val genres = withContext(Dispatchers.Default) { genreRows(all, d) }
                 val catsFirst = ordered && (first + genres).any { r -> r.key != null && before("categories", r.key) } && "categories" !in prefs.catalogRowHidden(type)
@@ -1039,7 +1040,10 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 allBase = allTitles
                 column.post { tryAllBest() }
                 choices = list
-                if (first.isEmpty() && genres.isEmpty() && rest.isEmpty()) { clearRows(); showNothing(); return@launch }
+                if (first.isEmpty() && genres.isEmpty() && rest.isEmpty()) {
+                    Diag.log("lists", "${type.name.lowercase()} page: no rows could be made from ${all.size} titles")
+                    clearRows(); showNothing(); return@launch
+                }
                 memo[slot] = Made(key, maker.arrange(first + genres + rest) + everyRow, list, HashMap(entries))
                 buildAhead()
                 if (place != null) restorePlace() else landOnFirst()

@@ -418,6 +418,16 @@ object Diag {
             if (first != null) line("library at once, first look", first)
             if (last != null) line("library at once, latest", last)
         }
+        // r16: one plain word first, from the counts below (the far-away check reads the same line).
+        val bad = count("crash") + count("ended") + count("freeze")
+        val libraryFailed = count("library") { it.contains("failed") }
+        val libraryOk = count("library") { it.startsWith("daily update") && it.contains(" days, ") }
+        line("verdict", when {
+            bad > 0 -> "needs a look ($bad crashes, sudden ends or freezes)"
+            libraryFailed > 0 && libraryOk == 0 -> "library not updating ($libraryFailed failed tries, none worked)"
+            count("error") > 20 -> "needs a look (${count("error")} errors)"
+            else -> "healthy"
+        })
         line("crashes", count("crash"))
         line("ended unexpectedly", count("ended"))
         line("freezes", count("freeze"))
@@ -437,6 +447,13 @@ object Diag {
         line("highlight cut", ui("highlight cut"))
         line("posters failed", entries.filter { it.first == "ui" && it.second.contains("posters failed") }.sumOf { Regex("^(\\d+)").find(it.second)?.groupValues?.get(1)?.toIntOrNull() ?: 0 })
         line("errors", count("error"))
+        // r16: the Glint pages, in counts.
+        line("lists that could not be loaded", count("error") { it.contains("could not be loaded") || it.contains(" list: ") } + count("server") { it.contains(" failed after ") })
+        line("live channels with no picture", count("play") { it.startsWith("live: no picture") })
+        line("copies that did not play", count("play") { it.contains("copy failed") || it.contains("copy did not play") })
+        line("trailers that did not play", count("trailer"))
+        line("guide addresses failed", count("guide") { it.contains(": failed") || it.contains(": answer ") })
+        line("library updates", "$libraryOk worked, $libraryFailed failed")
         // Slowest opening per screen.
         val opens = entries.filter { it.first == "screen" }.mapNotNull { Regex("^(\\w+) took (\\d+) ms to open").find(it.second)?.let { m -> m.groupValues[1] to m.groupValues[2].toInt() } }
         opens.groupBy({ it.first }, { it.second }).toSortedMap().forEach { (name, ms) -> line("slowest open $name", "${ms.max()} ms (${ms.size}x over 0.7 s)") }

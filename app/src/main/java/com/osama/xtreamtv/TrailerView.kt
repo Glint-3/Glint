@@ -162,6 +162,8 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun fail(reason: String) {
+        // In the problem report (r16): the reason only, never the title or the address.
+        Diag.log("trailer", "did not play: ${reason.take(80)}")
         val l = listener
         stop()
         l?.onFailed(reason)

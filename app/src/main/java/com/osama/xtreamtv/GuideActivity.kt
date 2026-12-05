@@ -99,6 +99,11 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
             val item = itemOf(ch)
             GuideGridView.Row(ch.guideId, item?.num, ch.name, item?.image)
         }
+        // In the problem report (r16): how much of this list has a guide at all (numbers only).
+        val shown = channels.map { it.guideId }
+        Thread({
+            runCatching { val on = GuideStore.get(applicationContext).onNow(); Diag.log("guide", "guide page: ${shown.size} channels, ${shown.count { it in on }} with a programme now") }
+        }, "guide-report").apply { priority = Thread.MIN_PRIORITY }.start()
         grid.focusRowAt(row)
         grid.jumpTo(now())
         grid.post { grid.requestFocus() }
