@@ -157,7 +157,10 @@ object PlaybackTuning {
      * pauses instead of stopping again every second on a slow provider.
      */
     fun filmLoadControl(size: Int, memoryClassMb: Int): LoadControl {
-        val share = if (size == 2) 3 else 5
+        // An eighth (was a fifth): on a 192 MB TV the film then holds 24 MB, not 38, and the app stays under
+        // the 3/4 mark where Android drops the pages behind the player (5 Dec, the TV: 150 MB while playing,
+        // the title page and Home were built again on Back). Large keeps its third: chosen for a weak line.
+        val share = if (size == 2) 3 else 8
         val capMb = (memoryClassMb / share).coerceIn(24, if (size == 2) 96 else 64)
         val (minMs, maxMs) = when (size) { 0 -> 15_000 to 40_000; 2 -> 60_000 to 150_000; else -> 30_000 to 120_000 }
         return DefaultLoadControl.Builder()
