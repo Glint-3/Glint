@@ -218,7 +218,6 @@ class LiveActivity : AppCompatActivity() {
             val built = build(providerCats, all, recent)
             items = all.associateBy { it.id }
             showLoading(false)
-            Diag.ready("Live", "channels", asked)
             Diag.log("lists", "live page: ${all.size} channels in ${built.count { !it.header }} categories")
             cats = built
             catList.adapter?.notifyDataSetChanged()

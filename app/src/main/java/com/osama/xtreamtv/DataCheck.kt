@@ -388,6 +388,12 @@ object DataCheck {
         }
         val xf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.CRASHES")
         if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(crashes, xf, Context.RECEIVER_EXPORTED) else app.registerReceiver(crashes, xf)
+        // Glint test builds only: the problem report's summary block, to the log (counts only).
+        val sum = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) { Diag.summaryForTests() }
+        }
+        val smf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.REPORTSUM")
+        if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(sum, smf, Context.RECEIVER_EXPORTED) else app.registerReceiver(sum, smf)
         // Glint test builds only: does the provider give each copy of a series its episodes, asked several times.
         val eps = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: android.content.Intent) { val name = i.getStringExtra("name") ?: return; Thread({ sampleEpisodes(app, name) }, "data-episodes").start() }

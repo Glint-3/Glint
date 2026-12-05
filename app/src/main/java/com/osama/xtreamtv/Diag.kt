@@ -364,6 +364,22 @@ object Diag {
         }
     }
 
+    /**
+     * Glint test builds: the report's summary block to the log (GlintData "sum ..."), to check its lines
+     * on a build whose files cannot be read. Counts only: the summary holds no titles and no addresses.
+     */
+    fun summaryForTests() {
+        if (!BuildConfig.GLINT_TEST) return
+        io.execute {
+            runCatching {
+                val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
+                android.util.Log.i("GlintData", "sum diagnostics ${if (enabled) "on" else "off"}, ${lines.size} entries")
+                summary(lines, "all entries").lines().filter { it.isNotBlank() }.forEach { android.util.Log.i("GlintData", "sum $it") }
+                android.util.Log.i("GlintData", "sum done")
+            }.onFailure { android.util.Log.w("GlintData", "sum failed ${it.javaClass.simpleName}") }
+        }
+    }
+
     /** Test builds: the report as it would be shared, written to files/debug_report.txt. */
     fun reportForTests() {
         if (!BuildConfig.DEBUG) return
@@ -448,7 +464,8 @@ object Diag {
         line("posters failed", entries.filter { it.first == "ui" && it.second.contains("posters failed") }.sumOf { Regex("^(\\d+)").find(it.second)?.groupValues?.get(1)?.toIntOrNull() ?: 0 })
         line("errors", count("error"))
         // r16: the Glint pages, in counts.
-        line("lists that could not be loaded", count("error") { it.contains("could not be loaded") || it.contains(" list: ") } + count("server") { it.contains(" failed after ") })
+        line("lists that could not be loaded", count("error") { it.contains("could not be loaded") || it.contains(" list: ") })
+        line("provider requests that failed", count("server") { it.contains(" failed after ") })
         line("live channels with no picture", count("play") { it.startsWith("live: no picture") })
         line("copies that did not play", count("play") { it.contains("copy failed") || it.contains("copy did not play") })
         line("trailers that did not play", count("trailer"))
