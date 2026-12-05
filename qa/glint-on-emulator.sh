@@ -100,6 +100,10 @@ else
   run_check home python3 scripts/uitest/glint_home_check.py
   run_check movies python3 scripts/uitest/glint_pages_check.py movies
   run_check series python3 scripts/uitest/glint_pages_check.py series
+  # The short walks (r7): Live TV, Search, Settings open, move and come back to Home.
+  run_check live python3 scripts/uitest/glint_more_check.py live
+  run_check search python3 scripts/uitest/glint_more_check.py search
+  run_check settings python3 scripts/uitest/glint_more_check.py settings
   # The data check (fd14): what is wrong in the library, in counts, after the walks have filled it.
   run_check data python3 scripts/uitest/glint_data_check.py
 fi

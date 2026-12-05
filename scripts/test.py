@@ -70,6 +70,12 @@ CHECKS = {
                     ["glint_pages_check.py", "movies"], "3.0 Movies and Series"),
     "series-walk": ("Glint Series page, the same walk as movies-walk (Glint test app; GitHub too)",
                     ["glint_pages_check.py", "series"], "3.0 Movies and Series"),
+    "live-walk":   ("Glint Live TV page on any playlist: opens from the top bar, Down the categories, Right into the channels, Back to Home, no crash (Glint test app; GitHub too)",
+                    ["glint_more_check.py", "live"], "3.0 Live TV"),
+    "search-walk": ("Glint Search on any playlist: opens from the top bar, three letters typed, results arrive, Down into them, Back to Home, no crash (Glint test app; GitHub too)",
+                    ["glint_more_check.py", "search"], "3.0 Search"),
+    "settings-walk": ("Glint Settings: opens from the top bar, Down the list with the highlight in sight, Back to Home, no crash; OK is never pressed inside (Glint test app; GitHub too)",
+                    ["glint_more_check.py", "settings"], "3.0 Settings"),
     "perf":        ("Glint speed and smoothness: cold start, Movies and Series first rows, page switch, 20 rows down and along a row frame by frame, memory (Glint test app; GitHub uses the big playlist)",
                     ["glint_perf_check.py"], "3.0 motion"),
     "speed":       ("Glint Home: shown whole after a cold start, and the hero's change of title, against the targets (Glint test app)",
@@ -98,7 +104,9 @@ LEVELS = {
     # The 2.x "player" level is retired on glint; this is the Glint player (3.0 Player step).
     "glint-player": ["player-glint"],
     # The same three walks GitHub runs after each push to glint (there on the big made-up playlist).
-    "pages":  ["home-glint", "movies-walk", "series-walk"],
+    "pages":  ["home-glint", "movies-walk", "series-walk", "live-walk", "search-walk", "settings-walk"],
+    # The three short walks alone: Live TV, Search, Settings.
+    "more":   ["live-walk", "search-walk", "settings-walk"],
     "perf":   ["perf"],
     # Foundations: the name rules, as a unit test on this computer (no device).
     "golden": ["golden", "golden-categories", "golden-channels", "moving"],
@@ -106,7 +114,7 @@ LEVELS = {
     "data":   ["data"],
 }
 MINUTES = {"quick": "3-4", "push": "about 16", "player": "about 8", "look": "about 15", "home": "about 6", "movies": "about 5", "title": "about 5", "glint-player": "about 5",
-           "pages": "about 20", "perf": "about 8", "golden": "about 1", "data": "about 2"}
+           "pages": "about 26", "more": "about 6", "perf": "about 8", "golden": "about 1", "data": "about 2"}
 
 
 def version():
