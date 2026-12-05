@@ -30,6 +30,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
         super.onCreate()
         context = this
         startedAt = android.os.SystemClock.uptimeMillis()
+        MainSampler.atLaunch()
         // A look changed in Settings: each page made before it is drawn again as it comes back (Home has its own check).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val made = java.util.WeakHashMap<android.app.Activity, Int>()

@@ -429,6 +429,8 @@ class PlaylistsActivity : AppCompatActivity() {
                 // Once the start screen is on the TV: Home is built behind it and replaces it when ready
                 // (after a cold start, a moment later, so the drawing (about 2.2 s) is done by then:
                 // Home takes over a second to build, and the drawing keeps going meanwhile).
+                // Tried 5 Dec on the TV: Home's first posters fetched during this wait came 0.7 s
+                // sooner, but the hero's picture and logo came later and Home was not whole sooner.
                 decor.postDelayed({
                     startActivity(alone(libraryFirst(resumeKey) ?: Intent(this@PlaylistsActivity, HomeActivity::class.java).putExtra(WatchNext.EXTRA_RESUME_KEY, resumeKey).putExtra(HomeActivity.EXTRA_SPLASH, true)))
                     finish()

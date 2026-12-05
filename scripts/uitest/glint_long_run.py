@@ -184,9 +184,25 @@ def one_round():
     mb, parts, pages = memory()
     rounds.append({"at_min": round((time.time() - began) / 60, 1), "memory_mb": mb, "parts": parts, "pages": pages, "movies_ms": ms, "storage_mb": storage()})
     r = rounds[-1]
+    save_so_far()
     print("   round %d at %s min: memory %s MB (%s), pages %s, Movies %s ms, storage %s MB" % (
         len(rounds), r["at_min"], mb, ", ".join("%s %s" % kv for kv in parts.items()), pages, ms, r["storage_mb"]), flush=True)
     return None
+
+
+def save_so_far():
+    """Every round is kept as it ends (5 Dec: a run stopped after two hours had kept nothing)."""
+    json.dump({"rounds": rounds, "notes": notes, "warnings": warns, "failures": fails, "running": True},
+              open(os.path.join(OUT, "long.json"), "w", encoding="utf-8"), indent=1)
+
+
+def answering():
+    """The device still answers (5 Dec: the emulator froze and the run waited on it for good)."""
+    for _ in range(3):
+        if "ok" in adb("shell", "echo", "ok", timeout=20):
+            return True
+        time.sleep(10)
+    return False
 
 
 def median(rows, key):
@@ -213,6 +229,9 @@ def main():
     lost = 0
     while time.time() - began < MINUTES * 60:
         why = one_round()
+        if not answering():
+            fails.append("the device stopped answering after %d rounds (%d minutes)" % (len(rounds), (time.time() - began) / 60))
+            break
         if crashed():
             fails.append("the app crashed: %s" % crashed()[0][:150])
             break

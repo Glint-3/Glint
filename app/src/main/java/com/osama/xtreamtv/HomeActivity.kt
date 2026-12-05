@@ -880,6 +880,9 @@ class HomeActivity : AppCompatActivity() {
     private var coverLeaving = false
     private var postersAt = -1L
     private var heroAt = -1L
+    private var heroLogoAt = -1L
+    private var heroPictureAt = -1L
+    private var heroFirstAt = -1L
     private var firstFrameAt = -1L
     private val coverShownAt = android.os.SystemClock.uptimeMillis()
 
@@ -899,6 +902,8 @@ class HomeActivity : AppCompatActivity() {
         // No spare cards are built behind the start screen (0.4 s of a start went to them): they
         // wait until Home is shown (see handOff).
         ItemAdapter.quietUntil = Long.MAX_VALUE
+        // Home stays drawn under the cover. Tried 5 Dec on the TV (not drawn until the hand-off): no faster
+        // (3.25-3.75 s against 2.9-4.1 s), and the word's glide stalled up to 0.5 s while Home was drawn the first time.
         view.postDelayed(::checkLoaded, 300)
     }
 
@@ -1118,6 +1123,9 @@ class HomeActivity : AppCompatActivity() {
         val postersIn = allIn && still
         val heroIn = hero.current != null && (hero.settled || waited > 3_500)
         if (hero.current != null && hero.settled && heroAt < 0) heroAt = waited
+        if (hero.logoIn && heroLogoAt < 0) heroLogoAt = waited
+        if (hero.pictureIn && heroPictureAt < 0) heroPictureAt = waited
+        if (hero.current != null && heroFirstAt < 0) heroFirstAt = waited
         // No internet: the pictures can't come, so Home shows at once with what is saved (and says so).
         val offline = !Net.online(this)
         // The first time: the lists, then every row loader finished (rows arriving one after another
@@ -1136,13 +1144,14 @@ class HomeActivity : AppCompatActivity() {
             firstTimeMark?.invoke("HOME", "done", null)
             cover = null
             val why = when { offline -> "no internet"; postersIn && heroIn -> "all in"; else -> "time limit (rows ${if (allBuilt) "built" else "not built"}, posters ${if (allIn) "in" else "not in"}, ${if (still) "still" else "changing"}, hero ${if (heroIn) "in" else "not in"})" }
+            MainSampler.startDone = true
             Diag.log("start", "Home shown after ${waited} ms: $why (posters at $postersAt, hero at $heroAt, first frame at $firstFrameAt)")
             // Home is whole: the Movies and Series pages are made ready behind it (CatalogActivity.warm).
             if (!offline) CatalogActivity.warm(this, api)
             // After the start screen's hand-off to Home (1.2 s), what waited for Home is shown.
             window.decorView.postDelayed(::homeIsShown, 1500)
             if (glide == null) glide = FocusGlide(this)
-            android.util.Log.i("GlintSpeed", "home ${waited} $why (first posters $postersAt, hero $heroAt, rows built $builtAt, last row change ${lastRowChangeAt - coverShownAt}, first frame $firstFrameAt)")
+            android.util.Log.i("GlintSpeed", "home ${waited} $why (first posters $postersAt, hero $heroAt [title $heroFirstAt logo $heroLogoAt picture $heroPictureAt], rows built $builtAt, last row change ${lastRowChangeAt - coverShownAt}, first frame $firstFrameAt; ${CardCost.line()})")
             StartSpeed.mark("home shown whole (lists in memory: ${ContentType.values().filter { Session.streamCache.containsKey("${it.name}:__all__") }.joinToString(",") { it.name.lowercase() }.ifEmpty { "none" }})")
             // The logo hand-off (approved 2026-11-15, 1.2 s): the Glint word shrinks and glides to
             // Home's mark at the top left while the dark lifts and Home settles from very slightly

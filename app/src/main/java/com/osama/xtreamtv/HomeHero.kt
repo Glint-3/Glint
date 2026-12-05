@@ -164,6 +164,9 @@ class HomeHero(
 
     /** The hero shows its title complete: picture and logo in, or nothing more to wait for. */
     val settled: Boolean get() = shown != null && logoSettled && pictureSettled
+    /** Test builds' speed line: which half of [settled] is in. */
+    val logoIn: Boolean get() = shown != null && logoSettled
+    val pictureIn: Boolean get() = shown != null && pictureSettled
 
     /** The languages chip of the title shown ("English · Arabic dubbed"), once its copies are known. */
     private var languages: String? = null

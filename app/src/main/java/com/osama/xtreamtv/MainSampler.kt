@@ -13,19 +13,40 @@ import androidx.appcompat.app.AppCompatActivity
  */
 object MainSampler {
 
+    /**
+     * Test builds (5 Dec, Home start on the TV): with `setprop debug.glint.startsample 1`, the screen's thread is
+     * sampled from the app's first moment for 9 s (a broadcast reaches a busy start too late).
+     */
+    /** Home is shown: the start's sampling ends there (only the wait is counted). */
+    @Volatile var startDone = false
+
+    fun atLaunch() {
+        if (!BuildConfig.GLINT_TEST) return
+        val on = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.startsample") == "1"
+        }.getOrDefault(false)
+        if (on) sample(android.os.Looper.getMainLooper().thread, "start", android.os.SystemClock.uptimeMillis() + 9_000L)
+    }
+
     fun register(a: AppCompatActivity) {
         val sampler = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (!a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
-                val main = a.mainLooper.thread
-                val until = android.os.SystemClock.uptimeMillis() + i.getIntExtra("seconds", 12) * 1000L
-                val page = a.javaClass.simpleName
+                sample(a.mainLooper.thread, a.javaClass.simpleName, android.os.SystemClock.uptimeMillis() + i.getIntExtra("seconds", 12) * 1000L)
+            }
+        }
+        val filter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SAMPLE")
+        if (android.os.Build.VERSION.SDK_INT >= 33) a.registerReceiver(sampler, filter, Context.RECEIVER_EXPORTED) else a.registerReceiver(sampler, filter)
+        a.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { a.unregisterReceiver(sampler) } })
+    }
+
+    private fun sample(main: Thread, page: String, until: Long) {
                 Thread {
                     val leaf = HashMap<String, Int>()
                     val chain = HashMap<String, Int>()
                     var busy = 0
                     var all = 0
-                    while (android.os.SystemClock.uptimeMillis() < until) {
+                    while (android.os.SystemClock.uptimeMillis() < until && !(page == "start" && startDone)) {
                         val st = main.stackTrace
                         all++
                         if (st.isNotEmpty() && st[0].methodName != "nativePollOnce") {
@@ -43,10 +64,5 @@ object MainSampler {
                     for ((k, v) in chain.entries.sortedByDescending { it.value }.take(16)) android.util.Log.i("GlintSample", "chain $v  $k")
                     for ((k, v) in leaf.entries.sortedByDescending { it.value }.take(16)) android.util.Log.i("GlintSample", "leaf $v  $k")
                 }.start()
-            }
-        }
-        val filter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SAMPLE")
-        if (android.os.Build.VERSION.SDK_INT >= 33) a.registerReceiver(sampler, filter, Context.RECEIVER_EXPORTED) else a.registerReceiver(sampler, filter)
-        a.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { a.unregisterReceiver(sampler) } })
     }
 }

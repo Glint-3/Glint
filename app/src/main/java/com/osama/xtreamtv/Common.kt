@@ -1470,6 +1470,13 @@ class TextAdapter<T>(
     }
 }
 
+/** Test builds (5 Dec, Home start on the TV): main-thread time spent building and filling cards. */
+internal object CardCost {
+    var builds = 0; var buildMs = 0L
+    var fills = 0; var fillMs = 0L; var nameMs = 0L; var pictureMs = 0L
+    fun line() = "cards built $builds in $buildMs ms, filled $fills in $fillMs ms (names $nameMs, pictures $pictureMs)"
+}
+
 /** How a picture is asked for a second time from a server that refused the app ("403"). */
 private const val BROWSER_AGENT = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
@@ -1725,13 +1732,14 @@ class ItemAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         if (BuildConfig.DEBUG) android.util.Log.v("ItemInflate", "new card")
+        val t0 = if (BuildConfig.GLINT_TEST) android.os.SystemClock.uptimeMillis() else 0L
         val view = LayoutInflater.from(parent.context)
             .inflate(layout ?: if (grid) R.layout.item_poster else R.layout.item_channel, parent, false)
         if (grid) {
             view.onFocusChangeListener = scaleOnFocus
             FocusFx.markGrows(view)
         }
-        return VH(view)
+        return VH(view).also { if (BuildConfig.GLINT_TEST) { CardCost.builds++; CardCost.buildMs += android.os.SystemClock.uptimeMillis() - t0 } }
     }
 
     /**
@@ -1752,9 +1760,19 @@ class ItemAdapter(
     private var refreshing = false
 
     override fun onBindViewHolder(holder: VH, position: Int) {
+        if (!BuildConfig.GLINT_TEST) { fill(holder, position); return }
+        val t0 = android.os.SystemClock.uptimeMillis()
+        fill(holder, position)
+        val t1 = android.os.SystemClock.uptimeMillis()
+        CardCost.fills++; CardCost.fillMs += t1 - t0
+    }
+
+    private fun fill(holder: VH, position: Int) {
         val item = items[position]
         // Movies and series: the name without quality and language words (copies are one card).
+        val n0 = if (BuildConfig.GLINT_TEST) android.os.SystemClock.uptimeMillis() else 0L
         holder.title.text = Versions.shownName(item)
+        if (BuildConfig.GLINT_TEST) CardCost.nameMs += android.os.SystemClock.uptimeMillis() - n0
         val badge = holder.ratingBadge
         if (badge != null) {
             // The provider's own ★ rating is no longer shown (1.1E: only real IMDb / Rotten Tomatoes scores).
@@ -1810,7 +1828,9 @@ class ItemAdapter(
             }
         }
         holder.fav?.visibility = if (WorkKeys.favourite(favorites, item)) View.VISIBLE else View.GONE
+        val p0 = if (BuildConfig.GLINT_TEST) android.os.SystemClock.uptimeMillis() else 0L
         loadPoster(holder, item)
+        if (BuildConfig.GLINT_TEST) CardCost.pictureMs += android.os.SystemClock.uptimeMillis() - p0
         prefetchAhead(holder, position)
         holder.itemView.setOnClickListener {
             val p = holder.bindingAdapterPosition
