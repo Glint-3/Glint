@@ -25,11 +25,23 @@ object LogoLight {
 
     fun fix(res: Resources, d: Drawable): Drawable {
         val key = (d as? BitmapDrawable)?.bitmap ?: return d
-        if (light[key] == true) return d
-        done[key]?.get()?.let { return it }
+        synchronized(this) {
+            if (light[key] == true) return d
+            done[key]?.get()?.let { return it }
+        }
+        // (Outside the lock: it is the slow part, and may run off the screen's thread, see [known].)
         val out = runCatching { make(res, d) }.getOrNull()
-        if (out == null) light[key] = true else done[key] = java.lang.ref.WeakReference(out)
+        synchronized(this) { if (out == null) light[key] = true else done[key] = java.lang.ref.WeakReference(out) }
         return out ?: d
+    }
+
+    /**
+     * Whether [fix] already has this logo's answer. The hero works a new logo out off the screen's thread before
+     * showing it (TV, 5 Dec: on the screen's thread it took about 25 ms at each new title, in the middle of the move).
+     */
+    fun known(d: Drawable): Boolean {
+        val key = (d as? BitmapDrawable)?.bitmap ?: return true
+        return synchronized(this) { light[key] == true || done[key]?.get() != null }
     }
 
     private fun make(res: Resources, d: Drawable): Drawable? {

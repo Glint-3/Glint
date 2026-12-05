@@ -40,6 +40,11 @@ START_FILES = [
     "MiniPlayerBar", "KeyboardGuard",
     # Movies and Series are prepared behind Home (CatalogActivity.warm).
     "CatalogActivity",
+    # Added since 18 Nov and used by the start, Home or the catalog pages (5 Dec).
+    "HeroArtView", "HeroFacts", "GlintMotion", "GlintState", "GlintWindow", "ContinueCard", "ContinueRow",
+    "RowLook", "TitleArt", "TitleOpen", "LoadingLight", "LogoLight", "WatchedMarks", "NameFit", "NameStore",
+    "TextRules", "Stores", "HeavyGate", "QuickMenu", "NightComfort", "ArabicLines", "LibraryNote", "TempFiles",
+    "StallWatch", "MediaKeys", "Channels", "FamilyReports", "Problem",
 ]
 
 DECL = re.compile(

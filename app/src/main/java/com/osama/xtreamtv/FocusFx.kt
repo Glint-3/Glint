@@ -368,8 +368,12 @@ private object FocusAudit {
         root.viewTreeObserver.addOnGlobalFocusChangeListener { _, new -> new?.let(::scheduleText) }
     }
 
-    /** Waits for the screen to settle, then looks at everything on it. */
+    /**
+     * Waits for the screen to settle, then looks at everything on it. Only in test builds (owner 5 Dec: the walk over
+     * every word on the page is a developer's check; the family's app keeps the rest of the report, highlight included).
+     */
     private fun scheduleText(new: View) {
+        if (!BuildConfig.DEBUG && !BuildConfig.GLINT_TEST) return
         new.rootView.removeCallbacks(textCheck)
         textRoot = new.rootView
         // 1.5 s still, not 0.5 s: while the remote moves along a row the walk landed between moves and cost frames (TV, 4 Dec).
@@ -500,14 +504,18 @@ private object FocusAudit {
         val screenArea = all.firstOrNull()?.rootView?.let { it.width * it.height } ?: return
         val views = all.filter { it.width * it.height < screenArea * 0.4f }
         val rects = views.map(::rectOf)
+        val slidingSeen = arrayOfNulls<Boolean>(views.size)
+        fun sliding(i: Int) = slidingSeen[i] ?: inSlidingPanel(views[i]).also { slidingSeen[i] = it }
         for (i in views.indices) for (j in i + 1 until views.size) {
             val a = rects[i]
             val b = rects[j]
-            if (a.isEmpty || b.isEmpty || isInside(views[i], views[j]) || isInside(views[j], views[i])) continue
-            // A panel that slides over the rest on purpose (Home's quick drawer, the category list).
-            if (inSlidingPanel(views[i]) != inSlidingPanel(views[j])) continue
+            // The cheap test first: most pairs do not touch at all (the walk up the tree, and the names of the views,
+            // only for pairs that do: on a page of rows it held the screen's thread when the remote paused, TV 5 Dec).
             val o = android.graphics.Rect()
-            if (!o.setIntersect(a, b)) continue
+            if (a.isEmpty || b.isEmpty || !o.setIntersect(a, b)) continue
+            if (isInside(views[i], views[j]) || isInside(views[j], views[i])) continue
+            // A panel that slides over the rest on purpose (Home's quick drawer, the category list).
+            if (sliding(i) != sliding(j)) continue
             val smaller = minOf(a.width() * a.height(), b.width() * b.height())
             if (o.width() * o.height() > smaller * 0.3f) {
                 val names = "${Diag.viewName(views[i])} and ${Diag.viewName(views[j])}"

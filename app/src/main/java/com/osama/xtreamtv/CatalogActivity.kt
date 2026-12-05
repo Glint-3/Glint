@@ -279,7 +279,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
         /** Rows ready below the highlight before the remote gets there. */
         private const val AHEAD = 8
-        private const val REST_MS = 650L
+        // (650 until 5 Dec: at a steady press every 0.8 s the building then met the next move, TV: about 170 ms of the first pass down.)
+        private const val REST_MS = 1000L
 
         /** The categories panel: narrower than the quick menu (names and a count, nothing else; owner, 2026-11-16). */
         private const val PANEL_DP = 310
@@ -2079,7 +2080,15 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         hero.show(content, now = hero.current == null)
         (list.adapter as? ItemAdapter)?.items?.let { all ->
             val at = all.indexOfFirst { it === item }
-            if (at >= 0) hero.prepare(all.subList(at + 1, minOf(all.size, at + 7)).filter { !it.id.startsWith("more:") }, behind = all.getOrNull(at - 1))
+            // The card Down and Up would land on (the same choice as rowKey makes): its big picture is prepared too.
+            val card = list.focusedChild
+            val rowAt = built.indexOf(list)
+            val near = if (card == null || rowAt < 0) emptyList() else listOf(rowAt + 1, rowAt - 1).mapNotNull { built.getOrNull(it) }.mapNotNull { next ->
+                val items = (next.adapter as? ItemAdapter)?.items ?: return@mapNotNull null
+                val best = (0 until next.childCount).map { next.getChildAt(it) }.filter { it.isFocusable }.minByOrNull { kotlin.math.abs(it.left - card.left) } ?: return@mapNotNull null
+                items.getOrNull(next.getChildAdapterPosition(best))?.takeIf { !it.id.startsWith("more:") }
+            }
+            if (at >= 0) hero.prepare(all.subList(at + 1, minOf(all.size, at + 7)).filter { !it.id.startsWith("more:") }, behind = all.getOrNull(at - 1), near = near)
         }
         at = built.indexOf(list)
         // The last row built is under the remote: the next one is needed now.

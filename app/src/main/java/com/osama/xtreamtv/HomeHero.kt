@@ -129,29 +129,30 @@ class HomeHero(
      * into memory and the next two pictures into the disk cache. Only a few at a time, so the
      * posters on screen always load first (2026-11-14: preparing every row at once held them back).
      */
-    fun prepare(items: List<StreamItem>, behind: StreamItem? = null) {
+    fun prepare(items: List<StreamItem>, behind: StreamItem? = null, near: List<StreamItem> = emptyList()) {
         val list = items.filter { it.type != ContentType.LIVE }.distinctBy { "${it.type}:${it.id}" }.take(6)
-        if (list.isEmpty()) return
+        // [near]: the title straight below and the one straight above (owner, 5 Dec): Down or Up finds its big picture ready too.
+        val close = if (!nearOn) emptyList() else near.filter { it.type != ContentType.LIVE }.take(2)
+        if (list.isEmpty() && close.isEmpty()) return
         prepareJob?.cancel()
         prepareJob = activity.lifecycleScope.launch {
             kotlinx.coroutines.delay(250)
             val loader = coil.Coil.imageLoader(activity)
             // The title just left first (going back is then instant too), then the ones ahead.
-            val order = listOfNotNull(behind?.takeIf { it.type != ContentType.LIVE }) + list
+            val order = (close + listOfNotNull(behind?.takeIf { it.type != ContentType.LIVE }) + list).distinctBy { "${it.type}:${it.id}" }
             for ((n, item) in order.withIndex()) {
                 val found = TitleArt.art(activity, item) ?: continue
                 found.logoUrl?.takeIf { logos.get(it) == null }?.let { url ->
                     loader.enqueue(coil.request.ImageRequest.Builder(activity).data(url).size(coil.size.Size.ORIGINAL)
                         .target(onSuccess = { d ->
-                            logos.put(url, d)
                             // The title shown waits for this very logo: in it comes.
-                            shown?.let { c -> if (c.item.id == item.id && c.item.type == item.type && logo.visibility != View.VISIBLE) showLogo(d, c) }
+                            logoIn(url, d) { shown?.let { c -> if (c.item.id == item.id && c.item.type == item.type && logo.visibility != View.VISIBLE) showLogo(d, c) } }
                         }).build())
                 }
                 // The nearest pictures ready in memory, at the hero's own size: moving to them is
                 // then instant and the words and picture fade in together every time (owner,
                 // 2026-11-14: sometimes fast, sometimes slow, from memory or from storage).
-                if (n < 3 && art.width > 0) found.backdropUrl?.takeIf { pictures.get(it) == null }?.let { url ->
+                if (n < 3 + close.size && art.width > 0) found.backdropUrl?.takeIf { pictures.get(it) == null }?.let { url ->
                     loader.enqueue(coil.request.ImageRequest.Builder(activity).data(url).allowRgb565(true)
                         // Kept at the picture's own size (1280 wide from TMDB), not blown up to the
                         // screen's: the same look, less than half the memory for each one.
@@ -185,6 +186,11 @@ class HomeHero(
     private val shade: View = activity.findViewById(R.id.hero_shade)
     private var shadeLayers: android.graphics.drawable.Drawable? = null
     private var shadeFlat: android.graphics.drawable.Drawable? = null
+    // (Above the init below, which paints the shade: set after it, the TV closed at start, build 354.)
+    private var shadeFine = true
+    /** The shade with the deeper fades for bright pictures painted in: index 1 words, 2 bottom, 3 both (0 is [shadeFlat]). */
+    private val shadeDeeper = arrayOfNulls<android.graphics.drawable.Drawable>(4)
+    private var shadeShown = 0
 
     /** Glint test builds: the shade as one picture (the default) or as its three layers, to compare on a TV. */
     fun shadeAsOnePicture(one: Boolean) {
@@ -200,6 +206,13 @@ class HomeHero(
         shade.background?.let { layers ->
             shadeLayers = layers
             paintShade(fine = true)
+            // The three deeper shades painted ahead, one in each idle moment (painted when first needed, each took
+            // about 12 ms in the middle of a picture change: TV, 5 Dec).
+            var next = 1
+            android.os.Looper.myQueue().addIdleHandler {
+                if (newShade && shadeFlat != null && next in 1..3 && shadeDeeper[next] == null) shadeDeeper[next] = paintDeeper(next and 1 != 0, next and 2 != 0)
+                ++next <= 3
+            }
         }
     }
 
@@ -207,13 +220,28 @@ class HomeHero(
     fun shadeEightBit(on: Boolean) = paintShade(fine = !on)
 
     private fun paintShade(fine: Boolean) {
-        run {
-            runCatching {
+        shadeFine = fine
+        shadeDeeper.fill(null)
+        shadeShown = 0
+        shadeFade?.cancel()
+        shadeLayered = null
+        wordsNow = 0f
+        lowNow = 0f
+        paintShadeWith()?.let { shadeFlat = it; shade.background = it }
+    }
+
+    /**
+     * The shade as one small picture shown stretched (one pass on the screen), with the deeper fades for a bright
+     * picture painted in when asked. (They were two more full-screen layers over it: on the TV, 5 Dec, build 352, they
+     * were most of the Series row's late frames.)
+     */
+    private fun paintShadeWith(): android.graphics.drawable.Drawable? {
+        return runCatching {
                 val w = 480
                 val h = 270
                 // Fine steps of colour where the TV has them (in plain 8 bits the merged layers came
                 // out one shade darker than drawn one over another: owner's TV, 2026-11-15).
-                val config = if (fine && android.os.Build.VERSION.SDK_INT >= 26) android.graphics.Bitmap.Config.RGBA_F16 else android.graphics.Bitmap.Config.ARGB_8888
+                val config = if (shadeFine && android.os.Build.VERSION.SDK_INT >= 26) android.graphics.Bitmap.Config.RGBA_F16 else android.graphics.Bitmap.Config.ARGB_8888
                 val flat = android.graphics.Bitmap.createBitmap(w, h, config)
                 // Premium pass pp2 (approved 18 Nov): dark on the left (behind the words) and at the bottom (behind the
                 // rows), the picture bright on the right and at the top right. Painted with exact stops (the three
@@ -228,11 +256,37 @@ class HomeHero(
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
                 paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(c(0.45f), c(0f)), floatArrayOf(0f, 0.2f), android.graphics.Shader.TileMode.CLAMP)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
-                shadeFlat = android.graphics.drawable.BitmapDrawable(activity.resources, flat).apply { isFilterBitmap = true }
-                shade.background = shadeFlat
-            }
-        }
+                android.graphics.drawable.BitmapDrawable(activity.resources, flat).apply { isFilterBitmap = true }
+        }.getOrNull()
     }
+
+    /** The deeper fades for a bright picture (DESIGN.md, Pictures), as the views over the shade drew them. */
+    private val wordsFade = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xB807080B.toInt(), 0x7007080B, 0x00000000))
+    private val lowFade = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x9907080B.toInt(), 0x6607080B, 0x00000000))
+
+    /**
+     * The shade with the deeper fades painted in, so the screen draws one picture, not three. Mixed the way the screen
+     * mixes them (in its own colour steps, not the shade's fine light-true ones: mixed those, 355 came out darker, owner
+     * 5 Dec), so it looks the same as the fades drawn over the shade.
+     */
+    private fun paintDeeper(words: Boolean, low: Boolean): android.graphics.drawable.Drawable? = runCatching {
+        val base = (shadeFlat as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return null
+        val w = base.width
+        val h = base.height
+        val out = if (android.os.Build.VERSION.SDK_INT >= 26 && base.config == android.graphics.Bitmap.Config.RGBA_F16)
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.RGBA_F16, true, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.EXTENDED_SRGB))
+        else android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        canvas.drawBitmap(base, 0f, 0f, null)
+        if (words) { wordsFade.setBounds(0, 0, w, h); wordsFade.alpha = 255; wordsFade.draw(canvas) }
+        if (low) { lowFade.setBounds(0, 0, w, h); lowFade.alpha = 255; lowFade.draw(canvas) }
+        // Kept in the shade's own colour steps: in the screen's steps the TV converted the picture on every frame
+        // (build 360: 9% late frames, not 4.6%).
+        val kept = if (out.config == android.graphics.Bitmap.Config.RGBA_F16 && base.colorSpace != out.colorSpace)
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.RGBA_F16).also { android.graphics.Canvas(it).drawBitmap(out, 0f, 0f, null); out.recycle() }
+        else out
+        android.graphics.drawable.BitmapDrawable(activity.resources, kept).apply { isFilterBitmap = true }
+    }.getOrNull()
     private val reason: TextView = activity.findViewById(R.id.hero_reason)
     private val logo: ImageView = activity.findViewById(R.id.hero_logo)
     private val titleBox: View = activity.findViewById(R.id.hero_title_box)
@@ -426,7 +480,11 @@ class HomeHero(
                 v.animate().cancel()
                 v.alpha = 0f
                 v.translationY = rise
-                v.animate().alpha(1f).translationY(0f).setStartDelay(i * WORDS_STEP_MS).setDuration(WORDS_IN_MS).setInterpolator(ARRIVE).withLayer().start()
+                val a = v.animate().alpha(1f).translationY(0f).setStartDelay(i * WORDS_STEP_MS).setDuration(WORDS_IN_MS).setInterpolator(ARRIVE)
+                // No layer of its own for each word group (5 Dec): making the layers held the screen's thread at every
+                // title change (TV: 4.3% late frames without them, 5.5% with), and the words fade the same without.
+                if (wordLayer) a.withLayer()
+                a.start()
             }
         }
     }
@@ -694,8 +752,7 @@ class HomeHero(
                         size(coil.size.Size.ORIGINAL)
                         listener(
                             onSuccess = { _, r ->
-                                logos.put(url, r.drawable)
-                                showLogo(r.drawable, c)
+                                logoIn(url, r.drawable) { showLogo(r.drawable, c) }
                             },
                             onError = { _, _ -> if (shown === c) { titleBox.visibility = View.VISIBLE; logoSettled = true } },
                         )
@@ -712,6 +769,17 @@ class HomeHero(
     /** From the picture shown now to [next], with the one soft fade, and to [alpha]. */
     private var dipper: android.animation.ValueAnimator? = null
 
+    /** Test builds only: `adb shell setprop debug.glint.<name> 1` turns one hero effect off, to measure what it costs (5 Dec). */
+    private fun testOff(name: String): Boolean = BuildConfig.GLINT_TEST && runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.$name") == "1"
+    }.getOrDefault(false)
+    private val noBright = testOff("nobright")
+    private val wordLayer = testOff("wordlayer")
+    // Off unless a test turns it on: on the TV (5 Dec, build 368, twice each way) it made the picture late 1 time in 40
+    // instead of 6, but the first pass down a page had 16% late frames instead of 10% (its loading met the rows being built).
+    private val nearOn = testOff("near")
+    private val noCrossfade = testOff("nocrossfade")
+
     private fun fadeTo(next: android.graphics.drawable.Drawable?, alpha: Float, ms: Int = FADE_MS) {
         // Every picture lies under the shade, by whichever way it came in. (A picture held until
         // its words were ready came in without it and lit the whole page: owner, 2026-11-17.)
@@ -719,12 +787,15 @@ class HomeHero(
         val from = art.drawable
         art.dispose()
         dipper?.cancel(); dipper = null
+        dipWaiting = false; shadeAtDip = -1
+        if (noCrossfade) { art.setImageDrawable(next); fadeAlpha(alpha); return }
         if (dip && from != null && next != null && ms == FADE_MS) {
             // (2) One picture at a time: the old one dims to the page, then the new one comes up from it. Drawn with the
             // picture's own strength (no layer), so the screen never holds two full pictures at once.
             val old = from.mutate()
             val new = next.mutate()
-            dipper = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            dipWaiting = true
+            dipper =android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = ms.toLong()
                 interpolator = android.view.animation.LinearInterpolator()
                 var swapped = false
@@ -732,13 +803,13 @@ class HomeHero(
                     val t = a.animatedValue as Float
                     if (t < 0.5f) old.alpha = (255 * (1f - 2f * t)).toInt()
                     else {
-                        if (!swapped) { swapped = true; new.alpha = 0; art.setImageDrawable(new) }
+                        if (!swapped) { swapped = true; new.alpha = 0; art.setImageDrawable(new); shadeAtMiddle() }
                         new.alpha = (255 * (2f * t - 1f)).toInt().coerceIn(0, 255)
                     }
                     art.invalidate()
                 }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(a: android.animation.Animator) { new.alpha = 255; old.alpha = 255; if (!swapped) art.setImageDrawable(new) }   // also on cancel: a kept picture never stays dim
+                    override fun onAnimationEnd(a: android.animation.Animator) { new.alpha = 255; old.alpha = 255; dipWaiting = false; if (!swapped) art.setImageDrawable(new) }   // also on cancel: a kept picture never stays dim
                 })
                 start()
             }
@@ -748,6 +819,10 @@ class HomeHero(
         val drawn = if (from != null && next != null) coil.drawable.CrossfadeDrawable(from, next, coil.size.Scale.FILL, ms) else next
         art.setImageDrawable(drawn)
         (drawn as? android.graphics.drawable.Animatable)?.start()
+        // Once the fade is over the new picture is shown on its own, as itself: [HeroArtView] then knows the screen is
+        // covered. Only between two pictures of one size: the fade is drawn at the larger of the two, so a blurred
+        // poster's fade leaves the picture a touch larger than it is alone, and swapping then would move it.
+        if (drawn !== next && next != null && from != null && from.intrinsicWidth == next.intrinsicWidth && from.intrinsicHeight == next.intrinsicHeight) art.postDelayed({ if (art.drawable === drawn) art.setImageDrawable(next) }, ms + 100L)
         fadeAlpha(alpha)
     }
 
@@ -763,34 +838,6 @@ class HomeHero(
     }
 
     private var artRequest: coil.request.Disposable? = null
-
-    /**
-     * A deeper dark fade behind the words, shown only when the picture is bright where they sit
-     * (DESIGN.md, Pictures): the story stays readable on a bright scene.
-     */
-    private val boost: View = View(activity).also { b ->
-        b.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0xB807080B.toInt(), 0x7007080B, 0x00000000),
-        )
-        b.alpha = 0f
-        b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        (shade.parent as ViewGroup).let { p -> p.addView(b, p.indexOfChild(shade) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
-    }
-
-    /**
-     * A deeper dark fade at the bottom, behind the first row, shown only when the picture is bright there (the
-     * lighter bottom fade, owner 28 Nov: the picture shows softly behind the first row; its title stays readable).
-     */
-    private val boostLow: View = View(activity).also { b ->
-        b.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-            intArrayOf(0x9907080B.toInt(), 0x6607080B, 0x00000000),
-        )
-        b.alpha = 0f
-        b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        (shade.parent as ViewGroup).let { p -> p.addView(b, p.indexOfChild(shade) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
-    }
 
     /** How bright [bmp] is in the box (fractions of its width and height), 0..1; null if unknown. */
     private fun brightIn(bmp: android.graphics.Bitmap, x0: Double, x1: Double, y0: Double, y1: Double): Float? {
@@ -808,11 +855,16 @@ class HomeHero(
     }
 
     private var brightJob: Job? = null
+    /** Each picture's brightness, by the picture itself (forgotten with it when memory lets it go). */
+    private val brightSeen = java.util.WeakHashMap<android.graphics.Bitmap, Pair<Float, Float>>()
 
     private fun fitShade(d: android.graphics.drawable.Drawable?, sharp: Boolean) {
         brightJob?.cancel()
         val bmp = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
         if (bmp == null || !sharp) { showBoosts(0f, 0f); return }
+        // A picture already measured (the same picture comes back from memory when the remote goes back along a row):
+        // its answer at once, without copying it back from the graphics chip again.
+        brightSeen[bmp]?.let { (w, l) -> showBoosts(w, l); return }
         // A picture kept on the graphics chip cannot be read pixel by pixel (on the TV every hero picture is one, so
         // the rule never acted): a small software copy is made off the screen's thread, and read there.
         brightJob = activity.lifecycleScope.launch {
@@ -825,16 +877,127 @@ class HomeHero(
                     (brightIn(small, 0.0, 0.5, 0.0, 0.7) ?: 0f) to (brightIn(small, 0.0, 1.0, 0.62, 0.95) ?: 0f)
                 }.getOrDefault(0f to 0f)
             }
+            brightSeen[bmp] = words to low
             showBoosts(words, low)
         }
     }
 
+    /**
+     * A deeper dark fade behind the words, shown only when the picture is bright where they sit
+     * (DESIGN.md, Pictures): the story stays readable on a bright scene.
+     */
+    private val boost: View by lazy { boostView(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xB807080B.toInt(), 0x7007080B, 0x00000000)) }
+
+    /**
+     * A deeper dark fade at the bottom, behind the first row, shown only when the picture is bright there (the
+     * lighter bottom fade, owner 28 Nov: the picture shows softly behind the first row; its title stays readable).
+     */
+    private val boostLow: View by lazy { boostView(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x9907080B.toInt(), 0x6607080B, 0x00000000)) }
+
+    private fun boostView(o: android.graphics.drawable.GradientDrawable.Orientation, colors: IntArray): View = View(activity).also { b ->
+        b.background = android.graphics.drawable.GradientDrawable(o, colors)
+        b.alpha = 0f
+        b.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        (shade.parent as ViewGroup).let { p -> p.addView(b, p.indexOfChild(shade) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+    }
+
+    /** The deeper fades painted into the shade's own picture, changed at the middle of a picture change (5 Dec: the TV's
+     *  Series row went from 4.3% late frames to 0.4%, the look the same). Test builds: `setprop debug.glint.oldshade 1`
+     *  brings back the two layers over the shade, to compare. */
+    private val newShade = !testOff("oldshade")
+
+    /** The shade asked for while a picture change is under way (-1: none), put in at the change's middle. */
+    private var shadeAtDip = -1
+    /** A picture change is under way and its old picture has not yet gone. */
+    private var dipWaiting = false
+
+    /** The middle of a picture change, no picture showing: the shade that was asked for, at once. */
+    private fun shadeAtMiddle() {
+        dipWaiting = false
+        val want = shadeAtDip
+        shadeAtDip = -1
+        if (want < 0 || want == shadeShown) return
+        val flat = shadeFlat ?: return
+        val to = (if (want == 0) flat else shadeDeeper[want] ?: paintDeeper(want and 1 != 0, want and 2 != 0)?.also { shadeDeeper[want] = it }) ?: return
+        shadeFade?.cancel()
+        shadeShown = want
+        wordsNow = if (want and 1 != 0) 1f else 0f
+        lowNow = if (want and 2 != 0) 1f else 0f
+        shadeLayered = null
+        shade.background = to
+    }
+    private val shadeSnap = testOff("shadesnap")
+
     private fun showBoosts(words: Float, low: Float) {
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintHero", "brightness words=%.2f low=%.2f".format(words, low))
-        boost.animate().cancel(); boostLow.animate().cancel()
-        boost.animate().alpha(if (words > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
-        boostLow.animate().alpha(if (low > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
+        if (!newShade) {
+            boost.animate().cancel(); boostLow.animate().cancel()
+            if (noBright) { boost.alpha = 0f; boostLow.alpha = 0f; return }
+            boost.animate().alpha(if (words > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
+            boostLow.animate().alpha(if (low > 0.42f) 1f else 0f).setDuration(FADE_MS.toLong()).start()
+            return
+        }
+        // A deeper dark fade behind the words and/or behind the first row, only when the picture is bright there
+        // (DESIGN.md, Pictures; the lighter bottom fade, owner 28 Nov): painted into the shade's own picture.
+        val want = if (noBright) 0 else (if (words > 0.42f) 1 else 0) + (if (low > 0.42f) 2 else 0)
+        shadeAtDip = -1
+        if (want == shadeShown) return
+        val flat = shadeFlat ?: return
+        // The picture is changing and the old one is still on its way out: the shade changes at the instant no
+        // picture shows (the middle of the change), with no fade of its own. (The shade's own fade, three whole-screen
+        // layers during the picture change, was the Series row's late frames: TV, 5 Dec, 4.3% with it, 0.5% without.)
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintHero", "shade to $want: ${if (dipWaiting) "at the middle" else "late, with its fade"}")
+        if (dipWaiting && !shadeSnap) { shadeAtDip = want; return }
+        shadeShown = want
+        // While it changes: the shade and the two fades as layers, each fade's strength moving as the old views' did
+        // (355 crossed two whole pictures, and the screen went lighter for a moment between them: owner 5 Dec).
+        val wordsTo = if (want and 1 != 0) 1f else 0f
+        val lowTo = if (want and 2 != 0) 1f else 0f
+        val wordsFrom = wordsNow
+        val lowFrom = lowNow
+        shadeFade?.cancel()
+        if (shadeSnap) {
+            // Test: no fade, to learn what the fade itself costs on the TV.
+            wordsNow = wordsTo; lowNow = lowTo; shadeLayered = null
+            shade.background = if (want == 0) flat else shadeDeeper[want] ?: paintDeeper(want and 1 != 0, want and 2 != 0)?.also { shadeDeeper[want] = it } ?: return
+            return
+        }
+        val layers = (shade.background as? android.graphics.drawable.LayerDrawable)?.takeIf { it === shadeLayered }
+            ?: android.graphics.drawable.LayerDrawable(arrayOf(flat, lowLayer, wordsLayer)).also { shadeLayered = it; shade.background = it }
+        fun show() {
+            wordsLayer.alpha = (wordsNow * 255).toInt()
+            lowLayer.alpha = (lowNow * 255).toInt()
+            layers.invalidateSelf()
+        }
+        show()
+        var cancelled = false
+        shadeFade = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = FADE_MS.toLong()
+            addUpdateListener { a ->
+                val t = a.animatedValue as Float
+                wordsNow = wordsFrom + (wordsTo - wordsFrom) * t
+                lowNow = lowFrom + (lowTo - lowFrom) * t
+                show()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    if (cancelled || shade.background !== layers) return
+                    // Settled: one picture again, the fades painted into it.
+                    shadeLayered = null
+                    shade.background = if (want == 0) flat else shadeDeeper[want] ?: paintDeeper(want and 1 != 0, want and 2 != 0)?.also { shadeDeeper[want] = it } ?: return
+                }
+            })
+            start()
+        }
     }
+
+    private var shadeFade: android.animation.ValueAnimator? = null
+    private var shadeLayered: android.graphics.drawable.LayerDrawable? = null
+    private var wordsNow = 0f
+    private var lowNow = 0f
+    private val wordsLayer = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xB807080B.toInt(), 0x7007080B, 0x00000000))
+    private val lowLayer = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x9907080B.toInt(), 0x6607080B, 0x00000000))
 
     /** The title whose picture is shown or on its way (it moves ahead of [shown], the words). */
     private var pictureFor: Content? = null
@@ -921,6 +1084,16 @@ class HomeHero(
         if (small) posterRequest = running else artRequest = running
     }
 
+    /** A logo just loaded: kept, its light-or-dark answer worked out off the screen's thread ([LogoLight.known]), then [then]. */
+    private fun logoIn(url: String, d: android.graphics.drawable.Drawable, then: () -> Unit) {
+        logos.put(url, d)
+        if (LogoLight.known(d)) { then(); return }
+        activity.lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LogoLight.fix(activity.resources, d) }
+            then()
+        }
+    }
+
     /** The title's logo in place of its name; faded in when the words are already showing. */
     private fun showLogo(d: android.graphics.drawable.Drawable, c: Content) {
         if (shown !== c) return
@@ -985,17 +1158,25 @@ class HomeHero(
         }
     }
 
+    /** The facts line's words, kept for the next title: a new one each time cost the screen's thread on every move (TV, 5 Dec). */
+    private val spareWords = ArrayList<TextView>()
+    private val wordFace by lazy { androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular) }
+
     private fun showChips(item: StreamItem, saved: RatingsDb.Saved?) {
+        (chips.getChildAt(0) as? LinearLayout)?.let { old ->
+            for (i in 0 until old.childCount) (old.getChildAt(i) as? TextView)?.takeIf { it.getTag(R.id.hero_chips) == true }?.let(spareWords::add)
+            old.removeAllViews()
+        }
         chips.removeAllViews()
         if (item.type == ContentType.LIVE) {
             chips.addView(Glint.chip(activity, "Live TV", bright = true), ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
             return
         }
         val label = activity.resources.getDimension(R.dimen.g_text_label)
-        fun word(s: String, color: Int = 0xFFC9CFDB.toInt(), size: Float = label * 1.1f) = TextView(activity).apply {
+        fun word(s: String, color: Int = 0xFFC9CFDB.toInt(), size: Float = label * 1.1f) = (spareWords.removeLastOrNull() ?: TextView(activity).apply { setTag(R.id.hero_chips, true) }).apply {
             text = s
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
-            typeface = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.glint_sans_regular)
+            typeface = wordFace
             includeFontPadding = false
             maxLines = 1
             setTextColor(color)
