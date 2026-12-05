@@ -539,12 +539,19 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             r.isLenient = true
             if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) return null
             val out = ArrayList<StreamItem>(8192)
+            val one = HashMap<String, String>()
+            fun same(t: String?): String? = if (t == null) null else one.getOrPut(t) { t }
+            val lists = HashMap<List<String>, List<String>>()
             val began = android.os.SystemClock.uptimeMillis()
             r.beginArray()
             while (r.hasNext()) {
                 if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); continue }
                 val o = readObject(r, LIST_KEYS)
-                parseItem(type, o)?.let { out.add(it) }
+                // Shared texts here too (5 Dec), so a list fresh from the provider is as light as its saved copy.
+                parseItem(type, o)?.let { i ->
+                    out.add(i.copy(categoryId = same(i.categoryId), ext = same(i.ext), rating = same(i.rating), genre = same(i.genre), year = same(i.year),
+                        categoryIds = i.categoryIds.map { same(it) ?: it }.let { l -> lists.getOrPut(l) { l } }))
+                }
                 if (out.size % 500 == 0) listProgress?.invoke(actionOf(type), "read", out.size.toLong(), (counted.at.toFloat() / length).coerceIn(0f, 1f))
             }
             r.endArray()
