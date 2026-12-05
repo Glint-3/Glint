@@ -1830,6 +1830,9 @@ class HomeActivity : AppCompatActivity() {
         if (::hero.isInitialized && heroRow == R.id.row_continue && hero.current?.let { h -> watching.none { it.id == h.id } } == true) {
             hero.forget()
             window.decorView.post { showHero(entries.firstOrNull()) }
+        } else if (::hero.isInitialized && heroRow == R.id.row_continue) {
+            // Still there, watched further: the hero's time left follows the card's.
+            hero.current?.let { h -> watching.firstOrNull { it.id == h.id && it.type == h.type } }?.let(hero::refreshResume)
         }
         val channels = prefs.favorites(ContentType.LIVE)
         channelsAdapter.favorites = emptySet()

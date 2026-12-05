@@ -675,6 +675,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             if (isDestroyed || fresh.isEmpty() || fresh == a.items) return@launch
             list.forEach { entries[it.key] = it }
             a.submit(fresh)
+            // The hero on one of these titles: its time left follows the card's (as on Home).
+            if (::hero.isInitialized) hero.current?.let { h -> fresh.firstOrNull { it.id == h.id && it.type == h.type } }?.let(hero::refreshResume)
         }
     }
     private val reasons = HashMap<RecyclerView, String>()

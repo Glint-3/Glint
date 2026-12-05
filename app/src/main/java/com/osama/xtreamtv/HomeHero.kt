@@ -462,6 +462,20 @@ class HomeHero(
 
     val current: StreamItem? get() = shown?.item
 
+    /**
+     * The title shown was just watched further (back on the page after the player): its resume line and bar
+     * take the card's new time left and end time (TV 5 Dec: "20 min left" above a card saying 16).
+     */
+    fun refreshResume(fresh: StreamItem) {
+        // Only a title already drawn, and [shown] is kept as it is: the picture and logo on their way check
+        // they are still for that very Content (TV 5 Dec, build 350: replacing it left the hero empty).
+        val c = shown ?: return
+        if (c.item.id != fresh.id || c.item.type != fresh.type || waiting != null || pendingFill != null) return
+        // The main button's words as Home words them for a title being watched ("Resume  ·  16 min left").
+        if (c.mainLabel.startsWith("Resume")) main.text = fresh.note?.takeIf { it.isNotBlank() }?.let { "Resume  ·  $it" } ?: "Resume"
+        showResume(fresh)
+    }
+
     /** False on a title's page: its scores are written in words above the chips (approved 18 Nov). */
     var scoreChips = true
     /** The scores a row brought with the title itself (Top 10, not in the playlist): the ones its page shows. */
