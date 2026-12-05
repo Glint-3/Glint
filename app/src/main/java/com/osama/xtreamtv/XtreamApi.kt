@@ -475,14 +475,19 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
                 return String(b, 0, len, Charsets.UTF_8)
             }
             val out = ArrayList<StreamItem>(n)
+            // Memory (5 Dec): 38,000 titles repeat the same few hundred category numbers, file kinds,
+            // ratings, years and genre lines. Each is kept once and shared, not once per title.
+            val one = HashMap<String, String>()
+            fun same(s: String?): String? = if (s == null) null else one.getOrPut(s) { s }
+            val lists = HashMap<List<String>, List<String>>()
             repeat(n) {
                 val id = str() ?: ""
                 val name = str() ?: ""
-                val image = str(); val categoryId = str(); val ext = str(); val num = str(); val rating = str()
+                val image = str(); val categoryId = same(str()); val ext = same(str()); val num = str(); val rating = same(str())
                 val archiveDays = d.readInt()
                 val added = d.readLong()
-                val cats = List(d.readInt()) { str() ?: "" }
-                val genre = str(); val year = str(); val plot = str(); val tmdb = str()
+                val cats = List(d.readInt()) { same(str()) ?: "" }.let { l -> lists.getOrPut(l) { l } }
+                val genre = same(str()); val year = same(str()); val plot = str(); val tmdb = str()
                 out.add(StreamItem(type, id, name, image, categoryId, ext, num, rating, archiveDays = archiveDays, added = added,
                     categoryIds = cats, genre = genre, year = year, plot = plot, tmdb = tmdb))
             }

@@ -140,6 +140,10 @@ class XtreamApp : Application(), ImageLoaderFactory {
                     Session.streamCache.clear()
                     CatalogActivity.releaseRows()
                     TextRules.clearCache()
+                    // 5 Dec (memory picture): Search's prepared tiles and the filter's facts are two of
+                    // the biggest tables kept; both are made again when next asked.
+                    SearchActivity.release()
+                    TitleFilter.release()
                 }
             }
             override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}

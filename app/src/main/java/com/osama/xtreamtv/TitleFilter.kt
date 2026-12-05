@@ -89,6 +89,9 @@ object TitleFilter {
     @Volatile private var factsVersion = -1L
     @Volatile private var factsAt = 0L
 
+    /** The TV is short of memory: the facts go (read again from the library when next asked). */
+    fun release() { synchronized(this) { facts = emptyMap(); factsFor = ""; factsVersion = -1L; factsAt = 0L } }
+
     /** Facts of the active playlist, "TYPE:id" -> fact. Call off the screen's thread. */
     fun facts(context: Context): Map<String, Fact> {
         val pl = Prefs(context).activeId ?: return emptyMap()

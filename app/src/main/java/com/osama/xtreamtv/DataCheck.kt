@@ -388,6 +388,23 @@ object DataCheck {
         }
         val xf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.CRASHES")
         if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(crashes, xf, Context.RECEIVER_EXPORTED) else app.registerReceiver(crashes, xf)
+        // Glint test builds only: what is in the app's memory, written to the app's own outside folder
+        // (files/glint.hprof) to be counted by class on the computer (scripts/heap_count.py). The file
+        // holds everything in memory, names and logins too: it never leaves the computer and is removed after.
+        val heap = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                Thread({
+                    runCatching {
+                        val out = java.io.File(app.getExternalFilesDir(null), "glint.hprof")
+                        out.delete(); System.gc(); Thread.sleep(500); System.gc()
+                        android.os.Debug.dumpHprofData(out.path)
+                        android.util.Log.i("GlintData", "heap done ${out.length() / (1024 * 1024)} MB")
+                    }.onFailure { android.util.Log.w("GlintData", "heap failed ${it.javaClass.simpleName}") }
+                }, "heap-test").start()
+            }
+        }
+        val hpf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.HEAP")
+        if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(heap, hpf, Context.RECEIVER_EXPORTED) else app.registerReceiver(heap, hpf)
         // Glint test builds only: the problem report's summary block, to the log (counts only).
         val sum = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: android.content.Intent) { Diag.summaryForTests() }

@@ -162,7 +162,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             if (i.readInt() != 0x54535431) return null
             fun ints() = IntArray(i.readInt()) { i.readInt() }
             val refOf = HashMap<String, String>()
-            repeat(i.readInt()) { refOf[i.readUTF()] = i.readUTF() }
+            repeat(i.readInt()) { refOf[i.readUTF()] = i.readUTF().intern() }
             val works = HashMap<String, WorkFacts>()
             repeat(i.readInt()) {
                 val ref = i.readUTF()
@@ -265,7 +265,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun tasteRefs(playlist: String): TasteData {
         val refOf = HashMap<String, String>()
         readableDatabase.rawQuery("SELECT type, id, ref FROM titles WHERE pl = ? AND ref IS NOT NULL AND ref NOT LIKE 'local/%' AND (how IS NULL OR how != 'WRONG')", arrayOf(playlist))
-            .use { c -> while (c.moveToNext()) refOf["${c.getString(0)}:${c.getString(1)}"] = c.getString(2) }
+            .use { c -> while (c.moveToNext()) refOf["${c.getString(0)}:${c.getString(1)}"] = c.getString(2).intern() }
         return TasteData(refOf, emptyMap(), emptyMap())
     }
 
@@ -316,7 +316,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         readableDatabase.rawQuery(
             "SELECT t.pl, t.type, t.id, w.name FROM titles t JOIN works w ON w.ref = t.ref " +
                 "WHERE w.name IS NOT NULL AND w.name != '' AND (w.lang IS NULL OR w.lang != 'ar') AND (t.how IS NULL OR t.how != 'WRONG')", null,
-        ).use { c -> while (c.moveToNext()) map["${c.getString(0)}:${c.getString(1)}:${c.getString(2)}"] = c.getString(3) }
+        ).use { c -> while (c.moveToNext()) map["${c.getString(0)}:${c.getString(1)}:${c.getString(2)}"] = c.getString(3).intern() }
         return map
     }
 
@@ -329,7 +329,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         readableDatabase.rawQuery(
             "SELECT t.pl, t.type, t.id, w.orig FROM titles t JOIN works w ON w.ref = t.ref " +
                 "WHERE w.orig IS NOT NULL AND w.orig != '' AND w.lang IN ('ar', 'tr') AND (t.how IS NULL OR t.how != 'WRONG')", null,
-        ).use { c -> while (c.moveToNext()) map["${c.getString(0)}:${c.getString(1)}:${c.getString(2)}"] = c.getString(3) }
+        ).use { c -> while (c.moveToNext()) map["${c.getString(0)}:${c.getString(1)}:${c.getString(2)}"] = c.getString(3).intern() }
         return map
     }
 
@@ -1615,12 +1615,14 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         val ref = c.getString(5)?.takeIf { !it.startsWith("local/") }
         val shared = ref != null && how != Ratings.How.WRONG && !c.isNull(8)
         return if (!shared) {
-            Ratings.Entry(null, null, c.getLong(4), how, ref)
+            Ratings.Entry(null, null, c.getLong(4), how, ref?.intern())
         } else {
             // The work's own time: one refresh serves every playlist that has this title.
+            // Memory (5 Dec): copies of one work, and one title in two playlists, repeat the same
+            // score, trailer, award and poster texts: kept once and shared (String.intern).
             Ratings.Entry(
-                c.getString(6), if (c.isNull(7)) null else c.getInt(7), if (c.getLong(8) > 0 || c.getLong(4) == 0L) c.getLong(8) else c.getLong(4), how, ref,
-                c.getString(10), c.getInt(11) != 0, c.getInt(9), c.getString(12), c.getInt(13) != 0, c.getString(14), c.getInt(15) != 0,
+                c.getString(6)?.intern(), if (c.isNull(7)) null else c.getInt(7), if (c.getLong(8) > 0 || c.getLong(4) == 0L) c.getLong(8) else c.getLong(4), how, ref?.intern(),
+                c.getString(10)?.intern(), c.getInt(11) != 0, c.getInt(9), c.getString(12)?.intern(), c.getInt(13) != 0, c.getString(14)?.intern(), c.getInt(15) != 0,
             )
         }
     }
@@ -1772,17 +1774,19 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             while (c.moveToNext()) genres.getOrPut(c.getString(0)) { ArrayList() }.add(c.getString(1))
         }
         val norm = HashMap<String, List<String>>()
+        val lists = HashMap<List<String>, List<String>>()
         val map = HashMap<String, TitleFilter.Fact>()
         db.rawQuery(
             "SELECT t.type, t.id, t.ref, w.year, w.minutes, w.imdb, w.rt, w.award FROM titles t JOIN works w ON w.ref = t.ref " +
                 "WHERE t.pl = ? AND (t.how IS NULL OR t.how != 'WRONG')", arrayOf(playlist),
         ).use { c ->
             while (c.moveToNext()) {
-                val ref = c.getString(2)
-                val g = norm.getOrPut(ref) { TitleFilter.normaliseGenres(genres[ref].orEmpty()) }
+                val ref = c.getString(2).intern()
+                // Memory (5 Dec): thousands of works share the same few genre lines: one list for each.
+                val g = norm.getOrPut(ref) { TitleFilter.normaliseGenres(genres[ref].orEmpty()).map { it.intern() }.let { l -> lists.getOrPut(l) { l } } }
                 map["${c.getString(0)}:${c.getString(1)}"] = TitleFilter.Fact(
                     c.getInt(3), c.getInt(4), c.getString(5)?.toFloatOrNull() ?: Float.NaN,
-                    if (c.isNull(6)) -1 else c.getInt(6), c.getString(7)?.takeIf { it.isNotBlank() }, g, ref,
+                    if (c.isNull(6)) -1 else c.getInt(6), c.getString(7)?.takeIf { it.isNotBlank() }?.intern(), g, ref,
                 )
             }
         }

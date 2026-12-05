@@ -60,6 +60,8 @@ class SearchActivity : AppCompatActivity() {
         /** The genre tiles of the last opening, kept while the lists stay the same (the next opening draws at once). */
         private var kept: List<GenreTile>? = null
         private var keptKey: String? = null
+        /** The TV is short of memory: the prepared tiles go (made again at the next opening). */
+        fun release() { kept = null; keptKey = null; keptNames = null; keptNamesKey = null }
 
         /**
          * Made on Home, quietly, after Movies, Series and Live TV are ready (owner, 27 Nov: the genre tiles took
