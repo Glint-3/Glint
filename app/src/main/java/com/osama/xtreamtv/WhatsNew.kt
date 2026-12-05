@@ -67,7 +67,7 @@ object WhatsNew {
         }
         val accent = a.themeColor(R.attr.appAccent)
         box.addView(TextView(a).apply {
-            text = (if (all) "ALL CHANGES" else "UPDATED") + "  ·  " + BuildConfig.VERSION_NAME.uppercase()
+            text = (if (all) "ALL CHANGES" else "UPDATED") + "  ·  " + Glint.version.uppercase()
             letterSpacing = 0.14f
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(accent)
             typeface = ResourcesCompat.getFont(a, R.font.glint_sans_regular)

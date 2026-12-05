@@ -132,7 +132,7 @@ class HomeActivity : AppCompatActivity() {
         expiryWarning = findViewById(R.id.expiry_warning)
         clock = findViewById(R.id.clock)
         ProviderNote.follow(this)
-        findViewById<TextView>(R.id.version).text = "Version ${BuildConfig.VERSION_NAME}"
+        findViewById<TextView>(R.id.version).text = "Version ${Glint.version}"
 
         val tiles = mapOf(
             R.id.tile_live to ContentType.LIVE,

@@ -256,7 +256,7 @@ object DiagUi {
         return c
     }
 
-    private val version get() = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+    private val version get() = "Version ${Glint.version}"
 
     // ---- Sharing ----
 

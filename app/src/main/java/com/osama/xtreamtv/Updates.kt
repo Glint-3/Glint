@@ -45,7 +45,7 @@ object Updates {
         .take(max).toList()
 
     /** What people are shown: the version name, never the build number. */
-    private val currentVersion: String get() = BuildConfig.VERSION_NAME
+    private val currentVersion: String get() = Glint.version
 
     /** Checked once per app session automatically; the Home button checks on demand. */
     var checkedThisSession = false

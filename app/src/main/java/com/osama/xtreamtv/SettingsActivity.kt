@@ -1497,7 +1497,7 @@ class SettingsActivity : AppCompatActivity() {
         // The avatar drawings' licence (CC BY 3.0) asks for this line (step 6, 29 Nov).
         add(Open("credits", "Credits", "Pictures and data Glint uses", { null },
             Help("Movie and series details and pictures: TMDB (not endorsed by TMDB). Scores: MDBList. Avatar drawings: game-icons.net by Lorc and Delapouite, CC BY 3.0. Symbols: Glint's own and Microsoft Fluent (MIT).")) { v -> showHelp(drawn["credits"]!!.first); v.requestFocus() })
-        add(Open("updates", "Updates", "Check for updates", { "Glint ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})" },
+        add(Open("updates", "Updates", "Check for updates", { "Glint ${Glint.version}" },
             Help("Looks for a newer Glint and offers to install it.")) { _ -> Updates.checkNow(this@SettingsActivity, lifecycleScope) })
         add(Head(R.drawable.ic_g_wifi, "When something is wrong"))
         add(Open("connection", "Connection check", "Your account, the provider and your internet speed", { if (checking) "Checking…" else if (checkLines.isEmpty()) null else "Done" },

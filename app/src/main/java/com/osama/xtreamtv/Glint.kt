@@ -17,6 +17,9 @@ import androidx.core.widget.TextViewCompat
  */
 object Glint {
 
+    /** The version people see on any screen: "3.0.1", never a build or test number (owner, 5 Dec). Reports keep the build. */
+    val version: String get() = BuildConfig.VERSION_NAME.substringBefore(" test").trim()
+
     /** Where a pill sits: on a normal screen, or over video (dark glass, readable on any scene). */
     enum class On { SCREEN, VIDEO }
 
