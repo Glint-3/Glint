@@ -21,6 +21,30 @@ data class Account(val base: String, val username: String, val password: String)
 
 data class Category(val id: String, val name: String)
 
+/**
+ * Memory (5 Dec): repeated texts of the title lists and the library are kept once and shared.
+ * Test builds can switch it off to measure what it costs at a start on the TV:
+ * `adb shell setprop debug.glint.noshare 1` (then start the app again; `setprop debug.glint.noshare 0` to undo).
+ */
+internal object TextShare {
+    val on: Boolean = !BuildConfig.GLINT_TEST || runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.noshare") != "1"
+    }.getOrDefault(true)
+    init { if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "text sharing ${if (on) "on" else "off"}") }
+
+    /*
+     * The app's own table, not String.intern(): on the TV (build 338, 5 Dec) intern() made reading the
+     * 48,500 saved scores 3 s longer (10 s against 7 s). Emptied when the TV is short of memory
+     * ([clear]); texts still in use stay where they are.
+     */
+    private val pool = java.util.concurrent.ConcurrentHashMap<String, String>(1 shl 16)
+    fun one(s: String): String = if (!on) s else pool.putIfAbsent(s, s) ?: s
+    fun clear() = pool.clear()
+}
+
+/** This text kept once for the whole app (see [TextShare]). */
+internal fun String.shared(): String = TextShare.one(this)
+
 data class StreamItem(
     val type: ContentType,
     val id: String,
@@ -478,7 +502,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             // Memory (5 Dec): 38,000 titles repeat the same few hundred category numbers, file kinds,
             // ratings, years and genre lines. Each is kept once and shared, not once per title.
             val one = HashMap<String, String>()
-            fun same(s: String?): String? = if (s == null) null else one.getOrPut(s) { s }
+            fun same(s: String?): String? = if (s == null || !TextShare.on) s else one.getOrPut(s) { s }
             val lists = HashMap<List<String>, List<String>>()
             repeat(n) {
                 val id = str() ?: ""
@@ -486,7 +510,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
                 val image = str(); val categoryId = same(str()); val ext = same(str()); val num = str(); val rating = same(str())
                 val archiveDays = d.readInt()
                 val added = d.readLong()
-                val cats = List(d.readInt()) { same(str()) ?: "" }.let { l -> lists.getOrPut(l) { l } }
+                val cats = List(d.readInt()) { same(str()) ?: "" }.let { l -> if (TextShare.on) lists.getOrPut(l) { l } else l }
                 val genre = same(str()); val year = same(str()); val plot = str(); val tmdb = str()
                 out.add(StreamItem(type, id, name, image, categoryId, ext, num, rating, archiveDays = archiveDays, added = added,
                     categoryIds = cats, genre = genre, year = year, plot = plot, tmdb = tmdb))
@@ -540,7 +564,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) return null
             val out = ArrayList<StreamItem>(8192)
             val one = HashMap<String, String>()
-            fun same(t: String?): String? = if (t == null) null else one.getOrPut(t) { t }
+            fun same(t: String?): String? = if (t == null || !TextShare.on) t else one.getOrPut(t) { t }
             val lists = HashMap<List<String>, List<String>>()
             val began = android.os.SystemClock.uptimeMillis()
             r.beginArray()
@@ -550,7 +574,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
                 // Shared texts here too (5 Dec), so a list fresh from the provider is as light as its saved copy.
                 parseItem(type, o)?.let { i ->
                     out.add(i.copy(categoryId = same(i.categoryId), ext = same(i.ext), rating = same(i.rating), genre = same(i.genre), year = same(i.year),
-                        categoryIds = i.categoryIds.map { same(it) ?: it }.let { l -> lists.getOrPut(l) { l } }))
+                        categoryIds = i.categoryIds.map { same(it) ?: it }.let { l -> if (TextShare.on) lists.getOrPut(l) { l } else l }))
                 }
                 if (out.size % 500 == 0) listProgress?.invoke(actionOf(type), "read", out.size.toLong(), (counted.at.toFloat() / length).coerceIn(0f, 1f))
             }

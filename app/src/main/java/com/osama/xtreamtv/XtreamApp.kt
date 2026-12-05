@@ -144,6 +144,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
                     // the biggest tables kept; both are made again when next asked.
                     SearchActivity.release()
                     TitleFilter.release()
+                    TextShare.clear()
                 }
             }
             override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
