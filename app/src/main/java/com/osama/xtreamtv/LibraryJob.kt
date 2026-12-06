@@ -234,6 +234,8 @@ object LibraryJob {
                         LibraryCards.take(app, LibraryCode.server(app), code, refs, packed, m.cardsMax)
                     } catch (e: Exception) { android.util.Log.i("GlintLibrary", "film details problem: ${(e as? LibraryFetch.Problem)?.kind ?: e.javaClass.simpleName}") }
                 }, "library-cards-test").apply { isDaemon = true; start() }
+                // --ez newplaylist_open true: the "Getting your new playlist ready" page for the active playlist (as after adding it).
+                if (i.getBooleanExtra("newplaylist_open", false)) app.startActivity(GlintNewPlaylistActivity.intent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 // --ez list_get true: the complete name list from the family library now (LibraryList.ensure); --ez list_forget true removes it.
                 if (i.getBooleanExtra("list_forget", false)) Thread { LibraryList.forget(app); android.util.Log.i("GlintLibrary", "name list forgotten") }.start()
                 if (i.getBooleanExtra("list_get", false)) Thread({

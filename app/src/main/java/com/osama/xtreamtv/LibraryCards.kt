@@ -55,14 +55,17 @@ object LibraryCards {
      * The films [items] need, decided here against the matching in use ([Clues]: the complete list once it is in), and
      * the links the TV already keeps for them (a provider's number, a Wrong title, an earlier answer).
      */
-    fun neededRefs(items: Collection<StreamItem>, playlistId: String?): Set<String> {
+    fun neededRefs(items: Collection<StreamItem>, playlistId: String?, src: ClueSource? = null): Set<String> {
         val out = HashSet<String>()
         for (item in items) {
             val type = item.type
             if (type != ContentType.MOVIE && type != ContentType.SERIES) continue
             playlistId?.let { pl -> Ratings.fillState("$pl:${type.name}:${item.id}").second?.takeIf { it.startsWith("tmdb/") }?.let { out.add(it) } }
             val hint = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
-            runCatching { Harvest.decide(type, item.name, item.year, Harvest.posterFileOf(item.image), hint, Clues::poster, Clues::names, Harvest.providerRating(item.rating)) }
+            runCatching {
+                if (src != null) Harvest.decide(type, item.name, item.year, Harvest.posterFileOf(item.image), hint, src::poster, src::names, Harvest.providerRating(item.rating))
+                else Harvest.decide(type, item.name, item.year, Harvest.posterFileOf(item.image), hint, Clues::poster, Clues::names, Harvest.providerRating(item.rating))
+            }
                 .getOrNull()?.let { out.add(it.first) }
         }
         return out

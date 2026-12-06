@@ -96,6 +96,7 @@
         <activity android:name=".PersonActivity" android:screenOrientation="landscape" />
         <activity android:name=".GlintPersonActivity" android:screenOrientation="landscape" />
         <activity android:name=".GlintLibraryActivity" android:screenOrientation="landscape" android:exported="${libraryExported}" />
+        <activity android:name=".GlintNewPlaylistActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".GlintKeysActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".GuideActivity" android:screenOrientation="landscape" />
         <activity android:name=".SettingsActivity" android:screenOrientation="landscape" />

@@ -435,6 +435,7 @@ class LoginActivity : AppCompatActivity() {
 
     /** Saves the checked playlist and goes on: the library code page once (first playlist), else Home. */
     private fun finishLogin(playlist: Playlist, api: XtreamApi, info: UserInfo) {
+        val wasNew = prefs.playlists().none { it.id == playlist.id }
         prefs.savePlaylist(playlist)
         prefs.activeId = playlist.id
         prefs.formats = info.formats.joinToString(",")
@@ -443,6 +444,8 @@ class LoginActivity : AppCompatActivity() {
         // The first playlist on a TV with no library code: "Have a library code?" before Home
         // (library by code, owner 25 Nov); asked once, then from Settings > Library.
         val next = if (prefs.playlists().size == 1 && GlintLibraryActivity.shouldAsk(this@LoginActivity)) GlintLibraryActivity.intent(this@LoginActivity, setup = true)
+            // A playlist added on a TV with a family library code (owner approved 6 Dec): only what is missing downloads.
+            else if (wasNew && NewPlaylistJob.wanted(this@LoginActivity)) GlintNewPlaylistActivity.intent(this@LoginActivity)
             else Intent(this@LoginActivity, HomeActivity::class.java)
         startActivity(next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         finish()
