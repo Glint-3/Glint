@@ -46,6 +46,8 @@ class TitleActivity : AppCompatActivity() {
         private const val PREVIEW_ZOOM = 1.33f
         /** YouTube writes the video's name for its first seconds: the preview comes in after them. */
         private const val PREVIEW_FADE_IN_MS = 3_000L
+        /** From this much of its fade the preview counts as seen: Back closes it first; fainter, Back leaves the page. */
+        private const val PREVIEW_SEEN = 0.35f
         private const val EXTRA_TYPE = "type"
         private const val EXTRA_ID = "id"
         private const val EXTRA_NAME = "name"
@@ -1196,6 +1198,7 @@ class TitleActivity : AppCompatActivity() {
                 view.postDelayed({
                     if (!previewOn) return@postDelayed
                     view.visibility = View.VISIBLE
+                    if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintOpen", "preview coming in")
                     view.animate().alpha(1f).setDuration(GlintMotion.TITLE_PREVIEW_IN).start()
                     findViewById<View>(R.id.title_preview_hint).visibility = View.VISIBLE
                 }, PREVIEW_FADE_IN_MS)
@@ -1849,7 +1852,10 @@ class TitleActivity : AppCompatActivity() {
                 if (closeMore()) return true
                 // A preview still loading out of sight is stopped and Back goes on: the TV (5 Dec) swallowed
                 // a Back this way, 3 s after coming back from the player, with nothing seen to close.
-                val previewSeen = findViewById<View>(R.id.hero_trailer).visibility == View.VISIBLE
+                // Seen means really seen (6 Dec): in the first moments of its fade the preview is on the page but still
+                // too faint to notice, and a Back just then closed "nothing" and stayed on the page (emulator, 10 s in).
+                val previewSeen = findViewById<View>(R.id.hero_trailer).let { it.visibility == View.VISIBLE && it.alpha >= PREVIEW_SEEN }
+                if (BuildConfig.GLINT_TEST && previewOn) android.util.Log.i("GlintOpen", "Back with the preview ${if (previewSeen) "seen: closes it" else "not seen yet: leaves"}")
                 if (stopPreview() && previewSeen) return true
                 if (inRows(currentFocus)) {
                     fold(false)
