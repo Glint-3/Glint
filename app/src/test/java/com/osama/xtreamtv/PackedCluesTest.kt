@@ -34,7 +34,7 @@ class PackedCluesTest {
     }
 
     /** Every answer of a golden file, checked; returns how many. */
-    private fun checkGolden(clues: PackedClues, golden: File): Int {
+    internal fun checkGolden(clues: PackedClues, golden: File): Int {
         var n = 0
         for (ln in golden.readLines(Charsets.UTF_8)) {
             if (ln.isBlank()) continue

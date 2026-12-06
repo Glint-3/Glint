@@ -214,6 +214,9 @@ object LibraryJob {
                 }
                 android.util.Log.i("GlintLibrary", "test: server set=${i.hasExtra("server")} forget=${i.getBooleanExtra("forget", false)} reimport=${i.getBooleanExtra("reimport", false)}")
                 if (i.getBooleanExtra("durations", false)) probeDurations(app)
+                // --ez packed_compare true: today's rows against the complete packed list on this TV's titles (PackedCompare); --ez packed_clear true removes the list.
+                if (i.getBooleanExtra("packed_compare", false)) PackedCompare.start(app)
+                if (i.getBooleanExtra("packed_clear", false)) Thread { PackedCompare.clear() }.start()
                 // --ez gc true: the Java heap's live part after a collection (TV check 28 Nov: the heap figure during
                 // the keys includes short-lived scraps; this tells what is really held).
                 if (i.getBooleanExtra("gc", false)) Thread {
