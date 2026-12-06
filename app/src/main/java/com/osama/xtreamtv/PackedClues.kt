@@ -91,6 +91,8 @@ class PackedClues(
     private val blob: (Format2.Part, Int) -> ByteArray?,
     private val nameRuleOk: Boolean = true,
     cacheGroups: Int = 96,
+    /** The day files read since the list's base day ([PackedLayer]): a film there replaces the list's lines of it. */
+    private val layer: PackedLayer.Layer? = null,
 ) : ClueSource {
     private class NameLine(val id: String, val sure: Int)
 
@@ -107,7 +109,9 @@ class PackedClues(
         val key = part.ordinal * Format2.GROUPS + g
         synchronized(cache) { cache[key]?.let { return it as T } }
         val t0 = System.nanoTime()
-        val parsed = parse(blob(part, g)?.let(Format2::inflate) ?: "")
+        val base = blob(part, g)?.let(Format2::inflate) ?: ""
+        val l = layer
+        val parsed = parse(if (l == null) base else PackedLayer.merge(part, base, l.lines(part, g), l::has).joinToString("\n"))
         missNanos += System.nanoTime() - t0
         misses[part.ordinal]++
         synchronized(cache) { cache[key] = parsed as Any }
@@ -143,18 +147,19 @@ class PackedClues(
         m
     }
 
-    /** One film's facts by its id ("m603"), or null when the list has no such film. */
+    /** One film's facts by its id ("m603"), or null when the list has no such film (or it is gone since). */
     fun facts(id: String): PackedFacts? = factsGroup(Format2.group(id))[id]
+
+    private fun posterOwners(code: String): List<String> = postersOf(Format2.group(code))[code].orEmpty().distinct()
 
     /** The film a poster code belongs to, kind checked: [kind] 'm' or 's'. */
     fun posterOf(code: String, kind: Char): String? =
-        postersOf(Format2.group(code))[code].orEmpty().filter { it.firstOrNull() == kind }.singleOrNull()?.let(Format2::refOf)
+        posterOwners(code).filter { it.firstOrNull() == kind }.singleOrNull()?.let(Format2::refOf)
 
     /** A poster FILE (TMDB's file name, as [Harvest.posterFileOf] gives it): the film its first 8 letters point at, of either kind. */
     override fun poster(file: String): String? {
         if (file.length < 8) return null
-        val code = file.take(8)
-        return postersOf(Format2.group(code))[code].orEmpty().singleOrNull()?.let(Format2::refOf)
+        return posterOwners(file.take(8)).singleOrNull()?.let(Format2::refOf)
     }
 
     override fun names(key: String): List<Harvest.NameHit> {

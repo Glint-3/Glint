@@ -236,6 +236,18 @@ object LibraryJob {
                 }, "library-cards-test").apply { isDaemon = true; start() }
                 // --ez newplaylist_open true: the "Getting your new playlist ready" page for the active playlist (as after adding it).
                 if (i.getBooleanExtra("newplaylist_open", false)) app.startActivity(GlintNewPlaylistActivity.intent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                // --ez layer_fold true: folds the changes layer into the list now; --ez layer_status true: logs its size and day.
+                if (i.getBooleanExtra("layer_status", false) || i.getBooleanExtra("layer_fold", false) || i.getBooleanExtra("layer_reset", false)) Thread({
+                    val db = Ratings.db.writableDatabase
+                    // --ez layer_reset true: empties the layer (it is read again from the list's base day at the next update).
+                    if (i.getBooleanExtra("layer_reset", false)) { PackedLayer.reset(db); Format2Store.changed?.invoke() }
+                    if (i.getBooleanExtra("layer_fold", false)) {
+                        val r = HeavyGate.run("library fold") { PackedLayer.fold(db) }
+                        Format2Store.changed?.invoke()
+                        android.util.Log.i("GlintLibrary", "changes layer: $r")
+                    }
+                    android.util.Log.i("GlintLibrary", "changes layer: ${PackedLayer.films(db)} films, day ${PackedLayer.day(db)}, base day ${Format2Store.baseDate(db)}, fold due ${PackedLayer.foldDue(db, System.currentTimeMillis())}")
+                }, "layer-test").start()
                 // --ez list_get true: the complete name list from the family library now (LibraryList.ensure); --ez list_forget true removes it.
                 if (i.getBooleanExtra("list_forget", false)) Thread { LibraryList.forget(app); android.util.Log.i("GlintLibrary", "name list forgotten") }.start()
                 if (i.getBooleanExtra("list_get", false)) Thread({

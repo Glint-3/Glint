@@ -119,6 +119,8 @@ object Format2Store {
             setMeta(db, "packed_base_day", m.baseDay.toString())
             setMeta(db, "packed_name_rule", m.nameRule.toString())
             setMeta(db, "packed_parts", parts.joinToString(",") { it.name })
+            // A new list holds everything up to its base day: the changes layer of the old one goes.
+            PackedLayer.reset(db)
             setMeta(db, "packed_ready", "1")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -138,7 +140,13 @@ object Format2Store {
         val rule = meta(db, "packed_name_rule")?.toIntOrNull() ?: -1
         return PackedClues({ part, g ->
             db.rawQuery("SELECT z FROM packed WHERE id = ?", arrayOf((part.ordinal * Format2.GROUPS + g).toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-        }, nameRuleOk = rule == Harvest.NAME_RULE_VERSION, cacheGroups = cacheGroups)
+        }, nameRuleOk = rule == Harvest.NAME_RULE_VERSION, cacheGroups = cacheGroups, layer = runCatching { PackedLayer.view(db) }.getOrNull())
+    }
+
+    /** The list's base day as "yyyy-MM-dd" (UTC), or null. The changes layer reads the day files after it. */
+    fun baseDate(db: SQLiteDatabase): String? {
+        val d = runCatching { meta(db, "packed_base_day")?.toLongOrNull() }.getOrNull()?.takeIf { it > 0 } ?: return null
+        return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(d * 86_400_000L))
     }
 
     /** Removes the list (Library.clear, or a family code that goes). */
@@ -148,6 +156,7 @@ object Format2Store {
         try {
             db.execSQL("DELETE FROM packed")
             db.execSQL("DELETE FROM meta WHERE k IN ('packed_ready', 'packed_version', 'packed_base_day', 'packed_name_rule', 'packed_parts')")
+            PackedLayer.reset(db)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
         changed?.invoke()

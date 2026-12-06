@@ -246,6 +246,18 @@ object LibraryUpdate {
                 Diag.log("library", "name list failed: ${e.javaClass.simpleName}")
             }
             lap("name list")
+            // The changes layer beside the list (owner's choice A, 6 Dec): the days after its base day, folded in weekly.
+            if (LibraryCode.saved(app) != null) try {
+                val said = keepLayer(server, code, version, index, dir)
+                Diag.log("library", "changes layer: $said")
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer: $said")
+            } catch (e: LibraryFetch.Problem) {
+                Diag.log("library", "changes layer: ${e.kind}")
+            } catch (e: Exception) {
+                Diag.log("library", "changes layer failed: ${e.javaClass.simpleName}")
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer failed: $e")
+            }
+            lap("changes layer")
             val times = laps.entries.joinToString(", ") { "${it.key} ${it.value} ms" } + "; processor ${SystemClock.currentThreadTimeMillis() - cpuBegan} ms"
             Diag.log("library", "daily update ($reason): ${days.size} days, $titles titles, ${(SystemClock.uptimeMillis() - began) / 1000} s" + (if (keys == null) ", facts only (no playlist yet)" else "") + "; $times")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily update times: $times")
@@ -271,6 +283,60 @@ object LibraryUpdate {
             keysCache = null
             running.set(false)
         }
+    }
+
+    /**
+     * Keeps the changes layer ([PackedLayer]) up to date: a fold that is due first (never a day read during a half fold),
+     * then every kept day after the layer's day (else after the list's base day), in order, with the catch-up first when
+     * the kept days do not follow on. Day files still on the TV from the daily update are used as they are.
+     */
+    internal fun keepLayer(server: String, code: String, version: Int, index: LibraryFetch.DailyIndex, dir: File): String {
+        val db = Ratings.db.writableDatabase
+        if (!Format2Store.ready(db)) return "no list yet"
+        PackedLayer.ensureTables(db)
+        val said = StringBuilder()
+        if (PackedLayer.foldDue(db, System.currentTimeMillis())) {
+            val r = HeavyGate.run("library fold") { PackedLayer.fold(db, keepGoing = { waitOrStop(); !stopAsked }) }
+            Format2Store.changed?.invoke()
+            said.append(r).append("; ")
+            if (!r.done) return said.append("days wait for the fold").toString()
+        }
+        val from = PackedLayer.day(db) ?: Format2Store.baseDate(db) ?: return said.append("no base day").toString()
+        var days = index.days.filter { it.day > from }
+        if (days.isEmpty()) return said.append("up to date ($from), ${PackedLayer.films(db)} films").toString()
+        // Every waiting day read in one go (each film written once, as its last change); the day moves only when all are in.
+        val files = ArrayList<File>()
+        val temp = ArrayList<File>()
+        var after = from
+        if (!LibraryFetch.followsOn(from, days.first())) {
+            // The catch-up holds every title changed since the daily updates' own base: usable when that is not after ours.
+            val base1 = index.baseDay
+            if (base1 == null || base1 > from) return said.append("a gap after $from the catch-up cannot fill").toString()
+            val delta = LibraryFetch.deltaIndex(server, code, version)
+            if (delta.asOf <= from) return said.append("a gap after $from, waiting for the catch-up").toString()
+            for (p in delta.buckets) {
+                val out = File(dir, "layer-" + p.path.removePrefix("updates/").replace('/', '-'))
+                LibraryFetch.dailyPart(server, code, p, out, paused = { waitOrStop(); false }, cancelled = { stopAsked })
+                files.add(out); temp.add(out)
+            }
+            after = delta.asOf
+            days = days.filter { it.day > delta.asOf }
+            if (days.isNotEmpty() && !LibraryFetch.followsOn(after, days.first())) days = emptyList()   // the rest after a later run
+        }
+        for (d in days) {
+            for (p in d.parts) {
+                val out = File(dir, p.path.removePrefix("updates/").replace('/', '-'))
+                LibraryFetch.dailyPart(server, code, p, out, paused = { waitOrStop(); false }, cancelled = { stopAsked })
+                files.add(out)
+            }
+            after = d.day
+        }
+        val lines = try {
+            HeavyGate.run("library layer") { PackedLayer.feed(db, files, keepGoing = { waitOrStop(); !stopAsked }) }
+        } finally { temp.forEach { it.delete() } }
+        PackedLayer.setDay(db, after)
+        Format2Store.changed?.invoke()
+        return said.append("read ${days.size} days after $from ($lines lines), now ${PackedLayer.films(db)} films up to $after; ${PackedLayer.lastFeed}").toString()
     }
 
     @Volatile private var keysCache: Pair<List<Int>, LibraryImport.Keys>? = null
