@@ -1,0 +1,349 @@
+{
+ "format": 2,
+ "groups": 4096,
+ "shards": 16,
+ "hash": "sha1, first 4 bytes big-endian, mod groups",
+ "made": "2026-12-06T17:43:01Z",
+ "counts": {
+  "films": 3,
+  "series": 2,
+  "name_lines": 9,
+  "poster_lines": 3,
+  "poster_codes_shared_dropped": 1
+ },
+ "index": {
+  "names": [
+   "index/names-00.1e700869.bin",
+   "index/names-01.dd10e70f.bin",
+   "index/names-02.dd10e70f.bin",
+   "index/names-03.dd10e70f.bin",
+   "index/names-04.dd10e70f.bin",
+   "index/names-05.dd10e70f.bin",
+   "index/names-06.6c3bfd92.bin",
+   "index/names-07.dd10e70f.bin",
+   "index/names-08.f8cd3b86.bin",
+   "index/names-09.dd10e70f.bin",
+   "index/names-10.dd10e70f.bin",
+   "index/names-11.73093a7f.bin",
+   "index/names-12.dd10e70f.bin",
+   "index/names-13.dd10e70f.bin",
+   "index/names-14.e9d60978.bin",
+   "index/names-15.f54defa4.bin"
+  ],
+  "posters": [
+   "index/posters-00.e60e3f83.bin",
+   "index/posters-01.e60e3f83.bin",
+   "index/posters-02.e60e3f83.bin",
+   "index/posters-03.e60e3f83.bin",
+   "index/posters-04.e60e3f83.bin",
+   "index/posters-05.e60e3f83.bin",
+   "index/posters-06.e60e3f83.bin",
+   "index/posters-07.e60e3f83.bin",
+   "index/posters-08.e60e3f83.bin",
+   "index/posters-09.e60e3f83.bin",
+   "index/posters-10.db89e8b0.bin",
+   "index/posters-11.e60e3f83.bin",
+   "index/posters-12.906b2688.bin",
+   "index/posters-13.e60e3f83.bin",
+   "index/posters-14.97888fc8.bin",
+   "index/posters-15.e60e3f83.bin"
+  ],
+  "facts": [
+   "index/facts-00.5fa10fed.bin",
+   "index/facts-01.8e6989ab.bin",
+   "index/facts-02.5fa10fed.bin",
+   "index/facts-03.448592c7.bin",
+   "index/facts-04.5fa10fed.bin",
+   "index/facts-05.37d80aa0.bin",
+   "index/facts-06.5fa10fed.bin",
+   "index/facts-07.5fa10fed.bin",
+   "index/facts-08.e7895dd6.bin",
+   "index/facts-09.14220122.bin",
+   "index/facts-10.5fa10fed.bin",
+   "index/facts-11.5fa10fed.bin",
+   "index/facts-12.5fa10fed.bin",
+   "index/facts-13.5fa10fed.bin",
+   "index/facts-14.5fa10fed.bin",
+   "index/facts-15.5fa10fed.bin"
+  ],
+  "plain": [
+   "index/plain-00.a689c3f3.bin",
+   "index/plain-01.cd6adfc9.bin",
+   "index/plain-02.a689c3f3.bin",
+   "index/plain-03.1e277aec.bin",
+   "index/plain-04.a689c3f3.bin",
+   "index/plain-05.7f63fbf4.bin",
+   "index/plain-06.a689c3f3.bin",
+   "index/plain-07.a689c3f3.bin",
+   "index/plain-08.fd650ae6.bin",
+   "index/plain-09.3873c888.bin",
+   "index/plain-10.a689c3f3.bin",
+   "index/plain-11.a689c3f3.bin",
+   "index/plain-12.a689c3f3.bin",
+   "index/plain-13.a689c3f3.bin",
+   "index/plain-14.a689c3f3.bin",
+   "index/plain-15.a689c3f3.bin"
+  ]
+ },
+ "sizes": {
+  "index/names-00.1e700869.bin": [
+   66,
+   "1e70086983e69ac2b3d8ea41ca248354d5c949c430160dd4ed6d108c588648e4"
+  ],
+  "index/names-01.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-02.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-03.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-04.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-05.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-06.6c3bfd92.bin": [
+   32,
+   "6c3bfd92f306a1aa5657837a1e47e0920f906802cf4e60e46d738c8ab07b7d71"
+  ],
+  "index/names-07.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-08.f8cd3b86.bin": [
+   36,
+   "f8cd3b86b313f9bc74ed47020b780af05d159b5e4d388e16ade2ecaf87543920"
+  ],
+  "index/names-09.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-10.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-11.73093a7f.bin": [
+   76,
+   "73093a7f11166dc60fbc9eb513b7f0841f0c0f3198bf311e812c7024d55c57ae"
+  ],
+  "index/names-12.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-13.dd10e70f.bin": [
+   6,
+   "dd10e70ff44d58789317df63932a6619d76ce3045919d3f79b901dc2363c69ba"
+  ],
+  "index/names-14.e9d60978.bin": [
+   39,
+   "e9d60978fcd870d7b2f1fbf8aed1ff7155d30ff6374d220d080da3aceade07cb"
+  ],
+  "index/names-15.f54defa4.bin": [
+   41,
+   "f54defa4e657fe5735677394cd86802ebd9f6edfafbcfb839156e211dffc038e"
+  ],
+  "index/posters-00.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-01.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-02.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-03.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-04.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-05.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-06.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-07.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-08.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-09.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-10.db89e8b0.bin": [
+   30,
+   "db89e8b08dc20935dd5b4a2288c69afe398da343c54603e53c0af1ed7b3ffc67"
+  ],
+  "index/posters-11.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-12.906b2688.bin": [
+   30,
+   "906b2688c97166624aeca592dfe0ebddb85b8ba7dc1b33ede00fa5ff4bef6e51"
+  ],
+  "index/posters-13.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/posters-14.97888fc8.bin": [
+   30,
+   "97888fc8738c56414be27d96effe834337d2aa4bc4c73c62a07257129d20fa84"
+  ],
+  "index/posters-15.e60e3f83.bin": [
+   6,
+   "e60e3f833f2dd1002b8fe1181bb3cb81a152363bd7a843ddb72a176dd9bf5d94"
+  ],
+  "index/facts-00.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-01.8e6989ab.bin": [
+   48,
+   "8e6989ab11159792217012596c7d0744d4f8d93ae817dad850dd4522ae71ae51"
+  ],
+  "index/facts-02.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-03.448592c7.bin": [
+   54,
+   "448592c7e7518f539aeeb822517f82b70d2c9534c81e729b647ebe5e41d8e4c1"
+  ],
+  "index/facts-04.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-05.37d80aa0.bin": [
+   44,
+   "37d80aa00308c812f72f5818e9d3e8b4c317315a4a92f43313130f345a1fa132"
+  ],
+  "index/facts-06.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-07.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-08.e7895dd6.bin": [
+   54,
+   "e7895dd6b7e315f32008121c578dbe10b4456fab5230992b5519c5f20f01d979"
+  ],
+  "index/facts-09.14220122.bin": [
+   53,
+   "142201226e2862252fd4eccde55b57ad0a46c65c48a1126825c2fd74097e90c0"
+  ],
+  "index/facts-10.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-11.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-12.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-13.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-14.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/facts-15.5fa10fed.bin": [
+   6,
+   "5fa10fed8779f322957f768dd2bbd9b64bc67b44878ce14948834ba2ed18e411"
+  ],
+  "index/plain-00.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-01.cd6adfc9.bin": [
+   43,
+   "cd6adfc960a8742551d3e080229aeeb477254151878c328e25f3e0f77d38e1f1"
+  ],
+  "index/plain-02.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-03.1e277aec.bin": [
+   60,
+   "1e277aeca1f28c531d95eec4c2a40862c7ed9f1bed7623576f5b882dbe293886"
+  ],
+  "index/plain-04.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-05.7f63fbf4.bin": [
+   43,
+   "7f63fbf4966220422d884243e9bcbd1e7959a7efc19929941c0f51b14c803c3e"
+  ],
+  "index/plain-06.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-07.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-08.fd650ae6.bin": [
+   54,
+   "fd650ae60bbaf58c9ce4fb2a024f1999246efbcf6f0d3ced1e487f6c7c9b1428"
+  ],
+  "index/plain-09.3873c888.bin": [
+   50,
+   "3873c8885f13a031756ff21ada0bd440a4f099e4950215b5080b7b67b95309d3"
+  ],
+  "index/plain-10.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-11.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-12.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-13.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-14.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ],
+  "index/plain-15.a689c3f3.bin": [
+   6,
+   "a689c3f3e278a5175f7948f53aeae09ccee20142722a0099da2692569c093993"
+  ]
+ },
+ "version": 1,
+ "name_rule": 1,
+ "base_day": 20430
+}

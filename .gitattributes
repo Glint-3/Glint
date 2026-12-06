@@ -1,0 +1,2 @@
+# Test data that must stay byte for byte (packed library files and their answers).
+app/src/test/resources/format2-tiny/** -text
