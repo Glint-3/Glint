@@ -279,10 +279,7 @@ object Harvest {
      * provider or to TMDB, so no question is spent on a title the library has learned meanwhile.
      */
     fun lookup(type: ContentType, name: String?, yearText: String?, image: String?, hintYears: IntRange? = null, rating: String? = null): Pair<String, String>? {
-        val db = Ratings.db
-        return decide(type, name, yearText, posterFileOf(image), hintYears,
-            { f -> runCatching { db.posterClue(f) }.getOrNull() },
-            { k -> runCatching { db.nameClues(k) }.getOrDefault(emptyList()) }, providerRating(rating))
+        return decide(type, name, yearText, posterFileOf(image), hintYears, Clues::poster, Clues::names, providerRating(rating))
     }
 
     /** The teaching's version: a playlist taught under an older one teaches once more. */

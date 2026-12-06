@@ -1348,9 +1348,9 @@ object DataCheck {
                             !iKnow && theyKnow -> {
                                 eitherOnlyTheirs++
                                 // Why the clues did not know it.
-                                val rows = Harvest.nameKey(kind, clean)?.let { Ratings.db.nameClueRows(it) } ?: (0 to 0)
+                                val rows = Harvest.nameKey(kind, clean)?.let { k -> Clues.names(k).let { h -> h.size to (h.maxOfOrNull { it.sure } ?: 0) } } ?: (0 to 0)
                                 when {
-                                    file != null && Ratings.db.posterClue(file) == null -> whyPoster++
+                                    file != null && Clues.poster(file) == null -> whyPoster++
                                     file != null -> whyPosterOther++
                                     rows.first == 0 -> whyNoName++
                                     rows.first > 1 -> whyShared++

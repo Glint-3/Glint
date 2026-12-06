@@ -795,7 +795,7 @@ object RatingsFill {
         if (!Ratings.mdbListOn) { done += refs.count { !it.refresh }; refs.clear() }
         idQueue.addAll(ids); refQueue.addAll(refs); providerQueue.addAll(toProvider); providerQueue.addAll(verify)
         val t3 = System.nanoTime()
-        val sharedKeys = if (minutesWanted.isEmpty()) emptySet() else runCatching { Ratings.db.sharedNameKeys(minutesWanted.map { it.first }) }.getOrDefault(emptySet())
+        val sharedKeys = if (minutesWanted.isEmpty()) emptySet() else Clues.shared(minutesWanted.map { it.first })
         val lengthJobs = minutesWanted.filter { it.first in sharedKeys }.map { it.second }.sortedBy { it.rank }
         minutesQueue.addAll(lengthJobs)
         minutesNanos += System.nanoTime() - t3
@@ -1023,7 +1023,7 @@ object RatingsFill {
             }
         }
         if (asked % 50 == 0 && BuildConfig.GLINT_TEST) {
-            val held = missedPosters.count { (f, r) -> runCatching { Ratings.db.posterClue(f) }.getOrNull() == r }
+            val held = missedPosters.count { (f, r) -> Clues.poster(f) == r }
             android.util.Log.i("GlintData",
                 "missed: of $asked titles a question identified, $missed were films the library already had " +
                     "($missTmdbPoster with a TMDB poster file, $missNameYear own poster with a year, $missNoYear own poster and no year)" +
@@ -1264,8 +1264,8 @@ object RatingsFill {
     private fun pickedByMinutes(type: ContentType, name: String?, year: String?, minutes: Int): String? =
         if (type != ContentType.MOVIE || minutes <= 0) null else runCatching {
             Harvest.pickByMinutes(type, name, year, minutes,
-                { k -> runCatching { Ratings.db.nameClues(k) }.getOrDefault(emptyList()) },
-                { r -> runCatching { Ratings.db.workMinutes(r) }.getOrDefault(0) })
+                Clues::names,
+                Clues::minutes)
         }.getOrNull()
 
     /**
