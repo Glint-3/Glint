@@ -237,6 +237,15 @@ object LibraryUpdate {
             // The family TV guide list and this TV's offers (LibraryGuides), once a day with the update.
             if (LibraryCode.saved(app) != null) LibraryGuides.refresh(app, server, code, nick(app))   // (not after a removal)
             lap("guides")
+            // The complete name list (format 2): taken when the TV has none or an older one; a failure waits for the next day.
+            if (LibraryCode.saved(app) != null) try {
+                LibraryList.ensure(app, server, code, paused = { waitOrStop(); false }, cancelled = { stopAsked })
+            } catch (e: LibraryFetch.Problem) {
+                if (e.kind != LibraryFetch.Problem.Kind.NOT_FOUND) Diag.log("library", "name list: ${e.kind}")
+            } catch (e: Exception) {
+                Diag.log("library", "name list failed: ${e.javaClass.simpleName}")
+            }
+            lap("name list")
             val times = laps.entries.joinToString(", ") { "${it.key} ${it.value} ms" } + "; processor ${SystemClock.currentThreadTimeMillis() - cpuBegan} ms"
             Diag.log("library", "daily update ($reason): ${days.size} days, $titles titles, ${(SystemClock.uptimeMillis() - began) / 1000} s" + (if (keys == null) ", facts only (no playlist yet)" else "") + "; $times")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily update times: $times")

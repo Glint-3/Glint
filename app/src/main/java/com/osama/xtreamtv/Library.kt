@@ -501,6 +501,7 @@ object Library {
             db.endTransaction()
         }
         sp(context).edit().remove("last_restore").apply()
+        LibraryList.forget(context)   // the complete name list goes too (the next daily update takes it again)
         Ratings.reload()
         RatingsFill.rebuild()
         Diag.log("ratings", "library data cleared")

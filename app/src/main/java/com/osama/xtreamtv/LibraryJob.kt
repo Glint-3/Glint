@@ -217,6 +217,33 @@ object LibraryJob {
                 // --ez packed_compare true: today's rows against the complete packed list on this TV's titles (PackedCompare); --ez packed_clear true removes the list.
                 if (i.getBooleanExtra("packed_compare", false)) PackedCompare.start(app)
                 if (i.getBooleanExtra("packed_clear", false)) Thread { PackedCompare.clear() }.start()
+                // --ez cards_all true: film details by number for every film this playlist needs (held or not: the writes only
+                // fill what is missing), to count and time them; --ez cards_missing true: only films the TV does not hold.
+                if (i.getBooleanExtra("cards_all", false) || i.getBooleanExtra("cards_missing", false)) Thread({
+                    val code = LibraryCode.saved(app)
+                    val db = Ratings.db.writableDatabase
+                    val packed = Format2Store.clues(db)
+                    if (code == null || packed == null) android.util.Log.i("GlintLibrary", "film details: no code or no list") else try {
+                        val items = listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
+                        val t0 = android.os.SystemClock.uptimeMillis()
+                        var refs: Collection<String> = LibraryCards.neededRefs(items, Prefs(app).activeId)
+                        android.util.Log.i("GlintLibrary", "film details: ${items.size} titles need ${refs.size} films (decided in ${android.os.SystemClock.uptimeMillis() - t0} ms)")
+                        if (i.getBooleanExtra("cards_missing", false)) { val held = Ratings.db.worksHeld(refs); refs = refs.filter { it !in held }; android.util.Log.i("GlintLibrary", "film details: ${refs.size} not held") }
+                        if (i.hasExtra("cards_limit")) refs = refs.take(i.getIntExtra("cards_limit", 500))
+                        val m = LibraryFetch.manifest2(LibraryCode.server(app), code)
+                        LibraryCards.take(app, LibraryCode.server(app), code, refs, packed, m.cardsMax)
+                    } catch (e: Exception) { android.util.Log.i("GlintLibrary", "film details problem: ${(e as? LibraryFetch.Problem)?.kind ?: e.javaClass.simpleName}") }
+                }, "library-cards-test").apply { isDaemon = true; start() }
+                // --ez list_get true: the complete name list from the family library now (LibraryList.ensure); --ez list_forget true removes it.
+                if (i.getBooleanExtra("list_forget", false)) Thread { LibraryList.forget(app); android.util.Log.i("GlintLibrary", "name list forgotten") }.start()
+                if (i.getBooleanExtra("list_get", false)) Thread({
+                    val code = LibraryCode.saved(app)
+                    if (code == null) android.util.Log.i("GlintLibrary", "name list: no code") else try {
+                        var last = 0L
+                        val r = LibraryList.ensure(app, LibraryCode.server(app), code, progress = { d, a -> val now = android.os.SystemClock.uptimeMillis(); if (now - last > 5000) { last = now; android.util.Log.i("GlintLibrary", "name list: ${d / 1_048_576} of ${a / 1_048_576} MB") } })
+                        android.util.Log.i("GlintLibrary", "name list done: took=${r.took} v${r.version} using=${Clues.usingPacked}")
+                    } catch (e: Exception) { android.util.Log.i("GlintLibrary", "name list problem: ${(e as? LibraryFetch.Problem)?.kind ?: e.javaClass.simpleName}") }
+                }, "library-list-test").apply { isDaemon = true; start() }
                 // --ez gc true: the Java heap's live part after a collection (TV check 28 Nov: the heap figure during
                 // the keys includes short-lived scraps; this tells what is really held).
                 if (i.getBooleanExtra("gc", false)) Thread {

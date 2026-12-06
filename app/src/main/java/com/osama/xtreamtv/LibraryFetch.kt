@@ -357,6 +357,18 @@ object LibraryFetch {
     } catch (e: IOException) { 0 }
 
     /**
+     * Film details by number (keeper updates/cards): [ids] ("m603,s1399", at most the manifest's cards max) in the body.
+     * (status, the gzip reply): 200 with the reply (empty when none known), 429 over the day's requests for all TVs,
+     * 400 refused; 0 when the library could not be reached. Never throws. Small answers (~25 KB for 50 films): no resume.
+     */
+    fun cards(server: String, code: String, ids: List<String>): Pair<Int, ByteArray?> = try {
+        val body = ids.joinToString(",").toRequestBody("text/plain".toMediaType())
+        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/cards")).post(body).build()).execute().use { r ->
+            r.code to (if (r.isSuccessful) capped(r.body, 2 * 1024 * 1024) else null)
+        }
+    } catch (e: IOException) { 0 to null }
+
+    /**
      * A problem report (FamilyReports, format v1). The answer's status (200 kept, 400 not this format, 413 too big,
      * 429 the day's 5 are used, 410 removed on the dashboard, 403 family full), 0 when the library could not be reached.
      */
@@ -462,15 +474,28 @@ object LibraryFetch {
         require(files.all { safePath(it) }) { "bad path in manifest" }
         // TV check 28 Nov (a TV 93% full): room for the download AND for the library it adds to the database.
         if (!roomOk(dir, roomNeeded(m))) throw Problem(Problem.Kind.NO_ROOM, "needs ${roomNeeded(m) / 1_048_576} MB")
+        downloadFiles(server, code, files, m.sizes, dir, paused, cancelled, progress, fileDone)
+    }
+
+    /**
+     * [files] (each listed in [sizes]) into [dir], [PARALLEL] at a time, each checked; anything else in [dir] goes first.
+     * Shared by the first download and the complete name list (format 2).
+     */
+    fun downloadFiles(
+        server: String, code: String, files: List<String>, sizes: Map<String, Pair<Long, String>>, dir: File,
+        paused: () -> Boolean = { false }, cancelled: () -> Boolean = { false },
+        progress: (Long, Long) -> Unit = { _, _ -> }, fileDone: (String, File) -> Unit = { _, _ -> },
+    ) {
+        require(files.all { safePath(it) && it in sizes }) { "bad path in manifest" }
         tidy(dir, files.toSet())
-        val total = m.firstBytes
-        val done = AtomicLong(files.sumOf { p -> File(dir, p).let { if (it.isFile && it.length() == m.sizes[p]?.first) it.length() else File(dir, "$p.part").length().coerceAtMost(m.sizes[p]?.first ?: 0) } })
+        val total = files.sumOf { sizes.getValue(it).first }
+        val done = AtomicLong(files.sumOf { p -> File(dir, p).let { if (it.isFile && it.length() == sizes[p]?.first) it.length() else File(dir, "$p.part").length().coerceAtMost(sizes[p]?.first ?: 0) } })
         progress(done.get(), total)
         val pool = Executors.newFixedThreadPool(PARALLEL) { r -> Thread(r, "library-fetch").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
         try {
             val jobs: List<Future<*>> = files.map { p ->
                 pool.submit {
-                    val (size, sha) = m.sizes.getValue(p)
+                    val (size, sha) = sizes.getValue(p)
                     val out = File(dir, p)
                     if (isWhole(dir, p, out, size, sha)) { fileDone(p, out); return@submit }
                     one(server, code, p, size, sha, out, paused, cancelled) { n -> progress(done.addAndGet(n), total) }
@@ -482,6 +507,26 @@ object LibraryFetch {
         } finally {
             pool.shutdownNow()
         }
+    }
+
+    /**
+     * The complete name list's manifest (format 2, beside manifest.json), checked like the library's: signed by the
+     * keeper's MANIFEST keys, format 2's exact shape. A library without one answers [Problem.Kind.NOT_FOUND].
+     */
+    fun manifest2(server: String, code: String): Format2Store.Manifest {
+        if (server.isEmpty()) throw Problem(Problem.Kind.NO_INTERNET, "no library server")
+        val folder = LibraryCode.folderOf(code)
+        fun get(name: String, missing: Problem.Kind): ByteArray = try {
+            http.newCall(Request.Builder().url(url(server, folder, name)).header("Cache-Control", "no-cache").build()).execute().use { r ->
+                if (r.code == 404) throw Problem(missing, "$name not there")
+                if (!r.isSuccessful) throw Problem(Problem.Kind.NO_INTERNET, "answer ${r.code}")
+                capped(r.body)
+            }
+        } catch (e: Problem) { throw e } catch (e: IOException) { throw Problem(Problem.Kind.NO_INTERNET, "the library could not be reached") }
+        val bytes = get("manifest2.json", Problem.Kind.NOT_FOUND)
+        val sig = get("manifest2.sig", Problem.Kind.BROKEN)
+        if (!signedByKeeper(bytes, sig)) throw Problem(Problem.Kind.BROKEN, "list not signed by the keeper")
+        return try { Format2Store.parseManifest(String(bytes, Charsets.UTF_8)) } catch (e: Format2Store.Problem) { throw Problem(Problem.Kind.UNKNOWN_FORMAT, "list: ${e.message}") }
     }
 
     /** One file: resume, stream with the check, rename when whole and right; retries with growing waits. */

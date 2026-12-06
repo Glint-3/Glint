@@ -22,7 +22,13 @@ object Format2Store {
         val index: Map<Format2.Part, List<String>>,
         /** Path -> (bytes, sha-256). */
         val sizes: Map<String, Pair<Long, String>>,
-    )
+        /** Films a "cards by number" request may ask for (keeper: 50). */
+        val cardsMax: Int = 50,
+    ) {
+        /** The files a TV downloads: names, posters and facts (never plain), shard order. */
+        val first: List<String> get() = FIRST_PARTS.flatMap { index[it].orEmpty() }
+        val firstBytes: Long get() = first.sumOf { sizes[it]?.first ?: 0L }
+    }
 
     class Problem(msg: String) : Exception(msg)
 
@@ -59,7 +65,8 @@ object Format2Store {
         }
         for (p in FIRST_PARTS) if (p !in index) throw Problem("no ${p.name.lowercase()}")
         val rule = o.opt("name_rule")
-        return Manifest(o.optInt("version"), (rule as? Number)?.toInt() ?: rule?.toString()?.toIntOrNull() ?: -1, o.optInt("base_day", 0), index, sizes)
+        val cardsMax = o.optJSONObject("cards")?.optInt("max", 50)?.coerceIn(1, 200) ?: 50
+        return Manifest(o.optInt("version"), (rule as? Number)?.toInt() ?: rule?.toString()?.toIntOrNull() ?: -1, o.optInt("base_day", 0), index, sizes, cardsMax)
     }
 
     fun ensureTable(db: SQLiteDatabase) {
@@ -118,6 +125,9 @@ object Format2Store {
         changed?.invoke()
         return stored
     }
+
+    /** The version of the whole list in [db], 0 when none. */
+    fun version(db: SQLiteDatabase): Int = if (!ready(db)) 0 else runCatching { meta(db, "packed_version")?.toIntOrNull() ?: 0 }.getOrDefault(0)
 
     /** True when a whole list is in. */
     fun ready(db: SQLiteDatabase): Boolean = runCatching { meta(db, "packed_ready") == "1" }.getOrDefault(false)

@@ -389,6 +389,7 @@ object Ratings {
         synchronized(cache) { mergeAfterReload(cache, fresh, dirty); nextBest = null; best = null }
         buildBest()
         refIndex = null
+        Clues.refresh()   // a restore or Undo may bring a name list in, or take one away
         scoresVersion++
         synchronized(topLock) { topMemo = null }
     }
