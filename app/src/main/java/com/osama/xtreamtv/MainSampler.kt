@@ -46,11 +46,25 @@ object MainSampler {
                     val chain = HashMap<String, Int>()
                     var busy = 0
                     var all = 0
+                    // One busy stretch of about 50 ms or more (a slow frame): what it was doing, by the frame's stage.
+                    val run = ArrayList<String>()
+                    var longs = 0
+                    val stages = setOf("performMeasure", "performLayout", "performDraw", "dispatchOnPreDraw", "doProcessInputEvents", "deliverInputEvent", "handleCallback", "dispatchMessage")
+                    fun endRun() {
+                        if (run.size >= 8 && longs++ < 40) android.util.Log.i("GlintSample", "long ${run.size * 6} ms: " +
+                            run.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(4).joinToString(" ; ") { "${it.value}x ${it.key}" })
+                        run.clear()
+                    }
                     while (android.os.SystemClock.uptimeMillis() < until && !(page == "start" && startDone)) {
                         val st = main.stackTrace
                         all++
+                        if (st.isEmpty() || st[0].methodName == "nativePollOnce") endRun()
                         if (st.isNotEmpty() && st[0].methodName != "nativePollOnce") {
                             busy++
+                            val stage = st.firstOrNull { it.methodName in stages }?.methodName ?: "?"
+                            val own = st.firstOrNull { it.className.startsWith("com.osama.xtreamtv") }?.let { it.className.substringAfterLast('.').take(24) + "." + it.methodName.take(24) + ":" + it.lineNumber }
+                                ?: listOfNotNull(st.getOrNull(0), st.getOrNull(3), st.getOrNull(7)).joinToString(" < ", "(", ")") { it.className.substringAfterLast('.').take(20) + "." + it.methodName.take(20) }
+                            run.add("$stage $own")
                             val ours = st.filter { it.className.startsWith("com.osama.xtreamtv") }
                             val top = st[0].className.substringAfterLast('.') + "." + st[0].methodName
                             val first = ours.firstOrNull()?.let { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber } ?: "(system)"

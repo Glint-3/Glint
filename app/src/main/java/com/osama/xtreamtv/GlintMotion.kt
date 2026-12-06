@@ -7,7 +7,7 @@ import android.view.animation.PathInterpolator
 /**
  * Glint's motions in ONE place (owner, 25 Nov: one library for every animation of the app, so a motion
  * is found by searching for its name and fixed here once). Times in ms, distances in dp; the TV's own
- * animation speed (0.6 on the owner's TV) still applies to them. The remote always wins: a key during
+ * animation speed (1.0 on the owner's TV when read on 5 Dec; it was 0.6 earlier) still applies to them. The remote always wins: a key during
  * a motion moves on at once (DESIGN.md "Motion").
  *
  * Every screen's motions are here since 3 Dec 2026 (pp12); GlintMotionTest finds a timing written anywhere else.

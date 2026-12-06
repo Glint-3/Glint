@@ -1575,6 +1575,17 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
 
     // ---- Scores ([Ratings]' entries) ----
 
+    /**
+     * The card's poster (6 Dec): the one chosen by the owner's language rule (the `art` row: Turkish, Arabic and English
+     * works their own, every other English) before the one saved with the scores. An answer from MDBList carries its
+     * own poster, an English one, and saving it replaced the rule's choice (a Turkish series turned English once its
+     * card was rested on).
+     */
+    private val RULE_POSTER = "COALESCE((SELECT 'https://image.tmdb.org/t/p/w342' || a.poster FROM art a WHERE a.key = t.ref AND a.poster LIKE '/%' AND length(a.poster) > 5), w.poster)"
+
+    /** The poster the language rule chose for a work, when the TV knows it. */
+    fun rulePoster(ref: String): String? = runCatching { art(ref)?.poster?.let { cardPosterUrl(it) } }.getOrNull()
+
     /** Every title with an answer, joined with its work: the copy [Ratings] keeps in memory. */
     fun loadRatings(): HashMap<String, Ratings.Entry> {
         val map = HashMap<String, Ratings.Entry>()
@@ -1586,7 +1597,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             var last = after
             var n = 0
             readableDatabase.rawQuery(
-                "SELECT t.pl, t.type, t.id, t.how, t.at, t.ref, w.imdb, w.rt, w.at, w.year, w.trailer, w.trailer_ok, w.award, w.award_ok, w.poster, w.poster_ok, t.rowid " +
+                "SELECT t.pl, t.type, t.id, t.how, t.at, t.ref, w.imdb, w.rt, w.at, w.year, w.trailer, w.trailer_ok, w.award, w.award_ok, $RULE_POSTER, w.poster_ok, t.rowid " +
                     "FROM titles t LEFT JOIN works w ON w.ref = t.ref WHERE t.rowid > ? AND t.how IS NOT NULL AND t.pl NOT LIKE 'fp:%' ORDER BY t.rowid LIMIT $LOAD_PAGE",
                 arrayOf(after.toString()),
             ).use { c -> while (c.moveToNext()) {
@@ -1604,7 +1615,7 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun loadOne(key: String): Ratings.Entry? {
         val p = parts(key) ?: return null
         return readableDatabase.rawQuery(
-            "SELECT t.pl, t.type, t.id, t.how, t.at, t.ref, w.imdb, w.rt, w.at, w.year, w.trailer, w.trailer_ok, w.award, w.award_ok, w.poster, w.poster_ok " +
+            "SELECT t.pl, t.type, t.id, t.how, t.at, t.ref, w.imdb, w.rt, w.at, w.year, w.trailer, w.trailer_ok, w.award, w.award_ok, $RULE_POSTER, w.poster_ok " +
                 "FROM titles t LEFT JOIN works w ON w.ref = t.ref WHERE t.pl = ? AND t.type = ? AND t.id = ? AND t.how IS NOT NULL",
             arrayOf(p[0], p[1], p[2]),
         ).use { c -> if (c.moveToFirst()) entryOf(c) else null }

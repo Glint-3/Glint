@@ -1434,7 +1434,8 @@ object Ratings {
         val trailer = media.optString("trailer").takeIf { it.startsWith("http") && ("youtube" in it || "youtu.be" in it) }
         return Entry(imdb, tomatoes, System.currentTimeMillis(), how, ref, trailer, year = media.optInt("year", 0),
             award = RatingsExtras.awardBadge(media.optString("awards").takeIf { it.isNotBlank() && it != "null" }),
-            poster = media.optString("poster").takeIf { it.startsWith("http") })
+            // The poster the language rule chose stays (6 Dec): MDBList's is an English one.
+            poster = runCatching { db.rulePoster(ref) }.getOrNull() ?: media.optString("poster").takeIf { it.startsWith("http") })
     }
 
     /** "EN - The Matrix (1999) 4K" -> ("The Matrix", "1999"). */

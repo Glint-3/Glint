@@ -475,7 +475,8 @@ object Tmdb {
             val (c, b) = get("/$kind/$id", k, "language" to if (arabic) "ar" else "en")
             if (c == 200 && b != null) JSONObject(b) else null
         }.getOrNull()
-        val own = about?.optString("original_language")?.takeIf { it.length in 2..3 && it != "en" && it != "ar" }
+        val first = about?.optString("original_language")?.takeIf { it.length in 2..3 }
+        val own = first?.takeIf { it != "en" && it != "ar" }
         val (code, body) = try { get("/$kind/$id/images", k, "include_image_language" to listOfNotNull("en", "ar", "null", own).joinToString(",")) } catch (e: Exception) { return null }
         if (code != 200 || body == null) return null
         val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
@@ -496,7 +497,8 @@ object Tmdb {
         // Turkish for a Turkish one, English for an English one and for every other language (a
         // Korean series shows its English logo); only when there is none, its own.
         val wanted = when {
-            arabic -> listOf("ar", "en")
+            // An Arabic work its own (owner, 28 Nov; 6 Dec: it took the English ones here since dubbed copies stopped counting).
+            arabic || first == "ar" -> listOf("ar", "en")
             own == "tr" -> listOf("tr", "en")
             else -> listOfNotNull("en", own)
         }
