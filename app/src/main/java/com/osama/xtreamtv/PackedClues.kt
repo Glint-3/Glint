@@ -94,6 +94,10 @@ class PackedClues(
 ) : ClueSource {
     private class NameLine(val id: String, val sure: Int)
 
+    /** Measuring only: groups unpacked per part, and the time it took. */
+    val misses = IntArray(Format2.Part.values().size)
+    @Volatile var missNanos = 0L
+
     private val cache = object : LinkedHashMap<Int, Any>(cacheGroups, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Any>?) = size > cacheGroups
     }
@@ -102,7 +106,10 @@ class PackedClues(
     private fun <T> group(part: Format2.Part, g: Int, parse: (String) -> T): T {
         val key = part.ordinal * Format2.GROUPS + g
         synchronized(cache) { cache[key]?.let { return it as T } }
+        val t0 = System.nanoTime()
         val parsed = parse(blob(part, g)?.let(Format2::inflate) ?: "")
+        missNanos += System.nanoTime() - t0
+        misses[part.ordinal]++
         synchronized(cache) { cache[key] = parsed as Any }
         return parsed
     }

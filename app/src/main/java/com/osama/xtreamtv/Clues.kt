@@ -28,12 +28,68 @@ object RowClues : ClueSource {
     override fun minutes(ref: String): Int = Ratings.db.workMinutes(ref)
 }
 
+/**
+ * The complete packed list with the TV's own clues beside it (src = 0: what this TV learned itself, from its
+ * own keys, a Wrong title or a provider's number). The packed list's facts win for a film both know; a film
+ * only the TV knows still answers. The library's partial rows (src = 1) are not read: the list has them all.
+ */
+class CombinedClues(private val packed: PackedClues, private val own: OwnClues = RowOwnClues) : ClueSource {
+    interface OwnClues { fun poster(file: String): String?; fun names(key: String): List<Harvest.NameHit>; fun minutes(ref: String): Int }
+
+    /** The TV's own clue first: it holds the whole poster file, the list only its first 8 letters (6 Dec run: 15 of 15 differences were the list's code naming another film). */
+    override fun poster(file: String): String? = own.poster(file) ?: packed.poster(file)
+
+    override fun names(key: String): List<Harvest.NameHit> {
+        val fromList = packed.names(key)
+        val mine = own.names(key)
+        if (mine.isEmpty()) return fromList
+        val byRef = LinkedHashMap<String, Harvest.NameHit>()
+        for (h in fromList) byRef[h.ref] = h
+        for (h in mine) {
+            val p = byRef[h.ref]
+            byRef[h.ref] = if (p == null) h else Harvest.NameHit(p.ref, if (p.year > 0) p.year else h.year, maxOf(p.sure, h.sure), if (p.rating > 0) p.rating else h.rating)
+        }
+        return byRef.values.toList()
+    }
+
+    override fun shared(keys: Collection<String>): Set<String> =
+        keys.distinct().sortedBy(Format2::group).filter { k -> names(k).map { it.ref }.distinct().size >= 2 }.toSet()
+
+    override fun minutes(ref: String): Int = packed.minutes(ref).takeIf { it > 0 } ?: own.minutes(ref)
+}
+
+object RowOwnClues : CombinedClues.OwnClues {
+    override fun poster(file: String): String? = Ratings.db.posterClueOwn(file)
+    override fun names(key: String): List<Harvest.NameHit> = Ratings.db.nameCluesOwn(key)
+    override fun minutes(ref: String): Int = Ratings.db.workMinutes(ref)
+}
+
 object Clues {
+    @Volatile private var checked = false
+    /** The source in use; tests set it directly. */
     @Volatile var source: ClueSource = RowClues
+        internal set(v) { field = v; checked = true }
+
+    /**
+     * The complete packed list is used once a whole list is in (with the TV's own clues beside it). 6 Dec 2026 on the
+     * owner's playlist (emulator, build 379): 24,245 of 24,253 films and 5,166 of 5,174 series the same answer as
+     * today's rows, none lost, none different, 16 more answered. Off = today's rows always (a test switch).
+     */
+    @Volatile var packedOn = true
+
+    init { Format2Store.changed = { refresh() } }
+
+    fun refresh() {
+        source = if (!packedOn) RowClues else runCatching { Format2Store.clues(Ratings.db.writableDatabase) }.getOrNull()?.let { CombinedClues(it) } ?: RowClues
+    }
+
+    private fun src(): ClueSource { if (!checked) refresh(); return source }
+
+    val usingPacked: Boolean get() = src() is CombinedClues
 
     /** Null on any failure: a title is then simply not decided now. */
-    fun poster(file: String): String? = runCatching { source.poster(file) }.getOrNull()
-    fun names(key: String): List<Harvest.NameHit> = runCatching { source.names(key) }.getOrDefault(emptyList())
-    fun shared(keys: Collection<String>): Set<String> = runCatching { source.shared(keys) }.getOrDefault(emptySet())
-    fun minutes(ref: String): Int = runCatching { source.minutes(ref) }.getOrDefault(0)
+    fun poster(file: String): String? = runCatching { src().poster(file) }.getOrNull()
+    fun names(key: String): List<Harvest.NameHit> = runCatching { src().names(key) }.getOrDefault(emptyList())
+    fun shared(keys: Collection<String>): Set<String> = runCatching { src().shared(keys) }.getOrDefault(emptySet())
+    fun minutes(ref: String): Int = runCatching { src().minutes(ref) }.getOrDefault(0)
 }

@@ -17,8 +17,6 @@ object PackedCompare {
     private const val TAG = "GlintPacked"
     @Volatile private var running = false
 
-    private class Tally { var right = 0; var wrong = 0; var none = 0 }
-
     fun start(app: Context) {
         if (!BuildConfig.GLINT_TEST || running) return
         running = true
@@ -39,51 +37,57 @@ object PackedCompare {
             val n = Format2Store.install(db, dir, m)
             log("taken in: $n groups in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         }
-        val packed = Format2Store.clues(db) ?: return log("no list")
+        if (Format2Store.clues(db) == null) return log("no list")
         val pl = Prefs(app).activeId ?: return log("no playlist")
         for (type in listOf(ContentType.MOVIE, ContentType.SERIES)) {
             val list = Session.streamCache["${type.name}:__all__"].orEmpty()
             if (list.isEmpty()) { log("${type.name}: no titles loaded yet (open Movies/Series first)"); continue }
-            val kind = if (type == ContentType.MOVIE) "movie" else "show"
-            val rows = Tally(); val pk = Tally()
-            var same = 0; var onlyRows = 0; var onlyPacked = 0; var differ = 0; var keptAgree = 0; var keptDiffer = 0
-            val how = HashMap<String, IntArray>()  // packed rule -> [right, wrong]
-            val samples = ArrayList<String>()
-            var packedNs = 0L
+            fun hintOf(item: StreamItem) = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
+            fun decideWith(src: ClueSource, item: StreamItem) = runCatching {
+                Harvest.decide(type, item.name, item.year, Harvest.posterFileOf(item.image), hintOf(item), src::poster, src::names, Harvest.providerRating(item.rating))
+            }.getOrNull()
+            // 1. Answers: today's rows against the packed list with the TV's own clues beside it (what the switch would use).
+            val packed = Format2Store.clues(db)!!
+            val combined = CombinedClues(packed)
+            var same = 0; var onlyRows = 0; var onlyNew = 0; var differ = 0; var keptAgree = 0; var keptDiffer = 0; var rowsKeptDiffer = 0
+            val onlyRowsSamples = ArrayList<String>(); val differSamples = ArrayList<String>()
+            val ruleCount = HashMap<String, Int>()
+            val t0 = System.nanoTime()
             for (item in list) {
-                val hint = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
-                val file = Harvest.posterFileOf(item.image)
-                val rating = Harvest.providerRating(item.rating)
-                val a = runCatching { Harvest.decide(type, item.name, item.year, file, hint, RowClues::poster, RowClues::names, rating) }.getOrNull()
-                val t0 = System.nanoTime()
-                val b = runCatching { Harvest.decide(type, item.name, item.year, file, hint, packed::poster, packed::names, rating) }.getOrNull()
-                packedNs += System.nanoTime() - t0
+                val a = decideWith(RowClues, item)
+                val b = decideWith(combined, item)
+                b?.second?.let { ruleCount[it] = (ruleCount[it] ?: 0) + 1 }
+                val kept = Ratings.fillState("$pl:${type.name}:${item.id}").second?.takeIf { !it.startsWith("local/") }
+                if (kept != null && b != null) { if (kept == b.first) keptAgree++ else keptDiffer++ }
+                if (kept != null && a != null && kept != a.first) rowsKeptDiffer++
+                val line = { "'${item.name}' (${item.year ?: "-"}) rows ${a?.second ?: "-"} ${a?.first ?: "-"}; new ${b?.second ?: "-"} ${b?.first ?: "-"}; kept ${kept ?: "-"}" }
                 when {
                     a?.first == b?.first -> same++
-                    a == null -> onlyPacked++
-                    b == null -> onlyRows++
-                    else -> differ++
-                }
-                val truth = item.tmdb?.trim()?.takeIf { t -> t.toLongOrNull()?.let { it > 0 } == true }?.let { "tmdb/$kind/$it" }
-                if (truth != null) {
-                    fun count(t: Tally, got: String?) { when (got) { null -> t.none++; truth -> t.right++; else -> t.wrong++ } }
-                    count(rows, a?.first); count(pk, b?.first)
-                    b?.let { (ref, h) -> how.getOrPut(h) { IntArray(2) }[if (ref == truth) 0 else 1]++ }
-                    if (b != null && b.first != truth && a?.first == truth && samples.size < 12) samples.add("now wrong: '${item.name}' (${item.year ?: "-"}) ${b.second} -> ${b.first}, provider ${truth}")
-                } else if (b != null) {
-                    val kept = Ratings.fillState("$pl:${type.name}:${item.id}").second
-                    if (kept != null && !kept.startsWith("local/")) { if (kept == b.first) keptAgree++ else keptDiffer++ }
+                    a == null -> onlyNew++
+                    b == null -> { onlyRows++; if (onlyRowsSamples.size < 15) onlyRowsSamples.add(line()) }
+                    else -> { differ++; if (differSamples.size < 15) differSamples.add(line()) }
                 }
             }
-            val withNumber = rows.right + rows.wrong + rows.none
-            fun pct(n: Int) = if (withNumber == 0) "-" else "%.1f%%".format(100.0 * n / withNumber)
-            log("${type.name}: ${list.size} titles; same answer $same, only today's rows $onlyRows, only the complete list $onlyPacked, different film $differ")
-            log("${type.name}: $withNumber with the provider's film number. Today's rows: right ${rows.right} (${pct(rows.right)}), wrong ${rows.wrong} (${pct(rows.wrong)}), none ${rows.none} (${pct(rows.none)})")
-            log("${type.name}: complete list: right ${pk.right} (${pct(pk.right)}), wrong ${pk.wrong} (${pct(pk.wrong)}), none ${pk.none} (${pct(pk.none)})")
-            log("${type.name}: complete list by rule: " + how.entries.sortedBy { it.key }.joinToString("; ") { "${it.key} ${it.value[0]} right / ${it.value[1]} wrong" })
-            log("${type.name}: no provider number: complete list agrees with the TV's kept link $keptAgree, differs $keptDiffer")
-            log("${type.name}: complete list decide: ${packedNs / 1_000_000} ms for ${list.size} titles")
-            samples.forEach { log("${type.name}: $it") }
+            val both = (System.nanoTime() - t0) / 1_000_000
+            log("${type.name}: ${list.size} titles; same answer $same, only today's rows $onlyRows, only the new list $onlyNew, different film $differ")
+            log("${type.name}: TV's kept link: new list agrees $keptAgree, differs $keptDiffer (today's rows differ $rowsKeptDiffer)")
+            log("${type.name}: new list by rule: " + ruleCount.entries.sortedBy { it.key }.joinToString("; ") { "${it.key} ${it.value}" })
+            log("${type.name}: both ways ${both} ms; groups unpacked ${packed.misses.joinToString("/")} (names/posters/facts/plain) in ${packed.missNanos / 1_000_000} ms")
+            onlyRowsSamples.forEach { log("${type.name}: only rows: $it") }
+            differSamples.forEach { log("${type.name}: different: $it") }
+            // 2. Speed: the new list alone, with a bigger cache, titles in name-group order.
+            for (cache in listOf(96, 2048)) {
+                System.gc()
+                val rt = Runtime.getRuntime(); val before = rt.totalMemory() - rt.freeMemory()
+                val p2 = Format2Store.clues(db, cache)!!
+                val c2 = CombinedClues(p2)
+                val sorted = list.sortedBy { Harvest.nameKey(type.name, it.name)?.let(Format2::group) ?: -1 }
+                val s0 = System.nanoTime()
+                for (item in sorted) decideWith(c2, item)
+                val ms = (System.nanoTime() - s0) / 1_000_000
+                val after = rt.totalMemory() - rt.freeMemory()
+                log("${type.name}: speed, cache $cache, sorted: $ms ms (${"%.2f".format(ms.toDouble() / list.size)} ms a title); unpacked ${p2.misses.joinToString("/")} in ${p2.missNanos / 1_000_000} ms; memory +${(after - before) / 1_048_576} MB")
+            }
         }
         log("done")
     }

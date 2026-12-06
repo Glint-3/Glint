@@ -1162,6 +1162,17 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         }
     }
 
+    /** The TV's OWN clues only (src = 0: learned here, or a library row from before version 16), for use beside the packed list. */
+    fun posterClueOwn(file: String): String? =
+        readableDatabase.rawQuery("SELECT ref FROM poster_clue WHERE file = ? AND src = 0", arrayOf(file)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    fun nameCluesOwn(k: String): List<Harvest.NameHit> =
+        readableDatabase.rawQuery("SELECT ref, year, sure, rating FROM name_clue WHERE k = ? AND src = 0", arrayOf(k)).use { c ->
+            val out = ArrayList<Harvest.NameHit>(c.count)
+            while (c.moveToNext()) out.add(Harvest.NameHit(c.getString(0), c.getInt(1), c.getInt(2), c.getInt(3)))
+            out
+        }
+
     /** The film one poster file belongs to, or null. */
     fun posterClue(file: String): String? =
         readableDatabase.rawQuery("SELECT ref FROM poster_clue WHERE file = ?", arrayOf(file)).use { c -> if (c.moveToFirst()) c.getString(0) else null }

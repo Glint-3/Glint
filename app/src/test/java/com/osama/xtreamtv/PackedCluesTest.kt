@@ -27,7 +27,7 @@ class PackedCluesTest {
         return out
     }
 
-    private fun tiny(): Pair<PackedClues, File> {
+    internal fun tiny(): Pair<PackedClues, File> {
         val dir = File(javaClass.classLoader!!.getResource("format2-tiny/manifest2.json")!!.toURI()).parentFile
         val blobs = blobsOf(File(dir, "index"))
         return PackedClues({ p, g -> blobs[p to g] }) to File(dir, "golden.jsonl")

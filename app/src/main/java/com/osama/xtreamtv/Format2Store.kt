@@ -79,6 +79,7 @@ object Format2Store {
     fun install(db: SQLiteDatabase, dir: File, m: Manifest, parts: List<Format2.Part> = FIRST_PARTS, keepGoing: () -> Boolean = { true }): Int {
         ensureTable(db)
         setMeta(db, "packed_ready", "0")
+        changed?.invoke()
         var stored = 0
         for (part in parts) {
             val paths = m.index[part] ?: throw Problem("no ${part.name.lowercase()}")
@@ -114,6 +115,7 @@ object Format2Store {
             setMeta(db, "packed_ready", "1")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        changed?.invoke()
         return stored
     }
 
@@ -138,5 +140,9 @@ object Format2Store {
             db.execSQL("DELETE FROM meta WHERE k IN ('packed_ready', 'packed_version', 'packed_base_day', 'packed_name_rule', 'packed_parts')")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        changed?.invoke()
     }
+
+    /** Told when a list starts coming in, is whole, or goes ([Clues] then re-reads which source to use). */
+    @Volatile var changed: (() -> Unit)? = null
 }
