@@ -89,15 +89,23 @@ object NewPlaylistJob {
             // Each title's group worked out once: sortedBy would work it out again at every comparison
             // (about 900,000 times for 29,000 titles: 75 s on the emulator, 6 Dec).
             val tGroup = SystemClock.uptimeMillis()
-            val sorted = items.map { (Harvest.nameKey(it.type.name, it.name)?.let(Format2::group) ?: -1) to it }
-                .sortedBy { it.first }.map { it.second }
+            // The bar by measured time (emulator 7 Dec, build 403: groups 3.3 s, posters 11.3 s, titles 14.2 s; on the
+            // TV the bar stood at 0% for 20 s): groups the first 15%, posters to 40%, the titles the rest.
+            val n = items.size.coerceAtLeast(1)
+            val atGroups = (n * 0.15).toInt(); val atPosters = (n * 0.4).toInt()
+            val keyed = ArrayList<Pair<Int, StreamItem>>(items.size)
+            for ((i, it) in items.withIndex()) {
+                if (i % 1000 == 0 && !cancelled) set(State(Step.MATCHING, titles = items.size, done = (atGroups.toLong() * i / n).toInt(), posters = wallStart))
+                keyed.add((Harvest.nameKey(it.type.name, it.name)?.let(Format2::group) ?: -1) to it)
+            }
+            val sorted = keyed.sortedBy { it.first }.map { it.second }
             // Every poster answered first, the list's pieces in their own order (TV 7 Dec: one at a time, 72 s -> 205 s).
-            // The bar moves from the first second (TV 7 Dec: 36 s of posters looked up before the first title, the bar
-            // standing still): the look-up is the first half of the bar, the titles the second.
-            val half = items.size / 2
+            val tSorted = SystemClock.uptimeMillis(); var tOwn = 0L
             val posterOf: Map<String, String?>? = src?.let { s -> s.posters(sorted.mapNotNull { Harvest.posterFileOf(it.image) }) { x ->
-                if (!cancelled) set(State(Step.MATCHING, titles = items.size, done = (half * x).toInt(), posters = wallStart)) } }
+                if (tOwn == 0L && x >= 0.2f) tOwn = SystemClock.uptimeMillis()
+                if (!cancelled) set(State(Step.MATCHING, titles = items.size, done = atGroups + ((atPosters - atGroups) * x).toInt(), posters = wallStart)) } }
             val groupMs = SystemClock.uptimeMillis() - tGroup
+            if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "matching laps: sort ${tSorted - tGroup} ms, own posters ${if (tOwn > 0) tOwn - tSorted else -1} ms, list posters ${if (tOwn > 0) SystemClock.uptimeMillis() - tOwn else -1} ms")
             var kept = 0L; var decide = 0L
             // The wall fills while matching runs (TV 7 Dec: a minute of empty grey frames): posters of films this TV
             // already holds, from the answers found so far.
@@ -106,7 +114,7 @@ object NewPlaylistJob {
                 if (cancelled) return
                 if (i % 500 == 0) {
                     if (early.size < WALL) for (r in refOf.values) { if (early.size >= WALL || tried.size >= 400) break; if (tried.add(r)) postersOf(listOf(r)).firstOrNull()?.let { early.add(it) } }
-                    set(State(Step.MATCHING, titles = items.size, done = half + i * (items.size - half) / items.size.coerceAtLeast(1), posters = early.toList()))
+                    set(State(Step.MATCHING, titles = items.size, done = atPosters + (i.toLong() * (n - atPosters) / n).toInt(), posters = early.toList()))
                 }
                 val k0 = System.nanoTime()
                 val type = item.type

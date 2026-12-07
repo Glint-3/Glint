@@ -34,7 +34,11 @@ object RowClues : ClueSource {
  * only the TV knows still answers. The library's partial rows (src = 1) are not read: the list has them all.
  */
 class CombinedClues(private val packed: PackedClues, private val own: OwnClues = RowOwnClues) : ClueSource {
-    interface OwnClues { fun poster(file: String): String?; fun names(key: String): List<Harvest.NameHit>; fun minutes(ref: String): Int }
+    interface OwnClues {
+        fun poster(file: String): String?; fun names(key: String): List<Harvest.NameHit>; fun minutes(ref: String): Int
+        /** All of this TV's own poster rows in one read, or null when there are more than [max] (then one by one). */
+        fun allPosters(max: Int): Map<String, String>? = null
+    }
 
     /** The TV's own clue first: it holds the whole poster file, the list only its first 8 letters (6 Dec run: 15 of 15 differences were the list's code naming another film). */
     override fun poster(file: String): String? = own.poster(file) ?: packed.poster(file)
@@ -44,12 +48,14 @@ class CombinedClues(private val packed: PackedClues, private val own: OwnClues =
         val out = HashMap<String, String?>(files.size * 2)
         val rest = ArrayList<String>()
         val all = files.distinct()
-        // Progress: the TV's own rows first (about a third of the time on the TV, 7 Dec), then the list's pieces.
+        // The TV's own rows in one read (emulator 7 Dec: 29,000 single look-ups took 6.9 s, more than the list's pieces),
+        // one by one only when there are very many. Progress: own rows the first fifth, then the list's pieces.
+        val mine = own.allPosters(300_000)
         for ((i, f) in all.withIndex()) {
-            if (progress != null && i % 512 == 0) progress(0.35f * i / all.size)
-            val o = own.poster(f); if (o != null) out[f] = o else rest.add(f)
+            if (progress != null && i % 512 == 0) progress(0.2f * i / all.size)
+            val o = if (mine != null) mine[f] else own.poster(f); if (o != null) out[f] = o else rest.add(f)
         }
-        out.putAll(packed.posters(rest, progress?.let { p -> { x: Float -> p(0.35f + 0.65f * x) } }))
+        out.putAll(packed.posters(rest, progress?.let { p -> { x: Float -> p(0.2f + 0.8f * x) } }))
         return out
     }
 
@@ -74,6 +80,7 @@ class CombinedClues(private val packed: PackedClues, private val own: OwnClues =
 
 object RowOwnClues : CombinedClues.OwnClues {
     override fun poster(file: String): String? = Ratings.db.posterClueOwn(file)
+    override fun allPosters(max: Int): Map<String, String>? = Ratings.db.posterCluesOwnAll(max)
     override fun names(key: String): List<Harvest.NameHit> = Ratings.db.nameCluesOwn(key)
     override fun minutes(ref: String): Int = Ratings.db.workMinutes(ref)
 }

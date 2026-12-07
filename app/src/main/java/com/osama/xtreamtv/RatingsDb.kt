@@ -1141,6 +1141,15 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun posterClueOwn(file: String): String? =
         readableDatabase.rawQuery("SELECT ref FROM poster_clue WHERE file = ? AND src = 0", arrayOf(file)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
+    /** Every own poster row (src = 0), file to film; null when there are more than [max]. */
+    fun posterCluesOwnAll(max: Int): Map<String, String>? =
+        readableDatabase.rawQuery("SELECT file, ref FROM poster_clue WHERE src = 0 LIMIT ${max + 1}", null).use { c ->
+            if (c.count > max) return@use null
+            val out = HashMap<String, String>(c.count * 2)
+            while (c.moveToNext()) out[c.getString(0)] = c.getString(1)
+            out
+        }
+
     fun nameCluesOwn(k: String): List<Harvest.NameHit> =
         readableDatabase.rawQuery("SELECT ref, year, sure, rating FROM name_clue WHERE k = ? AND src = 0", arrayOf(k)).use { c ->
             val out = ArrayList<Harvest.NameHit>(c.count)
