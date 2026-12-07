@@ -48,6 +48,8 @@ object NewPlaylistJob {
     @Volatile private var toFetch: List<String> = emptyList()
     /** TEST: decide every title afresh (not its kept link) and compare each answer with the last such run (np_answers.txt). */
     @Volatile var freshForTest = false
+    /** Test builds: titles whose name holds one of these words (lower case) log what the matching saw. */
+    @Volatile var traceForTest: List<String>? = null
 
     private fun set(s: State) { state = s; main.post { for (w in watchers) w(s) } }
 
@@ -98,8 +100,10 @@ object NewPlaylistJob {
                 val ref = keptRef ?: if (type != ContentType.MOVIE && type != ContentType.SERIES) null else runCatching {
                     val hint = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
                     val file = Harvest.posterFileOf(item.image)
-                    if (src != null) Harvest.decide(type, item.name, item.year, file, hint, { f -> if (posterOf != null && posterOf.containsKey(f)) posterOf[f] else src.poster(f) }, src::names, Harvest.providerRating(item.rating))?.first
-                    else Harvest.decide(type, item.name, item.year, file, hint, Clues::poster, Clues::names, Harvest.providerRating(item.rating))?.first
+                    val got = if (src != null) Harvest.decide(type, item.name, item.year, file, hint, { f -> if (posterOf != null && posterOf.containsKey(f)) posterOf[f] else src.poster(f) }, src::names, Harvest.providerRating(item.rating))
+                    else Harvest.decide(type, item.name, item.year, file, hint, Clues::poster, Clues::names, Harvest.providerRating(item.rating))
+                    if (BuildConfig.GLINT_TEST && src != null) traceForTest?.let { words -> if (words.any { item.name?.lowercase()?.contains(it) == true }) trace(type, item, file, hint, got, posterOf, src) }
+                    got?.first
                 }.getOrNull()
                 decide += System.nanoTime() - k1
                 ref?.let { refOf[item] = it }
@@ -170,16 +174,28 @@ object NewPlaylistJob {
         State(step, titles, known, newFilms, unknown, bytesAll, bytesDone, posters, done)
 
     /** TEST: each title's answer (type:id -> film or -) against the last fresh run; only counts and film numbers are logged. */
+    /** Test builds only: one title's evidence (no addresses: poster file names are the picture's own name). */
+    private fun trace(type: ContentType, item: StreamItem, file: String?, hint: IntRange?, got: Pair<String, String>?, posterOf: Map<String, String?>?, src: CombinedClues) {
+        val kind = if (type == ContentType.MOVIE) "MOVIE" else "SERIES"
+        val clean = Versions.cleaned(item.name ?: "", item.year).first
+        val hits = Harvest.nameKey(kind, clean)?.let { k -> src.names(k).joinToString(" ") { "${it.ref}/${it.year}/s${it.sure}/r${it.rating}" } }
+        val own = file?.let { RowOwnClues.poster(it) }
+        android.util.Log.i("GlintTrace", "'${item.name}' year=${item.year} hint=$hint file=${file?.take(12)} bulk=${file?.let { posterOf?.get(it) }} one=${file?.let { src.poster(it) }} own=$own -> $got; names[$clean]: $hits")
+    }
+
     private fun compareAnswers(app: android.content.Context, items: List<StreamItem>, refOf: Map<StreamItem, String>) {
         val f = java.io.File(app.filesDir, "np_answers.txt")
-        val now = items.associate { "${it.type.name}:${it.id}" to (refOf[it] ?: "-") }
-        val old = if (f.exists()) f.readLines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap() else emptyMap()
+        // Kept with each title's name: a provider may give an item number to another title between two runs (TV 7 Dec:
+        // "Bee Movie" and "Bee Movie (1986)" swapped numbers and showed as a changed answer). Those are counted apart.
+        val now = items.associate { "${it.type.name}:${it.id}" to ((refOf[it] ?: "-") to (it.name ?: "").replace('\t', ' ').replace('\n', ' ')) }
+        val old = if (f.exists()) f.readLines().mapNotNull { l -> l.split('\t').takeIf { it.size >= 2 }?.let { it[0] to (it[1] to it.getOrNull(2)) } }.toMap() else emptyMap()
         if (old.isNotEmpty()) {
-            var same = 0; var lost = 0; var gained = 0; var other = 0; val ex = ArrayList<String>()
-            for ((k, v) in now) { val o = old[k] ?: continue
+            var same = 0; var lost = 0; var gained = 0; var other = 0; var moved = 0; val ex = ArrayList<String>()
+            for ((k, nv) in now) { val (v, name) = nv; val (o, oldName) = old[k] ?: continue
+                if (oldName != null && oldName != name) { moved++; continue }
                 when { o == v -> same++; v == "-" -> { lost++; if (ex.size < 8) ex.add("lost $o") }; o == "-" -> { gained++; if (ex.size < 8) ex.add("gained $v") }; else -> { other++; if (ex.size < 8) ex.add("$o -> $v") } } }
-            android.util.Log.i("GlintLibrary", "answers against the last fresh run: $same same, $other a different film, $lost lost, $gained gained; ${ex.joinToString()}")
+            android.util.Log.i("GlintLibrary", "answers against the last fresh run: $same same, $other a different film, $lost lost, $gained gained, $moved numbers now another title; ${ex.joinToString()}")
         } else android.util.Log.i("GlintLibrary", "answers saved (${now.size}); the next fresh run compares")
-        f.writeText(now.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+        f.writeText(now.entries.joinToString("\n") { "${it.key}\t${it.value.first}\t${it.value.second}" })
     }
 }
