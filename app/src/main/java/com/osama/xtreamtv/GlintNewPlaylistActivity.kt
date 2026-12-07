@@ -262,7 +262,7 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
 
     /** The step working now: its words and bar move with the count (owner, 6 Dec: "Matching" looked stuck). */
     private fun updateWorking(s: NewPlaylistJob.State) {
-        workingText?.text = if (s.step == NewPlaylistJob.Step.MATCHING) "Matching with your library · ${n(s.done)} of ${n(s.titles)}"
+        workingText?.text = if (s.step == NewPlaylistJob.Step.MATCHING) "Matching with your library · ${(shareOf(s) * 100).toInt()}%"
             else "Downloading the new ones · ${mb(s.bytesDone)} of ${mb(s.bytesAll)}"
         val track = progressTrack ?: return
         val fill = progressFill ?: return

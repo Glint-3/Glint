@@ -167,10 +167,12 @@ class PackedClues(
      * title in name order, the poster pieces were unpacked again and again, matching 72 s -> 205 s once the old poster
      * rows had gone). Same answers as [poster].
      */
-    fun posters(files: Collection<String>): Map<String, String?> {
+    fun posters(files: Collection<String>, progress: ((Float) -> Unit)? = null): Map<String, String?> {
         val byCode = files.filter { it.length >= 8 }.groupBy { it.take(8) }
         val out = HashMap<String, String?>(files.size * 2)
-        for (code in byCode.keys.sortedBy(Format2::group)) {
+        val codes = byCode.keys.sortedBy(Format2::group)
+        for ((i, code) in codes.withIndex()) {
+            if (progress != null && i % 256 == 0) progress(i.toFloat() / codes.size)
             val ref = posterOwners(code).singleOrNull()?.let(Format2::refOf)
             for (f in byCode.getValue(code)) out[f] = ref
         }

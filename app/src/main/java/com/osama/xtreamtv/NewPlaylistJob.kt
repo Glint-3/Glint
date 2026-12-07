@@ -82,6 +82,9 @@ object NewPlaylistJob {
             val refOf = HashMap<StreamItem, String>()
             // Faster than title by title in the playlist's order (emulator 6 Dec: 0.66 -> 0.23 ms a film): titles in
             // name-group order, through a reader of its own with a bigger cache, let go after this step.
+            // The wall's first posters before anything is matched: films this TV already holds for its playlists.
+            val wallStart = runCatching { postersOf(Ratings.db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' ORDER BY random() LIMIT 60", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }).take(WALL) }.getOrDefault(emptyList())
+            set(State(Step.MATCHING, titles = items.size, posters = wallStart))
             val src: CombinedClues? = Format2Store.clues(Ratings.db.writableDatabase, 2048)?.let { CombinedClues(it) }
             // Each title's group worked out once: sortedBy would work it out again at every comparison
             // (about 900,000 times for 29,000 titles: 75 s on the emulator, 6 Dec).
@@ -89,17 +92,21 @@ object NewPlaylistJob {
             val sorted = items.map { (Harvest.nameKey(it.type.name, it.name)?.let(Format2::group) ?: -1) to it }
                 .sortedBy { it.first }.map { it.second }
             // Every poster answered first, the list's pieces in their own order (TV 7 Dec: one at a time, 72 s -> 205 s).
-            val posterOf: Map<String, String?>? = src?.let { s -> s.posters(sorted.mapNotNull { Harvest.posterFileOf(it.image) }) }
+            // The bar moves from the first second (TV 7 Dec: 36 s of posters looked up before the first title, the bar
+            // standing still): the look-up is the first half of the bar, the titles the second.
+            val half = items.size / 2
+            val posterOf: Map<String, String?>? = src?.let { s -> s.posters(sorted.mapNotNull { Harvest.posterFileOf(it.image) }) { x ->
+                if (!cancelled) set(State(Step.MATCHING, titles = items.size, done = (half * x).toInt(), posters = wallStart)) } }
             val groupMs = SystemClock.uptimeMillis() - tGroup
             var kept = 0L; var decide = 0L
             // The wall fills while matching runs (TV 7 Dec: a minute of empty grey frames): posters of films this TV
             // already holds, from the answers found so far.
-            val early = ArrayList<String>(); val tried = HashSet<String>()
+            val early = ArrayList<String>(wallStart); val tried = HashSet<String>()
             for ((i, item) in sorted.withIndex()) {
                 if (cancelled) return
                 if (i % 500 == 0) {
                     if (early.size < WALL) for (r in refOf.values) { if (early.size >= WALL || tried.size >= 400) break; if (tried.add(r)) postersOf(listOf(r)).firstOrNull()?.let { early.add(it) } }
-                    set(State(Step.MATCHING, titles = items.size, done = i, posters = early.toList()))
+                    set(State(Step.MATCHING, titles = items.size, done = half + i * (items.size - half) / items.size.coerceAtLeast(1), posters = early.toList()))
                 }
                 val k0 = System.nanoTime()
                 val type = item.type

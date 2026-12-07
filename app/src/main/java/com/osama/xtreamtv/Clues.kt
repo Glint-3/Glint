@@ -40,11 +40,16 @@ class CombinedClues(private val packed: PackedClues, private val own: OwnClues =
     override fun poster(file: String): String? = own.poster(file) ?: packed.poster(file)
 
     /** Many at once (the new playlist's matching): the TV's own first, the rest from the list piece by piece. */
-    fun posters(files: Collection<String>): Map<String, String?> {
+    fun posters(files: Collection<String>, progress: ((Float) -> Unit)? = null): Map<String, String?> {
         val out = HashMap<String, String?>(files.size * 2)
         val rest = ArrayList<String>()
-        for (f in files.distinct()) { val o = own.poster(f); if (o != null) out[f] = o else rest.add(f) }
-        out.putAll(packed.posters(rest))
+        val all = files.distinct()
+        // Progress: the TV's own rows first (about a third of the time on the TV, 7 Dec), then the list's pieces.
+        for ((i, f) in all.withIndex()) {
+            if (progress != null && i % 512 == 0) progress(0.35f * i / all.size)
+            val o = own.poster(f); if (o != null) out[f] = o else rest.add(f)
+        }
+        out.putAll(packed.posters(rest, progress?.let { p -> { x: Float -> p(0.35f + 0.65f * x) } }))
         return out
     }
 
