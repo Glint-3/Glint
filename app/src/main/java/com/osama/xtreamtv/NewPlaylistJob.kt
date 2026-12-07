@@ -61,7 +61,7 @@ object NewPlaylistJob {
     fun start(context: Context) {
         val app = context.applicationContext
         if (thread?.isAlive == true) return
-        cancelled = false
+        cancelled = false; shownForTest = false
         set(State(Step.READING))
         thread = Thread({ runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }; run(app) }, "new-playlist").apply { isDaemon = true; start() }
     }
@@ -158,10 +158,26 @@ object NewPlaylistJob {
         }
     }
 
+    /** TEST: the page shown in one state with the mock-ups' numbers and this TV's posters; nothing is matched or downloaded. */
+    @Volatile private var shownForTest = false
+    fun showForTest(which: String) {
+        if (!BuildConfig.GLINT_TEST || thread?.isAlive == true) return
+        val posters = runCatching { postersOf(Ratings.db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%' ORDER BY random() LIMIT 60", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }) }.getOrDefault(emptyList())
+        val mb = 1_048_576L
+        shownForTest = true; toFetch = emptyList()
+        set(when (which) {
+            "ask" -> State(Step.ASK, 24_750, 15_210, 6_085, 3_455, 9 * mb, 0, posters.take(9))
+            "nointernet" -> State(Step.NO_INTERNET, 24_750, 19_830, 1_465, 3_455, 2 * mb, 0, posters)
+            "noroom" -> State(Step.NO_ROOM, 24_750, 19_830, 1_465, 3_455, 2 * mb, 0, posters)
+            else -> State(Step.DOWNLOADING, 24_750, 19_830, 1_465, 3_455, 2 * mb + mb / 10, mb + mb / 5, posters.take(12))
+        })
+    }
+
     /** "Download now" on the ask (on the page's thread: the work goes to the job's thread). */
     fun downloadNow(context: Context) {
         val app = context.applicationContext
         val s = state
+        if (shownForTest) { shownForTest = false; set(s.copy(Step.READY)); return }
         if (s.step != Step.ASK || thread?.isAlive == true) return
         thread = Thread({ download(app, s) }, "new-playlist").apply { isDaemon = true; start() }
     }

@@ -239,6 +239,8 @@ object LibraryJob {
                 if (i.hasExtra("newplaylist_fresh")) NewPlaylistJob.freshForTest = i.getBooleanExtra("newplaylist_fresh", false)
                 // --es newplaylist_trace "bee movie,persona": those titles log what the matching saw (tag GlintTrace).
                 if (i.hasExtra("newplaylist_trace")) NewPlaylistJob.traceForTest = i.getStringExtra("newplaylist_trace")?.split(',')?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }
+                // --es newplaylist_show downloading|ask|nointernet|noroom: the page in that state (mock-ups' numbers, nothing downloaded).
+                i.getStringExtra("newplaylist_show")?.let { w -> NewPlaylistJob.showForTest(w); app.startActivity(GlintNewPlaylistActivity.intent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 if (i.getBooleanExtra("newplaylist_open", false)) app.startActivity(GlintNewPlaylistActivity.intent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 // --ez moveover true: the move-over now (old library rows the complete list holds go); --ez moveover_again true: forget it was done.
                 if (i.getBooleanExtra("moveover", false) || i.getBooleanExtra("moveover_again", false)) Thread({

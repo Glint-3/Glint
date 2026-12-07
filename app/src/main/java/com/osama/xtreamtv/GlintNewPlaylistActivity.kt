@@ -57,7 +57,14 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
     private val watch: (NewPlaylistJob.State) -> Unit = { show(it) }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun mb(bytes: Long) = if (bytes < 1_048_576) "%.1f MB".format(bytes / 1_048_576.0) else "${(bytes + 524_288) / 1_048_576} MB"
+    /** "2.1 MB", "9 MB", "14 MB" (the mock-ups: one decimal below 10 MB, none when it is .0). */
+    private fun mb(bytes: Long) = "${mbNumber(bytes)} MB"
+    private fun mbNumber(bytes: Long): String {
+        val v = bytes / 1_048_576.0
+        if (v >= 10) return "${(bytes + 524_288) / 1_048_576}"
+        val t = Math.round(v * 10).coerceAtLeast(1)
+        return if (t % 10 == 0L) "${t / 10}" else "${t / 10}.${t % 10}"
+    }
     private fun n(v: Int) = "%,d".format(v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,7 +123,9 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         left.addView(stepsBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(15) })
         tilesBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         // Room kept for the three number tiles while they are not there yet: the button stays where it will be (np-a).
-        left.addView(tilesBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(TILE_H)).apply { topMargin = dp(22) })
+        // Room kept for the numbers (nothing moves when they come); taller when bigger text wraps (size rule).
+        tilesBox?.minimumHeight = dp(TILE_H)
+        left.addView(tilesBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(22) })
         actionBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         left.addView(actionBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(50) })
         buildWall()
@@ -172,16 +181,18 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
     }
 
     private fun tile(parent: LinearLayout, number: String, words: String, small: String, bar: Int) {
-        val t = panel().apply { setPadding(dp(14), dp(12), dp(12), dp(12)) }
+        // np-a: the line at the box's own left edge, the words 17.5 dp in, three lines that never cut (they wrap
+        // and the box grows when the text is bigger).
+        val t = panel().apply { setPadding(dp(1), dp(15), dp(8), dp(12)); minimumHeight = dp(TILE_H) }
         parent.addView(t, LinearLayout.LayoutParams(dp(175), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(12) })
         val inner = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        t.addView(inner)
-        inner.addView(View(this).apply { setBackgroundColor(bar) }, LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(12) })
+        t.addView(inner, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        inner.addView(View(this).apply { setBackgroundColor(bar) }, LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(13); bottomMargin = dp(3) })
         val words2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        inner.addView(words2)
-        text(words2, number, R.style.GText_Title, 25f)
-        text(words2, words, R.style.GText_Body, 15f, top = 4)
-        text(words2, small, R.style.GText_Label, 12.5f, top = 2)
+        inner.addView(words2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        text(words2, number, R.style.GText_Title, 23f)
+        text(words2, words, R.style.GText_Body, 14.5f, top = 3)
+        text(words2, small, R.style.GText_Label, 12f, top = 1)
     }
 
     private fun show(s: NewPlaylistJob.State) {
@@ -221,7 +232,7 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         if (st == NewPlaylistJob.Step.MATCHING) { workingText = m.getChildAt(1) as? TextView; progressBar(steps, s) }
         val dl = when (st) {
             NewPlaylistJob.Step.ASK -> "Details for ${n(s.newFilms)} new titles"
-            NewPlaylistJob.Step.DOWNLOADING -> "Downloading the new ones · ${mb(s.bytesDone)} of ${mb(s.bytesAll)}"
+            NewPlaylistJob.Step.DOWNLOADING -> "Downloading the new ones · ${mbNumber(s.bytesDone)} of ${mb(s.bytesAll)}"
             else -> if (matched) "New ones downloaded · ${mb(s.bytesAll)}" else "Downloading the new ones"
         }
         val d = step(steps, dl, when (st) { NewPlaylistJob.Step.ASK, NewPlaylistJob.Step.DOWNLOADING -> 1; NewPlaylistJob.Step.HOME, NewPlaylistJob.Step.READY -> 2; else -> 0 })
@@ -263,7 +274,7 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
     /** The step working now: its words and bar move with the count (owner, 6 Dec: "Matching" looked stuck). */
     private fun updateWorking(s: NewPlaylistJob.State) {
         workingText?.text = if (s.step == NewPlaylistJob.Step.MATCHING) "Matching with your library · ${(shareOf(s) * 100).toInt()}%"
-            else "Downloading the new ones · ${mb(s.bytesDone)} of ${mb(s.bytesAll)}"
+            else "Downloading the new ones · ${mbNumber(s.bytesDone)} of ${mb(s.bytesAll)}"
         val track = progressTrack ?: return
         val fill = progressFill ?: return
         fill.layoutParams = (fill.layoutParams as FrameLayout.LayoutParams).apply { width = (dp(350) * shareOf(s)).toInt() }
@@ -289,8 +300,8 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         box.removeAllViews()
         val card = panel()
         box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        text(card, "About ${mb(s.bytesAll)} to download", R.style.GText_Title, 22f)
-        text(card, "Larger than usual: this playlist has many titles your TV has not seen before.", R.style.GText_Body, 15f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(440) }
+        text(card, "About ${mb(s.bytesAll)} to download", R.style.GText_Title, 20f)
+        text(card, "Larger than usual: this playlist has many titles your TV has not seen before.", R.style.GText_Body, 14f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(300) }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
         val now = Glint.pill(this, "Download now", main = true).apply { setOnClickListener { NewPlaylistJob.downloadNow(this@GlintNewPlaylistActivity) } }
@@ -311,16 +322,16 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val first: TextView
         if (s.step == NewPlaylistJob.Step.NO_ROOM) {
-            text(card, "Not enough room on this TV", R.style.GText_Title, 22f)
-            text(card, "The new titles need about ${mb(s.bytesAll)}. Free up some space, or carry on without them.", R.style.GText_Body, 15f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(520) }
+            text(card, "Not enough room on this TV", R.style.GText_Title, 19f)
+            text(card, "The new titles need about ${mb(s.bytesAll)}. Free up some space, or carry on without them.", R.style.GText_Body, 14f, themeColor(R.attr.appTextSecondary), 8)
             first = Glint.pill(this, "Free up space", main = true).apply { setOnClickListener { openStorage() } }
             row.addView(first)
             row.addView(Glint.pill(this, "Continue to Home").apply { setOnClickListener { goHome() } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(10) })
         } else {
-            text(card, "No internet", R.style.GText_Title, 22f)
+            text(card, "No internet", R.style.GText_Title, 19f)
             val words = if (s.titles > 0 && s.known > 0) "${n(s.known)} titles are ready from your library. The ${n(s.newFilms)} new ones download when it is back."
                 else "Your titles are ready to watch. Their details download when the internet is back."
-            text(card, words, R.style.GText_Body, 15f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(520) }
+            text(card, words, R.style.GText_Body, 14f, themeColor(R.attr.appTextSecondary), 8)
             first = Glint.pill(this, "Continue to Home", main = true).apply { setOnClickListener { goHome() } }
             row.addView(first)
         }
