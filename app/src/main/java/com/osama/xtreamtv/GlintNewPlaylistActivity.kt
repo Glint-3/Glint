@@ -46,6 +46,8 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
     private var progressFill: View? = null
     private var progressTrack: FrameLayout? = null
     private var mainButton: TextView? = null
+    /** The number tiles' height (np-a: 150 px; Glint's 1200-wide screen: 1 = 1.6 px at 1080p). */
+    private val TILE_H = 94
     private val wall = ArrayList<ImageView>()
     private val wallOrder = intArrayOf(6, 0, 13, 9, 2, 11, 4, 14, 7, 1, 12, 5, 10, 3, 8)
     private var wallShown = 0
@@ -65,14 +67,14 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
             val tv = android.util.TypedValue()
             if (theme.resolveAttribute(R.attr.appBackground, tv, true) && tv.resourceId != 0) setBackgroundResource(tv.resourceId)
         }
-        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(38), dp(28), dp(38), dp(48)) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(48), dp(40), dp(59), dp(48)) }
         frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        footer = TextView(this).apply { TextViewCompat.setTextAppearance(this, R.style.GText_Label); textSize = 13f }
-        frame.addView(footer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(38); bottomMargin = dp(18) })
+        footer = TextView(this).apply { TextViewCompat.setTextAppearance(this, R.style.GText_Label); textSize = 15f }
+        frame.addView(footer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(48); bottomMargin = dp(16) })
         left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.52f))
-        root.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.48f).apply { leftMargin = dp(24) })
+        root.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(right, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { leftMargin = dp(24) })
         setContentView(frame)
         build()
         Diag.log("ui", "new playlist page opened")
@@ -106,55 +108,57 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
     private fun build() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         left.addView(row)
-        text(row, "GLINT", R.style.GText_Body, 15f)
-        text(row, "   Adding a playlist · step 2 of 2", R.style.GText_Label, 13f)
-        text(left, "Getting your new playlist ready", R.style.GText_Display, 34f, top = 30)
-        text(left, "Your family library already knows most of it. Only what is missing is downloaded.", R.style.GText_Body, 16f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(520) }
+        text(row, "GLINT", R.style.GText_Body, 19f)
+        text(row, "   Adding a playlist · step 2 of 2", R.style.GText_Label, 15f)
+        text(left, "Getting your new playlist ready", R.style.GText_Display, 40f, top = 38)
+        text(left, "Your family library already knows most of it. Only what is missing is downloaded.", R.style.GText_Body, 17.5f, themeColor(R.attr.appTextSecondary), 8).apply { maxWidth = dp(550); setLineSpacing(dp(4).toFloat(), 1f) }
         stepsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        left.addView(stepsBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(22) })
+        left.addView(stepsBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(15) })
         tilesBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        left.addView(tilesBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
+        // Room kept for the three number tiles while they are not there yet: the button stays where it will be (np-a).
+        left.addView(tilesBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(TILE_H)).apply { topMargin = dp(22) })
         actionBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        left.addView(actionBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(22) })
+        left.addView(actionBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(50) })
         buildWall()
     }
 
     private fun buildWall() {
         right.removeAllViews(); wall.clear(); wallShown = 0; wallTried = 0; wallFilled = 0
+        // As np-a: 5 x 3 posters of 94 x 141, 10 apart (150 x 225 px, 16 px at 1080p), the top at 260 px.
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        right.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(80) })
+        right.gravity = Gravity.END
+        right.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(122) })
         for (r in 0 until 3) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            grid.addView(row)
+            grid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (r < 2) bottomMargin = dp(10) })
             for (c in 0 until 5) {
                 val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; setBackgroundResource(R.drawable.bg_g_skeleton); setTag(R.id.g_skeleton, true) }
-                row.addView(iv, LinearLayout.LayoutParams(0, dp(112), 1f).apply { if (c < 4) rightMargin = dp(10); bottomMargin = dp(10) })
+                row.addView(iv, LinearLayout.LayoutParams(dp(94), dp(141)).apply { if (c < 4) rightMargin = dp(10) })
                 wall.add(iv)
             }
         }
-        grid.post { for (iv in wall) if (iv.width > 0) iv.layoutParams = (iv.layoutParams as LinearLayout.LayoutParams).apply { height = iv.width * 3 / 2 }; grid.requestLayout() }
     }
 
     /** A step: 2 done (blue circle, tick), 1 now (ring with a dot), 0 next (dim ring). */
-    private fun step(parent: LinearLayout, words: String, state: Int, green: Boolean = false): LinearLayout {
+    private fun step(parent: LinearLayout, words: String, state: Int, green: Boolean = false, sizeSp: Float = 17.5f): LinearLayout {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        parent.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        parent.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
         val mark = FrameLayout(this)
         when (state) {
             2 -> {
                 mark.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (green) 0xFF2EA062.toInt() else themeColor(R.attr.appAccent)) }
-                mark.addView(ImageView(this).apply { setImageResource(R.drawable.ic_g_check); setColorFilter(0xFFFFFFFF.toInt()) }, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
+                mark.addView(ImageView(this).apply { setImageResource(R.drawable.ic_g_check); setColorFilter(0xFFFFFFFF.toInt()) }, FrameLayout.LayoutParams(dp(11), dp(11), Gravity.CENTER))
             }
             1 -> {
                 mark.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), 0xFFF2F4F8.toInt()) }
-                mark.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFF2F4F8.toInt()) } }, FrameLayout.LayoutParams(dp(7), dp(7), Gravity.CENTER))
+                mark.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFF2F4F8.toInt()) } }, FrameLayout.LayoutParams(dp(6), dp(6), Gravity.CENTER))
             }
             else -> mark.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), 0x55FFFFFF) }
         }
         val holder = FrameLayout(this)
         holder.addView(mark, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         val grown = kotlin.math.ceil(18 * GlintMotion.STEP_PULSE_GROW).toInt()
-        row.addView(holder, LinearLayout.LayoutParams(dp(grown), dp(grown)).apply { rightMargin = dp(14 - (grown - 18) / 2) })
+        row.addView(holder, LinearLayout.LayoutParams(dp(grown), dp(grown)).apply { rightMargin = dp(12 - (grown - 18) / 2) })
         if (state == 1 && pulse == null && !Look.isLightDevice(this)) {
             pulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(mark,
                 android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, GlintMotion.STEP_PULSE_GROW), android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, GlintMotion.STEP_PULSE_GROW),
@@ -163,21 +167,21 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
                 interpolator = GlintMotion.SOFT; start()
             }
         }
-        text(row, words, R.style.GText_Body, 16f, if (state == 0) themeColor(R.attr.appTextSecondary) else 0xFFF2F4F8.toInt())
+        text(row, words, if (sizeSp > 18f) R.style.GText_Title else R.style.GText_Body, sizeSp, if (state == 0) themeColor(R.attr.appTextSecondary) else 0xFFF2F4F8.toInt())
         return row
     }
 
     private fun tile(parent: LinearLayout, number: String, words: String, small: String, bar: Int) {
-        val t = panel()
-        parent.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(10) })
+        val t = panel().apply { setPadding(dp(14), dp(12), dp(12), dp(12)) }
+        parent.addView(t, LinearLayout.LayoutParams(dp(175), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(12) })
         val inner = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         t.addView(inner)
         inner.addView(View(this).apply { setBackgroundColor(bar) }, LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(12) })
         val words2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         inner.addView(words2)
-        text(words2, number, R.style.GText_Title, 24f)
-        text(words2, words, R.style.GText_Body, 14f, top = 4)
-        text(words2, small, R.style.GText_Label, 12f, top = 2)
+        text(words2, number, R.style.GText_Title, 25f)
+        text(words2, words, R.style.GText_Body, 15f, top = 4)
+        text(words2, small, R.style.GText_Label, 12.5f, top = 2)
     }
 
     private fun show(s: NewPlaylistJob.State) {
@@ -193,13 +197,17 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         if (firstTime) actionBox?.removeAllViews()
         val matched = st.ordinal >= NewPlaylistJob.Step.ASK.ordinal
         val nothingNew = matched && s.newFilms == 0 && st != NewPlaylistJob.Step.NO_INTERNET && st != NewPlaylistJob.Step.NO_ROOM
+        // The tiles' room is kept only where np-a has them (working and done); the question and problem cards sit under the steps.
+        val tilesRoom = !(st == NewPlaylistJob.Step.ASK || st == NewPlaylistJob.Step.NO_INTERNET || st == NewPlaylistJob.Step.NO_ROOM || (nothingNew && (st == NewPlaylistJob.Step.READY || st == NewPlaylistJob.Step.HOME)))
+        tilesBox?.visibility = if (tilesRoom) View.VISIBLE else View.GONE
+        actionBox?.let { (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(if (tilesRoom) 50 else 26); it.requestLayout() }
         when {
             st == NewPlaylistJob.Step.NO_INTERNET || st == NewPlaylistJob.Step.NO_ROOM -> { problem(s); fillWall(s.posters); return }
             nothingNew && (st == NewPlaylistJob.Step.READY || st == NewPlaylistJob.Step.HOME) -> {
                 // np-b: every title already known.
-                step(steps, if (s.unknown == 0) "Every title is already in your library" else "Everything known is already in your library", 2, green = true)
-                text(steps, "${n(s.known)} titles matched · nothing to download", R.style.GText_Body, 15f, themeColor(R.attr.appTextSecondary)).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(32) }
-                if (s.unknown > 0) text(steps, "${n(s.unknown)} not known yet · checked again every day", R.style.GText_Label, 13f, top = 4).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(32) }
+                step(steps, if (s.unknown == 0) "Every title is already in your library" else "Everything known is already in your library", 2, green = true, sizeSp = 21f)
+                text(steps, "${n(s.known)} titles matched · nothing to download", R.style.GText_Body, 16f, themeColor(R.attr.appTextSecondary)).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(30) }
+                if (s.unknown > 0) text(steps, "${n(s.unknown)} not known yet · checked again every day", R.style.GText_Label, 15f, top = 4).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(30) }
                 if (firstTime) {
                     homeButton(main = true)
                     autoHome = Runnable { if (!isFinishing) goHome() }.also { window.decorView.postDelayed(it, AUTO_HOME_MS) }
@@ -237,10 +245,10 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
 
     private fun progressBar(parent: LinearLayout, s: NewPlaylistJob.State) {
         val track = FrameLayout(this).apply { background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(0x26FFFFFF) } }
-        parent.addView(track, LinearLayout.LayoutParams(dp(300), dp(3)).apply { leftMargin = dp(32); topMargin = -dp(6); bottomMargin = dp(12) })
+        parent.addView(track, LinearLayout.LayoutParams(dp(350), dp(4)).apply { leftMargin = dp(30); topMargin = -dp(7); bottomMargin = dp(3) })
         val fill = View(this).apply { background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(0xFFF2F4F8.toInt()) } }
         val share = shareOf(s)
-        track.addView(fill, FrameLayout.LayoutParams((dp(300) * share).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
+        track.addView(fill, FrameLayout.LayoutParams((dp(350) * share).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
         progressTrack = track; progressFill = fill
     }
 
@@ -258,7 +266,7 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
             else "Downloading the new ones · ${mb(s.bytesDone)} of ${mb(s.bytesAll)}"
         val track = progressTrack ?: return
         val fill = progressFill ?: return
-        fill.layoutParams = (fill.layoutParams as FrameLayout.LayoutParams).apply { width = (dp(300) * shareOf(s)).toInt() }
+        fill.layoutParams = (fill.layoutParams as FrameLayout.LayoutParams).apply { width = (dp(350) * shareOf(s)).toInt() }
         fill.requestLayout()
         track.invalidate()
     }
@@ -270,7 +278,7 @@ class GlintNewPlaylistActivity : AppCompatActivity() {
         box.addView(row)
         val b = Glint.pill(this, "Continue to Home", main = main).apply { setOnClickListener { goHome() }; if (!main) alpha = 0.55f }
         row.addView(b)
-        if (!main) text(row, "as soon as Home is filled", R.style.GText_Label, 13f).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(16) }
+        if (!main) text(row, "as soon as Home is filled", R.style.GText_Label, 15f).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(20) }
         mainButton = b
         b.requestFocus()
     }

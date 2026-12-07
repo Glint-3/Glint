@@ -38,6 +38,8 @@ object NewPlaylistJob {
     const val BYTES_PER_FILM = 300L
     /** Asks first above this (owner's hotspot rule). */
     const val ASK_BYTES = 5L * 1_048_576
+    /** Frames on the page's wall. */
+    private const val WALL = 15
 
     @Volatile var state = State(Step.IDLE)
         private set
@@ -90,9 +92,15 @@ object NewPlaylistJob {
             val posterOf: Map<String, String?>? = src?.let { s -> s.posters(sorted.mapNotNull { Harvest.posterFileOf(it.image) }) }
             val groupMs = SystemClock.uptimeMillis() - tGroup
             var kept = 0L; var decide = 0L
+            // The wall fills while matching runs (TV 7 Dec: a minute of empty grey frames): posters of films this TV
+            // already holds, from the answers found so far.
+            val early = ArrayList<String>(); val tried = HashSet<String>()
             for ((i, item) in sorted.withIndex()) {
                 if (cancelled) return
-                if (i % 500 == 0) set(State(Step.MATCHING, titles = items.size, done = i))
+                if (i % 500 == 0) {
+                    if (early.size < WALL) for (r in refOf.values) { if (early.size >= WALL || tried.size >= 400) break; if (tried.add(r)) postersOf(listOf(r)).firstOrNull()?.let { early.add(it) } }
+                    set(State(Step.MATCHING, titles = items.size, done = i, posters = early.toList()))
+                }
                 val k0 = System.nanoTime()
                 val type = item.type
                 val keptRef = if (BuildConfig.GLINT_TEST && freshForTest) null else pl?.let { Ratings.fillState("$it:${type.name}:${item.id}").second?.takeIf { r -> r.startsWith("tmdb/") } }
@@ -108,14 +116,14 @@ object NewPlaylistJob {
                 decide += System.nanoTime() - k1
                 ref?.let { refOf[item] = it }
             }
-            set(State(Step.MATCHING, titles = items.size, done = items.size))
+            set(State(Step.MATCHING, titles = items.size, done = items.size, posters = early.toList()))
             val tMatch = SystemClock.uptimeMillis()
             val refs = refOf.values.toSet()
             val held = Ratings.db.worksHeld(refs)
             val known = refOf.values.count { it in held }
             val newRefs = refs.filter { it !in held }
             val unknown = items.size - refOf.size
-            val posters = postersOf(held.take(80))
+            val posters = (early + postersOf(held.filter { it !in tried }.take(80))).distinct()
             val bytes = newRefs.size * BYTES_PER_FILM
             val laps = "read ${tRead - t0} ms, match ${tMatch - tRead} ms (groups $groupMs, kept links ${kept / 1_000_000}, decide ${decide / 1_000_000}), held and posters ${SystemClock.uptimeMillis() - tMatch} ms"
             Diag.log("library", "new playlist: ${items.size} titles, $known known, ${newRefs.size} new films, $unknown not known yet; $laps")
@@ -173,7 +181,6 @@ object NewPlaylistJob {
     private fun State.copy(step: Step, bytesDone: Long = this.bytesDone, posters: List<String> = this.posters) =
         State(step, titles, known, newFilms, unknown, bytesAll, bytesDone, posters, done)
 
-    /** TEST: each title's answer (type:id -> film or -) against the last fresh run; only counts and film numbers are logged. */
     /** Test builds only: one title's evidence (no addresses: poster file names are the picture's own name). */
     private fun trace(type: ContentType, item: StreamItem, file: String?, hint: IntRange?, got: Pair<String, String>?, posterOf: Map<String, String?>?, src: CombinedClues) {
         val kind = if (type == ContentType.MOVIE) "MOVIE" else "SERIES"
@@ -183,6 +190,7 @@ object NewPlaylistJob {
         android.util.Log.i("GlintTrace", "'${item.name}' year=${item.year} hint=$hint file=${file?.take(12)} bulk=${file?.let { posterOf?.get(it) }} one=${file?.let { src.poster(it) }} own=$own -> $got; names[$clean]: $hits")
     }
 
+    /** TEST: each title's answer (type:id -> film or -) against the last fresh run; only counts and film numbers are logged. */
     private fun compareAnswers(app: android.content.Context, items: List<StreamItem>, refOf: Map<StreamItem, String>) {
         val f = java.io.File(app.filesDir, "np_answers.txt")
         // Kept with each title's name: a provider may give an item number to another title between two runs (TV 7 Dec:
