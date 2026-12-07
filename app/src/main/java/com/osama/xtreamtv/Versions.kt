@@ -296,6 +296,19 @@ object Versions {
      * Every rule here is checked by the golden set (qa/golden/titles.json, `python scripts/test.py golden`).
      */
     fun cleaned(name: String, year: String? = null): Pair<String, Int?> {
+        val key = if (year == null) name else "$name\u0000$year"
+        cleanedSeen[key]?.let { return it }
+        val got = cleanedNow(name, year)
+        if (cleanedSeen.size >= 60_000) cleanedSeen.clear()
+        cleanedSeen[key] = got
+        return got
+    }
+
+    // Remembered: the new playlist's matching tidies each name three times (sorting, the name, the name's key),
+    // and the rules are the same for the same name and year (TV 7 Dec: 23 s of tidying for 29,000 titles).
+    private val cleanedSeen = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Int?>>()
+
+    private fun cleanedNow(name: String, year: String?): Pair<String, Int?> {
         val known = year?.let { A_YEAR.find(it)?.value?.toInt() }
         var written: Int? = null
         fun ours(y: Int) = known == null || kotlin.math.abs(y - known) <= 1

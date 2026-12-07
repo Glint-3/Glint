@@ -19,9 +19,12 @@ object Format2 {
 
     enum class Part(val letter: Char) { NAMES('N'), POSTERS('P'), FACTS('F'), PLAIN('T') }
 
+    // One per thread, made once (emulator 7 Dec: making it anew for each of 29,000 titles was a quarter of the sorting).
+    private val SHA1 = object : ThreadLocal<MessageDigest>() { override fun initialValue(): MessageDigest = MessageDigest.getInstance("SHA-1") }
+
     /** sha1(text), first 4 bytes big-endian unsigned, mod 4096. Text: the full name key ("MOVIE|dune"), a poster code or a film id. */
     fun group(text: String): Int {
-        val d = MessageDigest.getInstance("SHA-1").digest(text.toByteArray(Charsets.UTF_8))
+        val d = SHA1.get()!!.digest(text.toByteArray(Charsets.UTF_8))
         val v = ((d[0].toLong() and 0xFF) shl 24) or ((d[1].toLong() and 0xFF) shl 16) or ((d[2].toLong() and 0xFF) shl 8) or (d[3].toLong() and 0xFF)
         return (v % GROUPS).toInt()
     }

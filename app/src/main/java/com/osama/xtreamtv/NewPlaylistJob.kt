@@ -96,7 +96,8 @@ object NewPlaylistJob {
             val keyed = ArrayList<Pair<Int, StreamItem>>(items.size)
             for ((i, it) in items.withIndex()) {
                 if (i % 1000 == 0 && !cancelled) set(State(Step.MATCHING, titles = items.size, done = (atGroups.toLong() * i / n).toInt(), posters = wallStart))
-                keyed.add((Harvest.nameKey(it.type.name, it.name)?.let(Format2::group) ?: -1) to it)
+                // The name tidied as the matching tidies it (with the year): remembered, the matching does not do it again.
+                keyed.add((Harvest.nameKey(it.type.name, Versions.cleaned(it.name, it.year).first)?.let(Format2::group) ?: -1) to it)
             }
             val sorted = keyed.sortedBy { it.first }.map { it.second }
             // Every poster answered first, the list's pieces in their own order (TV 7 Dec: one at a time, 72 s -> 205 s).
