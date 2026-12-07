@@ -162,6 +162,21 @@ class PackedClues(
         return posterOwners(file.take(8)).singleOrNull()?.let(Format2::refOf)
     }
 
+    /**
+     * Many posters at once, the list's pieces read in their own order: each piece unpacked once (TV 7 Dec: title by
+     * title in name order, the poster pieces were unpacked again and again, matching 72 s -> 205 s once the old poster
+     * rows had gone). Same answers as [poster].
+     */
+    fun posters(files: Collection<String>): Map<String, String?> {
+        val byCode = files.filter { it.length >= 8 }.groupBy { it.take(8) }
+        val out = HashMap<String, String?>(files.size * 2)
+        for (code in byCode.keys.sortedBy(Format2::group)) {
+            val ref = posterOwners(code).singleOrNull()?.let(Format2::refOf)
+            for (f in byCode.getValue(code)) out[f] = ref
+        }
+        return out
+    }
+
     override fun names(key: String): List<Harvest.NameHit> {
         if (!nameRuleOk) return emptyList()
         val kind = when (key.substringBefore('|', "")) { "MOVIE" -> 'm'; "SERIES" -> 's'; else -> return emptyList() }

@@ -39,6 +39,15 @@ class CombinedClues(private val packed: PackedClues, private val own: OwnClues =
     /** The TV's own clue first: it holds the whole poster file, the list only its first 8 letters (6 Dec run: 15 of 15 differences were the list's code naming another film). */
     override fun poster(file: String): String? = own.poster(file) ?: packed.poster(file)
 
+    /** Many at once (the new playlist's matching): the TV's own first, the rest from the list piece by piece. */
+    fun posters(files: Collection<String>): Map<String, String?> {
+        val out = HashMap<String, String?>(files.size * 2)
+        val rest = ArrayList<String>()
+        for (f in files.distinct()) { val o = own.poster(f); if (o != null) out[f] = o else rest.add(f) }
+        out.putAll(packed.posters(rest))
+        return out
+    }
+
     override fun names(key: String): List<Harvest.NameHit> {
         val fromList = packed.names(key)
         val mine = own.names(key)

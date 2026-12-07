@@ -494,13 +494,20 @@ object LibraryUpdate {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 2))   // 2: room left for Home while you scroll
         val pending = java.util.ArrayDeque<java.util.concurrent.Future<Piece>>()
         var count = 0
+        // With the complete list in (and its changes layer), a day's names and posters of films on no playlist are not
+        // kept as rows (7 Dec: they piled up again day after day); those of films on the playlists stay (Search, own posters).
+        val here: Set<String>? = if (!runCatching { Format2Store.ready(db.writableDatabase) }.getOrDefault(false)) null else HashSet<String>().also { set ->
+            db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%'", null).use { c -> while (c.moveToNext()) set.add(c.getString(0)) }
+        }
         fun write(p: Piece) {
             waitOrStop()
             val w0 = SystemClock.uptimeMillis()
             RatingsFill.exclusive {
                 val w1 = SystemClock.uptimeMillis(); t.waited += w1 - w0
                 Ratings.saver.submit {
-                    if (p.names.isNotEmpty() || p.posters.isNotEmpty()) db.putLibraryClues(p.names, p.posters)
+                    val names = if (here == null) p.names else p.names.filter { it.ref in here }
+                    val posters = if (here == null) p.posters else p.posters.filter { it.second in here }
+                    if (names.isNotEmpty() || posters.isNotEmpty()) db.putLibraryClues(names, posters)
                     db.putLibraryDaily(p.works, p.art)
                     db.removeLibraryRef(p.gone)
                 }.get()

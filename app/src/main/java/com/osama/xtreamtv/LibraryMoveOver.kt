@@ -34,7 +34,7 @@ object LibraryMoveOver {
             ": $names name rows and $posters poster rows the list already holds removed; titles.db ${fileBefore / 1_048_576} -> ${fileAfter / 1_048_576} MB, $ms ms (names $namesMs ms)"
     }
 
-    fun run(db: SQLiteDatabase, keepGoing: () -> Boolean = { true }, batch: Int = 16): Result {
+    fun run(db: SQLiteDatabase, keepGoing: () -> Boolean = { true }, batch: Int = 128): Result {
         val t0 = System.currentTimeMillis()
         val file = java.io.File(db.path)
         val before = file.length()
@@ -57,6 +57,7 @@ object LibraryMoveOver {
             val notHere = "ref NOT IN (SELECT ref FROM titles WHERE ref IS NOT NULL)"
             var from = ""
             while (true) {
+                rest()
                 if (!keepGoing()) return Result(false, names, posters, before, file.length(), System.currentTimeMillis() - t0)
                 val to = db.rawQuery("SELECT k FROM name_clue WHERE k > ? ORDER BY k LIMIT 1 OFFSET 20000", arrayOf(from)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
                 db.beginTransaction()
@@ -65,7 +66,7 @@ object LibraryMoveOver {
                     else db.compileStatement("DELETE FROM name_clue WHERE k > ? AND k <= ? AND $notHere").use { it.bindString(1, from); it.bindString(2, to); it.executeUpdateDelete() }
                     db.setTransactionSuccessful()
                 } finally { db.endTransaction() }
-                runCatching { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+                runCatching { db.rawQuery("PRAGMA wal_checkpoint(PASSIVE)", null).use { it.moveToFirst() } }
                 if (to == null) break
                 from = to
             }
@@ -74,6 +75,7 @@ object LibraryMoveOver {
             setMeta(db, "moveover_next", next.toString())
         }
         while (next < total) {
+            rest()
             if (!keepGoing()) return Result(false, names, posters, before, file.length(), System.currentTimeMillis() - t0)
             val end = minOf(next + batch, total)
             db.beginTransaction()
@@ -97,8 +99,8 @@ object LibraryMoveOver {
                 setMeta(db, "moveover_next", end.toString())
                 db.setTransactionSuccessful()
             } finally { db.endTransaction() }
-            // The write-ahead file is emptied after each step, so it never grows with the deletes.
-            runCatching { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+            // The write-ahead file is copied back after each step (so it does not grow); emptied for good at the end.
+            runCatching { db.rawQuery("PRAGMA wal_checkpoint(PASSIVE)", null).use { it.moveToFirst() } }
             next = end
         }
         db.beginTransaction()
@@ -111,6 +113,21 @@ object LibraryMoveOver {
         runCatching { db.execSQL("DROP INDEX IF EXISTS name_clue_ref") }
         runCatching { db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
         return Result(true, names, posters, before, file.length(), System.currentTimeMillis() - t0, namesMs)
+    }
+
+    /**
+     * The TV is in use: wait (TV 7 Dec, a slow and nearly full storage: the first version kept it busy for half an hour).
+     * Between steps only; a step is short.
+     */
+    private fun rest() {
+        var waited = 0
+        while (waited < 600 && (keyJustPressed() || RatingsFill.videoBusy())) { Thread.sleep(500); waited++ }
+    }
+
+    /** No key pressed yet (0) counts as quiet: right after start, or in tests where the clock stands still. */
+    private fun keyJustPressed(): Boolean {
+        val at = Diag.lastKeyAt
+        return at > 0L && android.os.SystemClock.uptimeMillis() - at < 3_000
     }
 
     private fun blob(db: SQLiteDatabase, part: Format2.Part, g: Int): String? =

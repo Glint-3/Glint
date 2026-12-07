@@ -78,12 +78,14 @@ object NewPlaylistJob {
             val refOf = HashMap<StreamItem, String>()
             // Faster than title by title in the playlist's order (emulator 6 Dec: 0.66 -> 0.23 ms a film): titles in
             // name-group order, through a reader of its own with a bigger cache, let go after this step.
-            val src: ClueSource? = Format2Store.clues(Ratings.db.writableDatabase, 2048)?.let { CombinedClues(it) }
+            val src: CombinedClues? = Format2Store.clues(Ratings.db.writableDatabase, 2048)?.let { CombinedClues(it) }
             // Each title's group worked out once: sortedBy would work it out again at every comparison
             // (about 900,000 times for 29,000 titles: 75 s on the emulator, 6 Dec).
             val tGroup = SystemClock.uptimeMillis()
             val sorted = items.map { (Harvest.nameKey(it.type.name, it.name)?.let(Format2::group) ?: -1) to it }
                 .sortedBy { it.first }.map { it.second }
+            // Every poster answered first, the list's pieces in their own order (TV 7 Dec: one at a time, 72 s -> 205 s).
+            val posterOf: Map<String, String?>? = src?.let { s -> s.posters(sorted.mapNotNull { Harvest.posterFileOf(it.image) }) }
             val groupMs = SystemClock.uptimeMillis() - tGroup
             var kept = 0L; var decide = 0L
             for ((i, item) in sorted.withIndex()) {
@@ -96,7 +98,7 @@ object NewPlaylistJob {
                 val ref = keptRef ?: if (type != ContentType.MOVIE && type != ContentType.SERIES) null else runCatching {
                     val hint = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
                     val file = Harvest.posterFileOf(item.image)
-                    if (src != null) Harvest.decide(type, item.name, item.year, file, hint, src::poster, src::names, Harvest.providerRating(item.rating))?.first
+                    if (src != null) Harvest.decide(type, item.name, item.year, file, hint, { f -> if (posterOf != null && posterOf.containsKey(f)) posterOf[f] else src.poster(f) }, src::names, Harvest.providerRating(item.rating))?.first
                     else Harvest.decide(type, item.name, item.year, file, hint, Clues::poster, Clues::names, Harvest.providerRating(item.rating))?.first
                 }.getOrNull()
                 decide += System.nanoTime() - k1
