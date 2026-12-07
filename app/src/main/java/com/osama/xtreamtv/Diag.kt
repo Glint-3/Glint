@@ -444,6 +444,10 @@ object Diag {
             count("error") > 20 -> "needs a look (${count("error")} errors)"
             else -> "healthy"
         })
+        // 7 Dec: the library's size and the TV's room, every report (a TV quietly filling up shows here first).
+        runCatching { app.getDatabasePath("titles.db").length() / 1_048_576 }.getOrNull()?.let { line("library MB", it) }
+        runCatching { StorageUse.freeBytes(app) / 1_048_576 }.getOrNull()?.let { line("TV free MB", it) }
+        line("low storage guard", SpaceGuard.level().name.lowercase())
         line("crashes", count("crash"))
         line("ended unexpectedly", count("ended"))
         line("freezes", count("freeze"))

@@ -169,6 +169,8 @@ object Library {
             if (hasTable(x, "main", "store")) x.execSQL("DELETE FROM store")
             // Kept under this TV's own playlist names; each title's page asks again by itself.
             if (hasTable(x, "main", "page_extras")) x.execSQL("DELETE FROM page_extras")
+            // Episode lists are fetched again when a series is opened (CacheExpiry, 7 Dec): not carried in a backup.
+            if (hasTable(x, "main", "season_episodes")) x.execSQL("DELETE FROM season_episodes")
             // This TV's own notes: which picture servers failed lately (may name the provider's own server).
             if (hasTable(x, "main", "picture_health")) x.execSQL("DELETE FROM picture_health")
             for (i in SPARE_INDEXES) x.execSQL("DROP INDEX IF EXISTS $i")

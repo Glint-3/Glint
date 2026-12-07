@@ -485,6 +485,8 @@ object RatingsFill {
         if (Ratings.isOn && !Ratings.keyWorks && !Ratings.libraryOn) { state = State.BAD_KEY; endIdleRun("the key was not accepted"); return }
         if (background && !Ratings.fillWhenIdle) { endIdleRun("switched off in Settings"); return }
         if (libraryApplying) return   // the library's daily update goes first; the fill carries on after it
+        // Low storage (SpaceGuard): what makes the library grow waits; it goes on by itself when there is room again.
+        if (SpaceGuard.low()) return
         val now = SystemClock.uptimeMillis()
         val fast = Ratings.fillFast
         // At full speed it only steps aside for two seconds after a key, so moving stays smooth.
@@ -1086,6 +1088,7 @@ object RatingsFill {
         if (!Ratings.fillOn || !Ratings.askProvider) return
         if (background && !Ratings.fillWhenIdle) return
         if (libraryApplying) return
+        if (SpaceGuard.low()) return
         val now = SystemClock.uptimeMillis()
         val fast = Ratings.fillFast
         if (!background && now - Diag.lastKeyAt < (if (fast) 2_000L else IDLE_AFTER_KEY_MS)) return

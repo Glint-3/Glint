@@ -260,6 +260,7 @@ object FamilyReports {
             sp.getLong("mem_peak", 0).takeIf { it > 0 }?.let { health.put("mem_peak_mb", it) }
             runCatching { StorageUse.freeBytes(app) / 1_048_576 }.getOrNull()?.takeIf { it >= 0 }?.let { health.put("free_mb", it) }
             runCatching { StorageUse.parts(app).sumOf { it.bytes } / 1_048_576 }.getOrNull()?.let { health.put("app_mb", it) }
+            runCatching { app.getDatabasePath("titles.db").length() / 1_048_576 }.getOrNull()?.let { health.put("library_mb", it) }
             val c = counts()
             val zero = JSONObject()
             for (k in COUNTS) zero.put(k, c.optInt(k, 0))

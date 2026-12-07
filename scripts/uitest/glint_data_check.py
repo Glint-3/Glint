@@ -56,6 +56,9 @@ LIMITS = [
 # Whole-library limits: picture servers remembered as failing (a number, not a share), seconds the
 # check may take (the emulator is slow: generous).
 SERVERS_FAILING_MAX = 0
+# The library file (titles.db) on the made-up playlist (7 Dec: watched so a TV does not quietly fill up). Generous:
+# a WARN means it grew far past what the made-up playlist needs.
+LIBRARY_MB_MAX = 400
 SECONDS_MAX = 60
 LABELS = {
     "unmatched": "not matched", "duplicates": "suspected duplicate works", "no_poster": "no poster after the whole chain",
@@ -125,6 +128,10 @@ def main():
             f = re.search(r"GlintData: fill (.*)", log)
             if f:
                 note("library fill: " + f.group(1).strip())
+                mb = re.search(r"library (\d+) MB on disk", f.group(1))
+                if mb:
+                    size = int(mb.group(1))
+                    line("PASS" if size <= LIBRARY_MB_MAX else "WARN", "library file: %d MB (limit %d MB)" % (size, LIBRARY_MB_MAX))
             break
     if done is None:
         line("FAIL", "data check: no answer from the app in %d s (is the Glint test build on the device?)" % (180 * SLOW))

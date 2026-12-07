@@ -71,6 +71,8 @@ object TitlePageData {
         warming = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.delay(WARM_AFTER_MS)
             if (refOf(item) == null) return@launch
+            // Almost no room left on the TV (SpaceGuard): the page fetches its data when it is opened instead.
+            if (SpaceGuard.critical()) return@launch
             val kept = known(item)
             if (kept != null && TitleExtras.fresh(kept, System.currentTimeMillis())) return@launch
             runCatching { extrasOff(context.applicationContext, item, Jobs.Priority.REST) }

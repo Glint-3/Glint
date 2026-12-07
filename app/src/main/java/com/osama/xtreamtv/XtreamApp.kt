@@ -95,6 +95,17 @@ class XtreamApp : Application(), ImageLoaderFactory {
         }, "storage-log").apply { priority = Thread.MIN_PRIORITY }.start()
         ProviderNote.init(this)
         Ratings.init(this)
+        // Once a day, also on a TV without a family library: what can be fetched again is kept like a cache (CacheExpiry),
+        // a few minutes after the start, when the start's own work is done; it waits its turn like other big jobs.
+        Thread({
+            Thread.sleep(180_000)
+            runCatching {
+                HeavyGate.run("cache expiry") { CacheExpiry.runIfDue(Ratings.db.writableDatabase) }?.let { r ->
+                    Diag.log("library", "cache expiry: $r")
+                    if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "cache expiry: $r")
+                }
+            }
+        }, "cache-expiry").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
         // Moving to 3.0 (fd15): the library can now be handed to Glint on the same TV.
         LibraryShare.appReady = true
         // Glint test builds: the data check on a broadcast (fd14, DATA-CHECK.md).

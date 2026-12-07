@@ -271,6 +271,14 @@ object LibraryUpdate {
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over failed: $e")
             }
             lap("move-over")
+            // What can be fetched again, kept like a cache (CacheExpiry): once a day, after the update.
+            runCatching {
+                HeavyGate.run("cache expiry") { CacheExpiry.runIfDue(Ratings.db.writableDatabase) }?.let { r ->
+                    Diag.log("library", "cache expiry: $r")
+                    if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "cache expiry: $r")
+                }
+            }
+            lap("cache expiry")
             val times = laps.entries.joinToString(", ") { "${it.key} ${it.value} ms" } + "; processor ${SystemClock.currentThreadTimeMillis() - cpuBegan} ms"
             Diag.log("library", "daily update ($reason): ${days.size} days, $titles titles, ${(SystemClock.uptimeMillis() - began) / 1000} s" + (if (keys == null) ", facts only (no playlist yet)" else "") + "; $times")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily update times: $times")
