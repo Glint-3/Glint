@@ -46,6 +46,8 @@ object NewPlaylistJob {
     @Volatile private var thread: Thread? = null
     @Volatile private var cancelled = false
     @Volatile private var toFetch: List<String> = emptyList()
+    /** TEST: decide every title afresh (not its kept link) and compare each answer with the last such run (np_answers.txt). */
+    @Volatile var freshForTest = false
 
     private fun set(s: State) { state = s; main.post { for (w in watchers) w(s) } }
 
@@ -89,7 +91,7 @@ object NewPlaylistJob {
                 if (i % 500 == 0) set(State(Step.MATCHING, titles = items.size, done = i))
                 val k0 = System.nanoTime()
                 val type = item.type
-                val keptRef = pl?.let { Ratings.fillState("$it:${type.name}:${item.id}").second?.takeIf { r -> r.startsWith("tmdb/") } }
+                val keptRef = if (BuildConfig.GLINT_TEST && freshForTest) null else pl?.let { Ratings.fillState("$it:${type.name}:${item.id}").second?.takeIf { r -> r.startsWith("tmdb/") } }
                 val k1 = System.nanoTime(); kept += k1 - k0
                 val ref = keptRef ?: if (type != ContentType.MOVIE && type != ContentType.SERIES) null else runCatching {
                     val hint = item.categoryIds.firstNotNullOfOrNull { Versions.categoryYearOf["${type.name}:$it"] }
@@ -111,6 +113,7 @@ object NewPlaylistJob {
             val bytes = newRefs.size * BYTES_PER_FILM
             val laps = "read ${tRead - t0} ms, match ${tMatch - tRead} ms (groups $groupMs, kept links ${kept / 1_000_000}, decide ${decide / 1_000_000}), held and posters ${SystemClock.uptimeMillis() - tMatch} ms"
             Diag.log("library", "new playlist: ${items.size} titles, $known known, ${newRefs.size} new films, $unknown not known yet; $laps")
+            if (BuildConfig.GLINT_TEST && freshForTest) runCatching { compareAnswers(app, items, refOf) }
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "new playlist: ${items.size} titles, $known known, ${newRefs.size} new films, $unknown not known yet; $laps")
             val base = State(Step.MATCHING, items.size, known, newRefs.size, unknown, bytes, 0, posters)
             toFetch = newRefs
@@ -163,4 +166,18 @@ object NewPlaylistJob {
 
     private fun State.copy(step: Step, bytesDone: Long = this.bytesDone, posters: List<String> = this.posters) =
         State(step, titles, known, newFilms, unknown, bytesAll, bytesDone, posters, done)
+
+    /** TEST: each title's answer (type:id -> film or -) against the last fresh run; only counts and film numbers are logged. */
+    private fun compareAnswers(app: android.content.Context, items: List<StreamItem>, refOf: Map<StreamItem, String>) {
+        val f = java.io.File(app.filesDir, "np_answers.txt")
+        val now = items.associate { "${it.type.name}:${it.id}" to (refOf[it] ?: "-") }
+        val old = if (f.exists()) f.readLines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap() else emptyMap()
+        if (old.isNotEmpty()) {
+            var same = 0; var lost = 0; var gained = 0; var other = 0; val ex = ArrayList<String>()
+            for ((k, v) in now) { val o = old[k] ?: continue
+                when { o == v -> same++; v == "-" -> { lost++; if (ex.size < 8) ex.add("lost $o") }; o == "-" -> { gained++; if (ex.size < 8) ex.add("gained $v") }; else -> { other++; if (ex.size < 8) ex.add("$o -> $v") } } }
+            android.util.Log.i("GlintLibrary", "answers against the last fresh run: $same same, $other a different film, $lost lost, $gained gained; ${ex.joinToString()}")
+        } else android.util.Log.i("GlintLibrary", "answers saved (${now.size}); the next fresh run compares")
+        f.writeText(now.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+    }
 }

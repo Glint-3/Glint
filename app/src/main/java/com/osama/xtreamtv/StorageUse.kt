@@ -132,6 +132,15 @@ object StorageUse {
                     "work_people rows" to "SELECT count(*) FROM work_people",
                     "work_people rows of titles here" to "SELECT count(*) FROM work_people WHERE ref IN (SELECT ref FROM titles)",
                     "works rows of titles here" to "SELECT count(*) FROM works WHERE ref IN (SELECT ref FROM titles)",
+                    // Step 5 of the new library (7 Dec): library rows (src 1) the complete list replaces, the TV's own rows (src 0).
+                    "name_clue rows src 1" to "SELECT count(*) FROM name_clue WHERE src = 1",
+                    "poster_clue rows src 1" to "SELECT count(*) FROM poster_clue WHERE src = 1",
+                    "name_clue rows src 0" to "SELECT count(*) FROM name_clue WHERE src = 0",
+                    "poster_clue rows src 0" to "SELECT count(*) FROM poster_clue WHERE src = 0",
+                    "packed list KB" to "SELECT coalesce(sum(length(z)),0)/1024 FROM packed",
+                    "layer films" to "SELECT count(*) FROM layer_films",
+                    "auto_vacuum" to "PRAGMA auto_vacuum",
+                    "free KB on the disk" to "SELECT ${file.parentFile?.usableSpace?.div(1024) ?: -1}",
                 )
                 qs.forEach { (n, q) -> log("  count $n: ${runCatching { long(q) }.getOrDefault(-2)}") }
                 // Both in one statement (one moment): a library update writing meanwhile cannot make them differ.

@@ -333,31 +333,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return map
     }
 
-    /** Every other name each work is known by (titles, translations, alternative titles), folded, for Search. */
-    fun searchNames(playlist: String): HashMap<String, ArrayList<String>> {
-        val map = HashMap<String, ArrayList<String>>()
-        // By work, through an index on the work (built once, in the background): only this playlist's names are read
-        // (TV, 28 Nov: all 817,000 names read to find 204,000 took 118 s, then 29 s in pages).
-        val refs = ArrayList<String>()
-        readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE pl = ? AND ref LIKE 'tmdb/%' AND (how IS NULL OR how != 'WRONG')", arrayOf(playlist))
-            .use { c -> while (c.moveToNext()) refs.add(c.getString(0)) }
-        if (refs.isEmpty()) return map
-        runCatching { writableDatabase.execSQL("CREATE INDEX IF NOT EXISTS name_clue_ref ON name_clue (ref)") }
-        for (chunk in refs.chunked(200)) {
-            // One row a work, its names joined (28 Nov: 204,000 rows one by one took 8 s on the TV).
-            readableDatabase.rawQuery("SELECT ref, group_concat(k, char(1)) FROM name_clue WHERE ref IN (${chunk.joinToString(",") { "?" }}) GROUP BY ref", chunk.toTypedArray()).use { c ->
-                while (c.moveToNext()) {
-                    val ref = c.getString(0) ?: continue
-                    val all = c.getString(1) ?: continue
-                    val list = ArrayList<String>(4)
-                    for (k in all.split('')) { if (list.size >= 16) break; list.add(k.substringAfter('|')) }
-                    map[ref] = list
-                }
-            }
-        }
-        return map
-    }
-
     fun otherLanguageTitles(): HashSet<String> {
         val set = HashSet<String>()
         readableDatabase.rawQuery(

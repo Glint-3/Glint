@@ -258,6 +258,19 @@ object LibraryUpdate {
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer failed: $e")
             }
             lap("changes layer")
+            // Step 5 (7 Dec): the old library rows the complete list already holds go, once per list version.
+            if (LibraryCode.saved(app) != null) try {
+                val db = Ratings.db.writableDatabase
+                if (LibraryMoveOver.due(db)) {
+                    val r = HeavyGate.run("library move-over") { LibraryMoveOver.run(db, keepGoing = { waitOrStop(); !stopAsked }) }
+                    Diag.log("library", "move-over: $r")
+                    if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over: $r")
+                }
+            } catch (e: Exception) {
+                Diag.log("library", "move-over failed: ${e.javaClass.simpleName}")
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over failed: $e")
+            }
+            lap("move-over")
             val times = laps.entries.joinToString(", ") { "${it.key} ${it.value} ms" } + "; processor ${SystemClock.currentThreadTimeMillis() - cpuBegan} ms"
             Diag.log("library", "daily update ($reason): ${days.size} days, $titles titles, ${(SystemClock.uptimeMillis() - began) / 1000} s" + (if (keys == null) ", facts only (no playlist yet)" else "") + "; $times")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily update times: $times")

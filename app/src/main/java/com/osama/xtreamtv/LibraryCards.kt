@@ -49,6 +49,16 @@ object LibraryCards {
         return if (Format2.cardCheck(line) == want) Verdict.Base(id, o) else Verdict.Mismatched
     }
 
+    /** The card's own names (`n`) as name rows (sure as the list's main names). Plain. */
+    internal fun namesOf(id: String, ref: String, card: JSONObject): List<RatingsDb.LibraryName> {
+        val kind = LibraryImport.kindName(id[0])
+        val out = LinkedHashMap<String, RatingsDb.LibraryName>()
+        card.optJSONArray("n")?.let { a ->
+            for (i in 0 until a.length()) Harvest.nameKey(kind, a.optString(i))?.let { k -> out.getOrPut(k) { RatingsDb.LibraryName(k, ref, card.optInt("y"), 0) } }
+        }
+        return out.values.toList()
+    }
+
     private fun isId(s: String) = s.length > 1 && (s[0] == 'm' || s[0] == 's') && s.drop(1).all(Char::isDigit)
 
     /**
@@ -89,13 +99,16 @@ object LibraryCards {
         val statuses = java.util.TreeMap<Int, Int>()
         val works = ArrayList<RatingsDb.LibraryWork>(2000)
         val art = ArrayList<Pair<String, RatingsDb.ArtRow>>(4000)
+        // The film's own names (the card's `n`) for Search: once the old library rows are gone (LibraryMoveOver), a film
+        // that joins the playlists later has its names from here (Search's index reads name_clue).
+        val names = ArrayList<RatingsDb.LibraryName>(4000)
         val db = Ratings.db
         fun flush() {
             if (works.isEmpty()) return
             while (RatingsFill.videoBusy() && !cancelled()) Thread.sleep(500)
-            val w = ArrayList(works); val a = ArrayList(art)
-            RatingsFill.exclusive { Ratings.saver.submit { db.putLibraryWorks(w, a) }.get() }
-            works.clear(); art.clear()
+            val w = ArrayList(works); val a = ArrayList(art); val n = ArrayList(names)
+            RatingsFill.exclusive { Ratings.saver.submit { db.putLibraryWorks(w, a); if (n.isNotEmpty()) db.putLibraryClues(n, emptyList()) }.get() }
+            works.clear(); art.clear(); names.clear()
         }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(PARALLEL) { r -> Thread(r, "library-cards").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
         try {
@@ -136,6 +149,7 @@ object LibraryCards {
                                     if (!answered.add(v.id)) continue
                                     val ref = Format2.refOf(v.id) ?: continue
                                     works.add(LibraryImport.workOf(v.card, ref))
+                                    namesOf(v.id, ref, v.card).let(names::addAll)
                                     val (plain, ar) = LibraryImport.artOf(v.card)
                                     art.add(ref to plain); art.add("$ref|ar" to ar)
                                     plain.poster?.let(poster)

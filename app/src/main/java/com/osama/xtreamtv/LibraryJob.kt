@@ -235,7 +235,25 @@ object LibraryJob {
                     } catch (e: Exception) { android.util.Log.i("GlintLibrary", "film details problem: ${(e as? LibraryFetch.Problem)?.kind ?: e.javaClass.simpleName}") }
                 }, "library-cards-test").apply { isDaemon = true; start() }
                 // --ez newplaylist_open true: the "Getting your new playlist ready" page for the active playlist (as after adding it).
+                // --ez newplaylist_fresh true (with newplaylist_open): every title decided afresh, answers compared with the last fresh run.
+                if (i.hasExtra("newplaylist_fresh")) NewPlaylistJob.freshForTest = i.getBooleanExtra("newplaylist_fresh", false)
                 if (i.getBooleanExtra("newplaylist_open", false)) app.startActivity(GlintNewPlaylistActivity.intent(app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                // --ez moveover true: the move-over now (old library rows the complete list holds go); --ez moveover_again true: forget it was done.
+                if (i.getBooleanExtra("moveover", false) || i.getBooleanExtra("moveover_again", false)) Thread({
+                    val db = Ratings.db.writableDatabase
+                    if (i.getBooleanExtra("moveover_again", false)) LibraryMoveOver.forget(db)
+                    if (i.getBooleanExtra("moveover", false)) {
+                        val r = HeavyGate.run("library move-over") { LibraryMoveOver.run(db) }
+                        android.util.Log.i("GlintLibrary", "move-over: $r")
+                    }
+                }, "moveover-test").start()
+                // --ez oldnames_out true: TEST (7 Dec) - copies every old name row to old_names_backup.db, then removes them from
+                // titles.db; --ez oldnames_back true puts them back from that copy. To see if matching still needs them.
+                if (i.getBooleanExtra("oldnames_out", false) || i.getBooleanExtra("oldnames_back", false)) Thread({
+                    val out = i.getBooleanExtra("oldnames_out", false)
+                    val r = runCatching { HeavyGate.run("old names test") { OldNamesTest.run(app, Ratings.db.writableDatabase, out) } }
+                    android.util.Log.i("GlintLibrary", "old names ${if (out) "out" else "back"}: ${r.getOrElse { "failed: ${it.javaClass.simpleName}" }}")
+                }, "oldnames-test").start()
                 // --ez layer_fold true: folds the changes layer into the list now; --ez layer_status true: logs its size and day.
                 if (i.getBooleanExtra("layer_status", false) || i.getBooleanExtra("layer_fold", false) || i.getBooleanExtra("layer_reset", false)) Thread({
                     val db = Ratings.db.writableDatabase
