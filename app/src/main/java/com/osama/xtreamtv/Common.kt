@@ -1471,6 +1471,32 @@ class TextAdapter<T>(
 }
 
 /** Test builds (5 Dec, Home start on the TV): main-thread time spent building and filling cards. */
+/**
+ * Speed markers (test builds only, 8 Dec, to remove at the clean-up r13): how long each part of a page took in one
+ * frame. [frame] writes one line when the parts together took 8 ms or more.
+ */
+internal object SlowMark {
+    private val ms = LinkedHashMap<String, Double>()
+    private val n = HashMap<String, Int>()
+    inline fun <T> time(tag: String, block: () -> T): T {
+        if (!BuildConfig.GLINT_TEST) return block()
+        val t = System.nanoTime()
+        try { return block() } finally { add(tag, (System.nanoTime() - t) / 1e6) }
+    }
+    fun add(tag: String, v: Double) { ms[tag] = (ms[tag] ?: 0.0) + v; n[tag] = (n[tag] ?: 0) + 1 }
+    private var b = 0; private var bMs = 0L; private var f = 0; private var fMs = 0L
+    fun frame(where: String) {
+        if (!BuildConfig.GLINT_TEST) return
+        if (CardCost.builds != b) { add("cards built", (CardCost.buildMs - bMs).toDouble()); n["cards built"] = CardCost.builds - b }
+        if (CardCost.fills != f) { add("cards filled", (CardCost.fillMs - fMs).toDouble()); n["cards filled"] = CardCost.fills - f }
+        b = CardCost.builds; bMs = CardCost.buildMs; f = CardCost.fills; fMs = CardCost.fillMs
+        val top = ms.filterKeys { !it.startsWith("page ") }.values.sum()
+        val page = (ms["page measure"] ?: 0.0) + (ms["page layout"] ?: 0.0)
+        if (page >= 8 || top >= 8) android.util.Log.i("GlintSlow", where + " " + ms.entries.joinToString(", ") { "%s %.1f ms x%d".format(it.key, it.value, n[it.key] ?: 0) })
+        ms.clear(); n.clear()
+    }
+}
+
 internal object CardCost {
     var builds = 0; var buildMs = 0L
     var fills = 0; var fillMs = 0L; var nameMs = 0L; var pictureMs = 0L
@@ -1523,6 +1549,7 @@ class ItemAdapter(
      * from a title's page moved the highlight to the row above (TV, 2026-11-07).
      */
     fun submit(list: List<StreamItem>) {
+        if (BuildConfig.GLINT_TEST) SlowMark.add("row submitted", 0.0)
         val rv = recycler
         val focusedPos = rv?.takeIf { it.hasFocus() }?.focusedChild?.let { rv.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
         val focused = items.getOrNull(focusedPos)
@@ -1961,6 +1988,11 @@ fun RecyclerView.tuneForTv() {
  */
 open class RowLayoutManager(context: android.content.Context, @RecyclerView.Orientation orientation: Int = HORIZONTAL, private val center: Boolean = false) :
     LinearLayoutManager(context, orientation, false) {
+
+    override fun onLayoutChildren(recycler: RecyclerView.Recycler?, state: RecyclerView.State?) {
+        val tag = (if (state?.isMeasuring == true) "row measure" else "row layout") + (if (childCount == 0) " (empty)" else "") + (if (state?.didStructureChange() == true) " (changed)" else "")
+        SlowMark.time(tag) { super.onLayoutChildren(recycler, state) }
+    }
 
     override fun requestChildRectangleOnScreen(
         parent: RecyclerView, child: View, rect: android.graphics.Rect, immediate: Boolean, focusedChildVisible: Boolean,

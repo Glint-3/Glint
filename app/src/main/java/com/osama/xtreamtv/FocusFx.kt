@@ -292,9 +292,13 @@ class FocusScrollView @JvmOverloads constructor(context: Context, attrs: Attribu
         return super.arrowScroll(direction)
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        SlowMark.time("page measure") { super.onMeasure(widthMeasureSpec, heightMeasureSpec) }
+    }
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val keep = scrollY
-        super.onLayout(changed, l, t, r, b)
+        SlowMark.time("page layout") { super.onLayout(changed, l, t, r, b) }
         if (!selfScroll || scrollY == keep || glide?.isRunning == true) return
         val max = ((getChildAt(0)?.height ?: 0) + paddingBottom - height).coerceAtLeast(0)
         if (keep in 1..max) scrollTo(0, keep)

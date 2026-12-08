@@ -748,6 +748,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> follow(now) }
         // The page moved: a moment later the rows now far away let their cards go, the near ones take them back.
         scroll.viewTreeObserver.addOnScrollChangedListener { column.removeCallbacks(tidy); column.postDelayed(tidy, 250); updatePinned() }
+        if (BuildConfig.GLINT_TEST) window.decorView.viewTreeObserver.addOnDrawListener { SlowMark.frame("catalog ${type.name} ${android.os.SystemClock.uptimeMillis() - lastKeyAt} ms after a key:") }
         // Trailers and the picture frame, exactly as on Home (the same piece).
         idle = HomeIdle(
             this, findViewById(R.id.hero_trailer), findViewById(R.id.hero_art), scroll, findViewById(R.id.hero_shade),
@@ -2132,7 +2133,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
      * gives its cards back (its place stays, at its height) and takes them again when the
      * highlight comes near. A page that is not on screen parks all its rows.
      */
-    private fun tidyRows(all: Boolean = false, park: Boolean = all) {
+    private fun tidyRows(all: Boolean = false, park: Boolean = all, rested: Boolean = park) {
         // By position on the page: everything within two screens of what is shown keeps its cards.
         // (It went by "the row the highlight was last in"; when the highlight stood on Sort, the
         // letters or the list, that row was stale and rows ON SCREEN went empty: owner, 2026-11-16.)
@@ -2140,9 +2141,13 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         if (!all && h <= 0) return
         val from = scroll.scrollY - h * 2
         val to = scroll.scrollY + h * 3
+        // A row more than a screen away takes its cards back only once the remote rests too (8 Dec: going down
+        // Series, each move filled a row three screens below in the middle of the move, its ten cards at once).
+        val nearFrom = scroll.scrollY - h
+        val nearTo = scroll.scrollY + h * 2
         for (row in built) {
             val far = all || row.bottom < from || row.top > to
-            if (!far) wake(row)
+            if (!far) { if (rested || (row.bottom >= nearFrom && row.top <= nearTo)) wake(row) }
             else if (park && row.adapter != null && !row.hasFocus()) {
                 parked[row] = row.adapter!!
                 row.minimumHeight = row.height
@@ -2166,6 +2171,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
     private fun wake(row: RecyclerView) {
         val adapter = parked.remove(row) ?: return
+        if (BuildConfig.GLINT_TEST) SlowMark.add("row woken", 0.0)
         row.adapter = adapter
         row.minimumHeight = 0
     }
@@ -2179,6 +2185,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     override fun onStart() {
         super.onStart()
         tidyRows()
+        column.removeCallbacks(tidy); column.postDelayed(tidy, 700)
     }
 
     private fun buildAhead() {

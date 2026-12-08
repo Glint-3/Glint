@@ -640,7 +640,9 @@ class HomeHero(
 
     private fun minutes(m: Int): String? = if (m <= 0) null else lengthText(m)!!
 
-    private fun fill(c: Content) {
+    private fun fill(c: Content) = SlowMark.time("hero fill") { fillNow(c) }
+
+    private fun fillNow(c: Content) {
         TitleOpen.mark("hero words filled")
         loading(false)
         waiting = null

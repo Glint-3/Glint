@@ -29,7 +29,9 @@ class FlowRow(context: Context) : ViewGroup(context) {
         return y + rowHeight
     }
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) = SlowMark.time("chips measure") { measureChips(widthSpec, heightSpec) }
+
+    private fun measureChips(widthSpec: Int, heightSpec: Int) {
         for (i in 0 until childCount) measureChildWithMargins(getChildAt(i), widthSpec, 0, heightSpec, 0)
         val limit = if (MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthSpec)
         val height = place(limit) { _, _, _ -> }
