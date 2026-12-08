@@ -1821,6 +1821,22 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         set(v) { maker.pageCount = v }
 
 
+    /**
+     * A row keeps the height of its first full layout (TV 8 Dec, first pass down Series: the slow frames were the
+     * page measuring every row again, each row laying its cards out to find its height, whenever a row was added,
+     * emptied or filled again). With its height known the page's measuring skips the cards. Only the number is set,
+     * no new layout is asked for: the next one the page makes anyway uses it.
+     */
+    private fun lockHeight(list: RecyclerView) {
+        list.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                if (list.adapter == null || list.childCount == 0 || b - t <= 0) return
+                list.removeOnLayoutChangeListener(this)
+                list.layoutParams?.let { if (it.height == ViewGroup.LayoutParams.WRAP_CONTENT) it.height = b - t }
+            }
+        })
+    }
+
     private fun buildMore(count: Int) {
         val inflater = LayoutInflater.from(this)
         repeat(count) {
@@ -1838,6 +1854,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             if (row.key == "awards") title.text = Glint.symbolText(this, R.drawable.ic_g_trophy, "  ", (title.textSize * 0.95f).toInt(), 0xFFFFFFFF.toInt()).let { android.text.SpannableStringBuilder(it).append(title.text) }
             val list = inflater.inflate(R.layout.view_g_row, column, false) as RecyclerView
             list.visibility = View.VISIBLE
+            lockHeight(list)
             // A row of the "All of ..." section fits the screen and never slides (the last poster
             // moved a little on the way to the letters: owner, 2026-11-16).
             list.layoutManager = if (row.all) object : RowLayoutManager(this@CatalogActivity) { override fun canScrollHorizontally() = false } else RowLayoutManager(this)

@@ -41,14 +41,22 @@ class GlintTopBar(private val activity: AppCompatActivity, private val type: Con
                 val deep = scroll.scrollY > deepAt
                 if (deep == quiet) return@addOnScrollChangedListener
                 quiet = deep
-                fun fade(v: View?, a: Float) { v?.animate()?.alpha(if (deep) a else 1f)?.setDuration(if (deep) GlintMotion.TOP_BAR_QUIET_MS else GlintMotion.TOP_BAR_FULL_MS)?.start() }
+                // A quiet tab or button is drawn once into a picture of its own and shown faded from it (TV trace, 8 Dec:
+                // see-through, the eight were each drawn through an extra layer on every frame, a cost on every move down
+                // a page). Looks the same. The picture goes when the bar is full again.
+                fun fade(v: View?, a: Float, keep: Boolean = true) {
+                    v ?: return
+                    if (deep && keep) v.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    v.animate().alpha(if (deep) a else 1f).setDuration(if (deep) GlintMotion.TOP_BAR_QUIET_MS else GlintMotion.TOP_BAR_FULL_MS)
+                        .withEndAction { if (!quiet && v.layerType != View.LAYER_TYPE_NONE) v.setLayerType(View.LAYER_TYPE_NONE, null) }.start()
+                }
                 activity.findViewById<ViewGroup?>(R.id.top_tabs)?.let { tabs ->
                     for (i in 0 until tabs.childCount) tabs.getChildAt(i).let { t -> fade(t, if (t.isActivated) 0.9f else 0.55f) }
                 }
                 // The approved values (18 Nov): buttons 50%, avatar 75%, date 60%, our mark (and its word) stay full.
                 for (id in intArrayOf(R.id.tile_search, R.id.more_button, R.id.settings_button)) fade(activity.findViewById(id), 0.5f)
                 fade(activity.findViewById(R.id.playlist_chip), 0.75f)
-                fade(activity.findViewById(R.id.clock), 0.6f)
+                fade(activity.findViewById(R.id.clock), 0.6f, keep = false)
             }
         }
 
