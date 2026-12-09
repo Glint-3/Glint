@@ -218,4 +218,11 @@ object GlintMotion {
     const val TITLE_HOME_ROWS_WAIT = 80L
     // VodControls
     const val CONTROLS_FADE = 200L   // the player's controls
+
+    /**
+     * A held Up or Down on the Series and Movies pages moves one row at most this often (9 Dec, owner chose "steady
+     * pace"): the remote repeats about every 50 ms, a row new to the screen takes 100-250 ms to fill on the TV, so the
+     * page fell behind and about a third of its frames were late. About 7-8 rows a second, an even glide.
+     */
+    const val HELD_ROW_STEP_MS = 130L
 }

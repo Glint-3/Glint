@@ -2853,6 +2853,23 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     }
 
     /** Back deep in the rows: to the first row (the usual TV way); from there Back leaves. */
+    private var heldMoveAt = 0L
+
+    /**
+     * True when a held Up or Down repeat is let go by (the steady pace, [GlintMotion.HELD_ROW_STEP_MS]): only in the
+     * rows, no panel or menu open. A first press always moves.
+     */
+    private fun heldRowStep(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || (event.keyCode != KeyEvent.KEYCODE_DPAD_UP && event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN)) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (event.repeatCount == 0) { heldMoveAt = now; return false }
+        if (panel != null || QuickMenu.of(this)?.isOpen == true) return false
+        if (currentFocus?.let { v -> generateSequence(v) { it.parent as? View }.any { it === column } } != true) return false
+        if (now - heldMoveAt < GlintMotion.HELD_ROW_STEP_MS) return true
+        heldMoveAt = now
+        return false
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         MediaKeys.asOk(event)?.let { return dispatchKeyEvent(it) }
         lastKeyAt = android.os.SystemClock.uptimeMillis()
@@ -2865,6 +2882,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             ItemAdapter.quietUntil = lastKeyAt + REST_MS
         }
         if (::idle.isInitialized && idle.onKey(event)) return true
+        if (heldRowStep(event)) return true
         // A key while the highlight is still held out of sight (the rows are late): it comes into
         // view, on the first row when there is one, else on the page's button.
         if (currentFocus === lander && lander != null && QuickMenu.of(this)?.isOpen != true && event.keyCode != KeyEvent.KEYCODE_BACK && event.keyCode != KeyEvent.KEYCODE_INFO && event.keyCode != KeyEvent.KEYCODE_MENU) {

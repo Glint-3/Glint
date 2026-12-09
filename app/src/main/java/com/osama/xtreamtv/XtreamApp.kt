@@ -86,6 +86,9 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
             }
         }, "hero-font").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+        // A held key, as a remote sends it (one down, then a repeat every 50 ms): debug and test builds (9 Dec: held-key
+        // smoothness measured on the TV, which runs test builds).  adb shell am broadcast -a com.osama.xtreamtv.debug.HOLD -p <package> --ei key 20 --ei ms 8000
+        if (BuildConfig.DEBUG || BuildConfig.GLINT_TEST) holdKeyForTests()
         // Test builds: library files done with, and the names' word index made again when due:
         //   adb shell am broadcast -a com.osama.xtreamtv.debug.TIDY -p <package>
         if (BuildConfig.GLINT_TEST) registerReceiver(object : android.content.BroadcastReceiver() {
@@ -194,7 +197,6 @@ class XtreamApp : Application(), ImageLoaderFactory {
         if (BuildConfig.DEBUG) {
             RemoteHold.enabled = getSharedPreferences("xtream", MODE_PRIVATE).getBoolean("dbg_hold_mode", true)
             frameStats()
-            holdKeyForTests()
             idCoverageForTests()
             ratingsSampleForTests()
             fieldsProbeForTests()
