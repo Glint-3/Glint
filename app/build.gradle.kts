@@ -6,9 +6,10 @@ plugins {
 }
 
 // CI run number becomes the version code so each new APK installs over the previous one.
-// CI: the Actions run number. Local builds for a TV: ./gradlew assembleRelease -PbuildNumber=N
-val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-    ?: (findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+// CI: the Actions run number. Local builds for a TV, and the Release workflow: -PbuildNumber=N, which comes first
+// (9 Dec: a release built as run 1 would have been build 1, below every Glint already on the TVs).
+val buildNumber = (findProperty("buildNumber") as String?)?.toIntOrNull()
+    ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // Glint test builds (the Test branch): ./gradlew assembleRelease -PglintTest=N
 // A separate app ("Glint test") that installs beside the normal one and never replaces it.

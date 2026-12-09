@@ -62,15 +62,36 @@ jobs:
           GLINT_KEY_ALIAS: ${{ secrets.GLINT_KEY_ALIAS }}
           GLINT_KEY_PASSWORD: ${{ secrets.GLINT_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --stacktrace
+          # The build number Glint reads to know an update is newer: 1000 + this workflow's run (9 Dec: above every
+          # 2.x build, and growing with each release). The tag and title carry it the way Updates.kt reads them.
+          BUILD=$((1000 + ${{ github.run_number }}))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          ./gradlew assembleRelease -PbuildNumber=$BUILD --stacktrace
           cp app/build/outputs/apk/release/app-release.apk Glint-${{ inputs.version }}.apk
+
+      - name: The Copy For The Second Source
+        # x1: a small file with a fixed name, so the family library's keeper finds the newest release without
+        # GitHub's limited question service: github.com/Glint-3/Glint/releases/latest/download/glint-release.json
+        run: |
+          python3 - <<PY
+          import json, os
+          v = "${{ inputs.version }}"; b = os.environ["BUILD"]; apk = f"Glint-{v}.apk"
+          json.dump({"tag_name": f"build-{b}", "name": f"Version {v} (build {b})",
+                     "body": open("release-notes.md", encoding="utf-8").read(),
+                     "assets": [{"name": apk, "size": os.path.getsize(apk),
+                                 "browser_download_url": f"https://github.com/${{ github.repository }}/releases/download/build-{b}/{apk}"}]},
+                    open("glint-release.json", "w", encoding="utf-8"))
+          PY
 
       - name: Publish The Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ inputs.version }}
+          # Glint's update check reads "build-N" and "Version X (build N)" (Updates.kt).
+          tag_name: build-${{ env.BUILD }}
           target_commitish: ${{ github.sha }}
-          name: Glint ${{ inputs.version }}
+          name: Version ${{ inputs.version }} (build ${{ env.BUILD }})
           body_path: release-notes.md
-          files: Glint-${{ inputs.version }}.apk
+          files: |
+            Glint-${{ inputs.version }}.apk
+            glint-release.json
           make_latest: true
