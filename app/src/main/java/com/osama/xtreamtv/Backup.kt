@@ -116,6 +116,16 @@ object Backup {
     /** Where a backup's library waits on this TV until it is added (one at a time). */
     private fun incomingLibrary(context: Context) = File(context.cacheDir, "backup-in.xtlib")
 
+    /** The work files of backups, restores and sends (tens of MB): kept while in use, never left behind. */
+    private val WORK_FILES = listOf("backup-in.xtlib", "library-in.xtlib", "backup-out.xtlib", "library-out.xtlib", "backup-out.xtb",
+        "backup-received.xtb", "backup-picked.xtb", "library-export.xtlib", "library-import.db", "library-pack.db")
+
+    /** fd26 (9 Dec): at each start, work files more than an hour old go (a cancelled restore left its file behind). */
+    fun tidy(context: Context) {
+        val old = System.currentTimeMillis() - 3_600_000L
+        for (n in WORK_FILES) File(context.cacheDir, n).takeIf { it.isFile && it.lastModified() < old }?.delete()
+    }
+
     /**
      * The backup in [file] (v3 in pieces, v2, or an old plain one). Throws [BackupFormat.WrongSecret]
      * when the code or password doesn't open it. Call off the screen's thread: a library takes seconds.
@@ -284,11 +294,23 @@ object Backup {
         return Questions(differ, conflicts)
     }
 
+    /** Throws when the store did not take it (a library that could not be written): the restore stops, and says so. */
     private fun writeTyped(context: Context, name: String, entries: JSONObject, clear: Boolean) {
         val editor = Stores.open(context, name).edit()
         if (clear) editor.clear()
         for (key in entries.keys()) putTyped(editor, key, entries.optJSONObject(key) ?: continue)
-        editor.commit()
+        if (!editor.commit()) throw IOException(NOT_SAVED)
+    }
+
+    private const val NOT_SAVED = "Part of the backup couldn't be saved. Choose Undo restore to go back, then try again."
+
+    /**
+     * fd26 (9 Dec): nothing is restored, and no "before" copy is kept, while Glint's library can't be read: the copy
+     * would hold empty favourites and progress, and Undo would later put those back over the real ones.
+     */
+    private fun requireReadable(context: Context) {
+        val names = Prefs(context).playlists().filter { it.id != LEGACY_ID }.map { "playlist_${it.id}" } + BackupFormat.EXTRA_STORES
+        if (!Stores.readable(context, names)) throw IOException("Glint's library couldn't be read just now. Nothing was changed. Try again in a moment.")
     }
 
     private fun putTyped(editor: android.content.SharedPreferences.Editor, key: String, typed: JSONObject) {
@@ -307,6 +329,7 @@ object Backup {
 
     /** Replace: this TV becomes the backup (after saving how it was, for Undo). */
     fun replace(context: Context, inc: Incoming): Result {
+        requireReadable(context)
         saveUndo(context, inc.hasLibrary)
         replaceFiles(context, inc.files)
         return Result(replaced = true, playlists = Prefs(context).playlists().size)
@@ -314,12 +337,13 @@ object Backup {
 
     private fun replaceFiles(context: Context, files: JSONObject) {
         for (p in Prefs(context).playlists()) {
-            if (p.id != LEGACY_ID) Stores.open(context, "playlist_${p.id}").edit().clear().commit()
+            if (p.id != LEGACY_ID && !Stores.open(context, "playlist_${p.id}").edit().clear().commit()) throw IOException(NOT_SAVED)
         }
-        // This TV's own entries (report notes, home screen entries) stay.
+        // This TV's own entries (report notes, home screen entries, the PIN) stay; an older backup's are not taken.
         val own = context.getSharedPreferences(GLOBAL, Context.MODE_PRIVATE).all.filterKeys { NEVER.matches(it) }
         for (name in files.keys().asSequence().filter { it == GLOBAL || PLAYLIST_FILE.matches(it) }.toList()) {
-            writeTyped(context, name, files.optJSONObject(name) ?: continue, clear = true)
+            val entries = files.optJSONObject(name) ?: continue
+            writeTyped(context, name, if (name == GLOBAL) filtered(entries) { !NEVER.matches(it) } else entries, clear = true)
         }
         addExtras(context, files)
         context.getSharedPreferences(GLOBAL, Context.MODE_PRIVATE).edit().apply {
@@ -338,6 +362,7 @@ object Backup {
      * [useBackupSettings]: the answer to the settings question; [useBackupLogin]: backup playlist ids whose login wins.
      */
     fun merge(context: Context, inc: Incoming, useBackupSettings: Boolean, useBackupLogin: Set<String>): Result {
+        requireReadable(context)
         saveUndo(context, inc.hasLibrary)
         val prefs = Prefs(context)
         val tvList = prefs.playlists().toMutableList()
@@ -370,7 +395,7 @@ object Backup {
         if (useBackupSettings) writeTyped(context, GLOBAL, settingsOf(inc.files), clear = false)
         // Avatars of playlists this TV didn't have.
         val tvGlobal = context.getSharedPreferences(GLOBAL, Context.MODE_PRIVATE)
-        writeTyped(context, GLOBAL, filtered(inc.files.optJSONObject(GLOBAL) ?: JSONObject()) { QUIET.matches(it) && !tvGlobal.contains(it) }, clear = false)
+        writeTyped(context, GLOBAL, filtered(inc.files.optJSONObject(GLOBAL) ?: JSONObject()) { QUIET.matches(it) && !tvGlobal.contains(it) && !NEVER.matches(it) }, clear = false)
         addExtras(context, inc.files)
         Session.clear()
         return Result(false, added, fav, watched, places, useBackupSettings)
@@ -431,7 +456,7 @@ object Backup {
         }
         // The newer place in a title also moves its resume point.
         for ((k, pos) in winners) if (pos > 0) editor.putLong("pos_$k", pos)
-        editor.commit()
+        if (!editor.commit()) throw IOException(NOT_SAVED)
         return intArrayOf(fav, watched, places)
     }
 
@@ -454,14 +479,18 @@ object Backup {
         if (!f.exists()) return false
         val plain = BackupFormat.openV2(f.readBytes(), null)
         val inc = BackupFormat.parseRoot(plain)
-        val libraryToo = runCatching { JSONObject(String(plain, Charsets.UTF_8)).optBoolean("libraryUndo") }.getOrDefault(false)
+        val root = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull()
+        val libraryToo = root?.optBoolean("libraryUndo") ?: false
+        val madeAt = root?.optLong("created") ?: Long.MAX_VALUE
+        requireReadable(context)
         // Playlists added by the restore go with their data.
         val keep = playlistsIn(inc.files).map { it.id }.toSet()
         for (p in Prefs(context).playlists()) if (p.id !in keep && p.id != LEGACY_ID) {
-            Stores.open(context, "playlist_${p.id}").edit().clear().commit()
+            if (!Stores.open(context, "playlist_${p.id}").edit().clear().commit()) throw IOException(NOT_SAVED)
         }
         replaceFiles(context, inc.files)
-        if (libraryToo && Library.hasUndo(context)) runCatching { Library.undo(context) }
+        // Only the library copy this restore made (fd26, 9 Dec: a daily update's copy would take the library back a day).
+        if (libraryToo && Library.undoIsRestoreSince(context, madeAt)) runCatching { Library.undo(context) }
         f.delete()
         Diag.log("backup", "last restore undone")
         return true

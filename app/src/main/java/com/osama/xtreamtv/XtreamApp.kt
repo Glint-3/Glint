@@ -96,6 +96,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 Thread({ LibraryUpdate.tidyFiles(this@XtreamApp); runCatching { Ratings.db.syncNameSearch() } }, "tidy-test").start()
             }
         }, android.content.IntentFilter("com.osama.xtreamtv.debug.TIDY"), if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Context.RECEIVER_EXPORTED else 0)
+        Thread({ runCatching { Backup.tidy(this) } }, "backup-tidy").apply { priority = Thread.MIN_PRIORITY }.start()
         // Test builds: the words cut on the screen in front (r2): adb shell am broadcast -a com.osama.xtreamtv.debug.CUT -p <package>
         CutText.init(this)
         // Test builds: what Glint keeps on the TV, in the system log 20 s after the start (4 Dec: find the unnamed 133 MB).

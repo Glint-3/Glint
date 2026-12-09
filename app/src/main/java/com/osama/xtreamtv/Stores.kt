@@ -31,6 +31,10 @@ object Stores {
         synchronized(open) { return open.getOrPut(name) { LibraryPrefs(context.applicationContext, name) } }
     }
 
+    /** True when every store in [names] that lives in the library can be read now (fd26: no restore over a store not read). */
+    fun readable(context: Context, names: Collection<String>): Boolean =
+        names.filter { inLibrary(it) }.all { (open(context, it) as LibraryPrefs).readable() }
+
     /** After the library file itself was replaced (Undo): every store reads it again. */
     fun reloadAll() = synchronized(open) { open.values.forEach { it.reload() } }
 }
@@ -76,6 +80,9 @@ class LibraryPrefs(private val context: Context, private val name: String) : Sha
     }
 
     fun reload() = synchronized(lock) { map = null }
+
+    /** Read now (or already), not the empty stand-in of a library that could not be read. */
+    fun readable(): Boolean = synchronized(lock) { data(); map != null }
 
     private fun decode(t: String, v: String?): Any? = when (t) {
         "s" -> v

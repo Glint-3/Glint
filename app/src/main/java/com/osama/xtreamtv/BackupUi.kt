@@ -287,14 +287,14 @@ object BackupUi {
                     val found = withContext(Dispatchers.IO) { Transfer.find(digits, kind.id) }
                     if (found == null) {
                         sending = false
-                        say("No TV is showing this code on this Wi-Fi. Check the code, and that both TVs are on the same Wi-Fi.", DiagUi.RED)
+                        say("No TV is showing this code on this Wi-Fi. Check the code, and that both TVs are on the same Wi-Fi with Glint 3.", DiagUi.RED)
                         return@launch
                     }
-                    say("Found \"${found.second}\" · sending…", c.color(R.attr.appText))
+                    say("Found \"${found.name}\" · sending…", c.color(R.attr.appText))
                     val answer = runCatching {
                         withContext(Dispatchers.IO) {
                             val out = outFile(a)
-                            try { make(out, digits); Transfer.send(found.first, digits, out, kind.id) } finally { out.delete() }
+                            try { make(out, found.keys.fileSecret); Transfer.send(found, out, kind.id) } finally { out.delete() }
                         }
                     }
                     sending = false
@@ -325,24 +325,47 @@ object BackupUi {
         var server: Transfer.Server? = null
         lateinit var card: DiagUi.Card
         val spool = inFile(a)
-        server = Transfer.Server(Transfer.TV_PORT, Transfer.tokenFor(code, kind.id), spool) { r ->
-            when (r.path) {
+        // fd26 (9 Dec): a 3.0 TV pairs first (TvPairing: nothing it sends gives the code away) and sends at
+        // this TV's one-time name; a 2.5 TV still sends at the address made from the code (the old way).
+        val me = TvPairing.Party(receiver = true, kind = kind.id, code = code)
+        val nonce = PhonePage.newToken()
+        val paired = java.util.concurrent.atomic.AtomicReference<TvPairing.Keys?>(null)
+        val wrong = java.util.concurrent.atomic.AtomicInteger()
+        val legacy = Transfer.tokenFor(code, kind.id)
+        fun arrived(got: File?, secret: String): Transfer.Reply {
+            val plain = if (got == null) null else runCatching { open(got, secret) }.getOrNull()
+            got?.delete()
+            if (plain == null) return Transfer.Reply("bad")
+            server?.let { s -> a.window.decorView.postDelayed({ s.stop() }, 2000) }
+            a.runOnUiThread {
+                card.dialog.setOnDismissListener(null)
+                card.dialog.dismiss()
+                Diag.log("backup", "received from another TV (${kind.id})")
+                then(plain)
+            }
+            return Transfer.Reply("ok")
+        }
+        server = Transfer.Server(Transfer.TV_PORT, listOf(Transfer.pairToken(kind.id), legacy), spool,
+            bodyTo = { it == "/send" || (it == "/send/$nonce" && paired.get() != null) }) { r ->
+            if (r.token == legacy) when (r.path) {
                 "/hello" -> Transfer.Reply("xtv-receive:" + Transfer.deviceName(a))
-                "/send" -> {
-                    val got = r.file
-                    val plain = if (got == null) null else runCatching { open(got, code) }.getOrNull()
-                    got?.delete()
-                    if (plain == null) Transfer.Reply("bad") else {
-                        server?.let { s -> a.window.decorView.postDelayed({ s.stop() }, 2000) }
-                        a.runOnUiThread {
-                            card.dialog.setOnDismissListener(null)
-                            card.dialog.dismiss()
-                            Diag.log("backup", "received from another TV (${kind.id})")
-                            then(plain)
-                        }
-                        Transfer.Reply("ok")
+                "/send" -> arrived(r.file, code)
+                else -> Transfer.Reply("")
+            } else when {
+                r.path == "/hello" -> Transfer.Reply("xtv-pair:\n$nonce\n${me.message.toString(16)}\n${Transfer.deviceName(a).replace('\n', ' ')}")
+                r.path == "/pair/$nonce" && r.method == "POST" -> {
+                    val lines = String(r.body, Charsets.UTF_8).lines()
+                    val keys = TvPairing.parse(lines.firstOrNull().orEmpty())?.let { me.keys(it, nonce) }
+                    if (keys != null && paired.get() == null && TvPairing.same(lines.getOrNull(1).orEmpty(), keys.senderProof)) {
+                        paired.set(keys)
+                        Transfer.Reply("ok\n" + keys.receiverProof)
+                    } else {
+                        // A wrong code: a few tries, then this code is closed (a new one is needed).
+                        if (wrong.incrementAndGet() >= TvPairing.TRIES) server?.stop()
+                        Transfer.Reply("bad")
                     }
                 }
+                r.path == "/send/$nonce" -> paired.get()?.let { arrived(r.file, it.fileSecret) } ?: Transfer.Reply("bad")
                 else -> Transfer.Reply("")
             }
         }
@@ -454,7 +477,7 @@ object BackupUi {
      * The phone sends a file: [accept] checks it's the right kind (null = fine, else the reason for the phone);
      * [then] gets it on the screen's thread, with the code or password typed on the phone (when [askSecret]).
      */
-    private fun phoneUpload(a: AppCompatActivity, title: String, askSecret: Boolean, nextStep: String, accept: (File) -> String?, then: (File, String?) -> Unit) {
+    private fun phoneUpload(a: AppCompatActivity, title: String, nextStep: String, accept: (File) -> String?, then: (File) -> Unit) {
         val token = PhonePage.newToken()
         lateinit var card: DiagUi.Card
         var server: Transfer.Server? = null
@@ -463,24 +486,22 @@ object BackupUi {
             if (r.path == "/send" && r.method == "POST" && got != null) {
                 val problem = runCatching { accept(got) }.getOrElse { "That isn't the right kind of file." }
                 if (problem != null) Transfer.Reply(problem) else {
-                    val secret = r.headers["x-xtv-secret"]?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotEmpty() }
                     server?.let { s -> a.window.decorView.postDelayed({ s.stop() }, 2000) }
                     a.runOnUiThread {
                         card.dialog.setOnDismissListener(null)
                         card.dialog.dismiss()
                         Diag.log("backup", "received from the phone")
-                        then(got, secret)
+                        then(got)
                     }
                     Transfer.Reply("ok")
                 }
             } else Transfer.Reply(PhonePage.page("Send to TV",
                 "<div class=card><label>File</label><input type=file id=f>" +
-                    (if (askSecret) "<label>Code or password (if it has one)</label><input id=k autocomplete=off autocapitalize=characters autocorrect=off spellcheck=false placeholder='K7P-29Q-M4X'>" else "<input id=k type=hidden>") +
                     "<button onclick=go()>Send to TV</button></div><div id=s></div>" +
                     "<p class=small>Works once, for 5 minutes, only on your home Wi-Fi. Nothing goes through the internet.</p>",
                 """async function go(){const file=f.files[0];if(!file){s.innerHTML=`${PhonePage.result(false, "Choose the file first.")}`;return}
 s.innerHTML="<div class='res wait'>${PhonePage.icon("phone")}<span>Sending…</span></div>";
-try{const r=await fetch(location.pathname.replace(/[/]?$/,'/send'),{method:'POST',headers:{'X-Xtv-Secret':encodeURIComponent(k.value)},body:file});const t=await r.text();
+try{const r=await fetch(location.pathname.replace(/[/]?$/,'/send'),{method:'POST',body:file});const t=await r.text();
 s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${PhonePage.result(false, "")}`.replace('</span>',t+'</span>')}catch(e){s.innerHTML=`${PhonePage.result(false, "Can't reach the TV. Is it on the same Wi-Fi?")}`}}""",
                 symbol = "phone", heading = title), "text/html; charset=utf-8")
         }
@@ -557,8 +578,8 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             }
             stacked(c, "From my phone", "Scan a code and send the file from your phone") {
                 c.dialog.dismiss()
-                phoneUpload(a, "Send library data", askSecret = false, nextStep = "The TV is adding the library data.",
-                    accept = { if (isLibrary(it)) null else "That isn't a library data file (.xtlib)." }) { f, _ -> restore(f) }
+                phoneUpload(a, "Send library data", nextStep = "The TV is adding the library data.",
+                    accept = { if (isLibrary(it)) null else "That isn't a library data file (.xtlib)." }) { f -> restore(f) }
             }
         }
     }
@@ -590,8 +611,9 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
             }
             stacked(c, "From my phone", "Scan a code and send the file from your phone") {
                 c.dialog.dismiss()
-                phoneUpload(a, "Send a backup", askSecret = true, nextStep = "The TV has it. Choose Merge or Replace there.",
-                    accept = { f -> runCatching { Backup.lockOf(f); null }.getOrElse { Problem.own(it, "That isn't a Glint backup file.") } }) { f, secret -> continueRestore(a, f, secret, done) }
+                phoneUpload(a, "Send a backup", nextStep = "The TV has it. Type the backup's code there, then choose Merge or Replace.",
+                    // fd26 (9 Dec): the code is typed on the TV, never sent from the phone (the page is plain on the Wi-Fi).
+                    accept = { f -> runCatching { Backup.lockOf(f); null }.getOrElse { Problem.own(it, "That isn't a Glint backup file.") } }) { f -> continueRestore(a, f, null, done) }
             }
         }
     }

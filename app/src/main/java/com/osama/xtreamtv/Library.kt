@@ -255,7 +255,7 @@ object Library {
         // The copy that lets this be undone is as big as the library: it is made only when the TV
         // keeps room after it (TV, 2026-11-20: 4 GB in all; the copies had left too little to
         // install an update). The earlier copy goes first either way: it would be undoing an older state.
-        keepUndo(context)
+        keepUndo(context, UNDO_RESTORE)
 
         val prefs = Prefs(context)
         val mine = prefs.playlists().associate { fingerprint(it) to it }
@@ -473,7 +473,8 @@ object Library {
      */
     /** A copy of the library kept for "Undo last change" (Restore, Clear, and the shared library's import). */
     /** True only when a copy was written (TV check 28 Nov: a skipped copy must never count as kept). */
-    internal fun keepUndo(context: Context): Boolean {
+    internal fun keepUndo(context: Context, reason: String = "change"): Boolean {
+        undoNote(context).edit().clear().commit()
         val undo = undoFile(context)
         undo.delete(); File(undo.path + "-journal").delete()
         val part = File(undo.path + ".part")
@@ -486,6 +487,7 @@ object Library {
         try {
             copyDatabase(context, part)
             if (!part.renameTo(undo)) { part.delete(); return false }
+            if (undo.isFile) undoNote(context).edit().putString("for", reason).putLong("at", System.currentTimeMillis()).commit()
             return undo.isFile
         } catch (t: Throwable) {
             part.delete()
@@ -515,6 +517,15 @@ object Library {
     }
 
     fun hasUndo(context: Context) = undoFile(context).exists()
+
+    const val UNDO_RESTORE = "restore"
+
+    /** What the undo copy was made for, kept beside it (not in the library it may replace). */
+    private fun undoNote(context: Context) = context.getSharedPreferences("library_undo", Context.MODE_PRIVATE)
+
+    /** fd26 (9 Dec): the undo copy is a restore's own, made at [since] or later (not the daily update's). */
+    fun undoIsRestoreSince(context: Context, since: Long): Boolean =
+        hasUndo(context) && undoNote(context).let { it.getString("for", null) == UNDO_RESTORE && it.getLong("at", 0L) >= since }
 
     /** The undo copy is as big as the library: it goes after [RatingsDb.SPARE_DAYS] days (4 Dec). */
     fun dropOldUndo(context: Context) {
