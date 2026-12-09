@@ -151,7 +151,7 @@ object LibraryJob {
                     .remove("pending").remove("undo_kept").remove("daily_day").remove("daily_ok_at").apply()
                 // The import's own files are done with (a TV check found a TV 93% full): the matching and show files go;
                 // the title-details index and season files stay for the title pages.
-                for (p in m.match + m.show) runCatching { java.io.File(dir, p).delete() }   // review: the old library's day mark never drives the new one
+                for (p in m.match + m.show + listOfNotNull(m.scores, m.names, m.seasonsPopular)) runCatching { java.io.File(dir, p).delete() }   // review: the old library's day mark never drives the new one
                 Diag.log("library", "library ready: ${m.firstBytes / 1_048_576} MB in ${downloaded / 1000} s, taken in ${(android.os.SystemClock.uptimeMillis() - began - downloaded) / 1000} s")
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "library ready: ${m.firstBytes / 1_048_576} MB in ${downloaded / 1000} s, taken in ${(android.os.SystemClock.uptimeMillis() - began - downloaded) / 1000} s")
                 set(State(Step.READY, m.firstBytes, m.firstBytes, r.films, ArrayList(posters)))

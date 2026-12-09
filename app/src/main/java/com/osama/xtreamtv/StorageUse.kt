@@ -104,6 +104,17 @@ object StorageUse {
         val file = context.getDatabasePath("titles.db")
         if (!file.exists()) return
         fun log(t: String) = android.util.Log.i("GlintLibSize", t)
+        // The library's downloads folder, two levels in, biggest first (9 Dec: 42 MB on the owner's TV, what is it?).
+        runCatching {
+            val dir = LibraryFetch.dir(context.filesDir)
+            val items = dir.listFiles().orEmpty().flatMap { top ->
+                if (top.isFile) listOf(top.name to top.length())
+                else listOf("${top.name}/ (${top.listFiles()?.size ?: 0} inside)" to size(top)) +
+                    top.listFiles().orEmpty().map { "${top.name}/${shortName(it.name)}" to size(it) }
+            }
+            log("library-files ${size(dir) / MB} MB, ${dir.walkTopDown().count { it.isFile }} files")
+            items.sortedByDescending { it.second }.take(40).forEach { (n, b) -> log("  lf $n: ${b / 1024} KB") }
+        }
         runCatching {
             android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
                 fun long(q: String) = db.rawQuery(q, null).use { if (it.moveToFirst()) it.getLong(0) else -1L }

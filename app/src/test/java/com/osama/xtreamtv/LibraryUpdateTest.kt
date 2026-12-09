@@ -375,4 +375,22 @@ class LibraryUpdateTest {
         assertFalse(LibraryUpdate.lookAgain(1 + LibraryUpdate.RETRY_MS - 1, 1))
         assertTrue(LibraryUpdate.lookAgain(1 + LibraryUpdate.RETRY_MS, 1))
     }
+
+    @Test fun dayFilesGoOnlyWhenBothReadersAreDone() {
+        val names = listOf("2026-11-27-1.gz", "2026-11-28-2.gz", "2026-12-08-7.gz", "2026-12-09-1.gz", "catchup-x.gz", "notes.txt")
+        // No complete list: the daily update alone.
+        assertEquals(listOf("2026-11-27-1.gz", "2026-11-28-2.gz"), LibraryUpdate.spentDays(names, "2026-11-28", null, listReady = false))
+        // With the list: the later of the two must be done too.
+        assertEquals(listOf("2026-11-27-1.gz"), LibraryUpdate.spentDays(names, "2026-12-09", "2026-11-27", listReady = true))
+        assertEquals(names.take(4), LibraryUpdate.spentDays(names, "2026-12-09", "2026-12-09", listReady = true))
+        // Nothing known: nothing goes.
+        assertTrue(LibraryUpdate.spentDays(names, null, "2026-12-09", listReady = true).isEmpty())
+        assertTrue(LibraryUpdate.spentDays(names, "2026-12-09", null, listReady = true).isEmpty())
+    }
+
+    @Test fun onlyTheUnreadFirstDownloadFilesGo() {
+        val names = listOf("names.97321e34.json.gz", "seasons-popular.e7493bc3.jsonl.gz", "scores.ad8a6002.jsonl.gz",
+            "groups.89e5a5ec.tsv.gz", "playlist-keys2.gz", "manifest.json", "updates", "pages-cache", "names.97321e34.json.gz.part")
+        assertEquals(names.take(3), LibraryUpdate.unreadFirstFiles(names))
+    }
 }

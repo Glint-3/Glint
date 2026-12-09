@@ -86,6 +86,13 @@ class XtreamApp : Application(), ImageLoaderFactory {
                 android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
             }
         }, "hero-font").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
+        // Test builds: library files done with, and the names' word index made again when due:
+        //   adb shell am broadcast -a com.osama.xtreamtv.debug.TIDY -p <package>
+        if (BuildConfig.GLINT_TEST) registerReceiver(object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                Thread({ LibraryUpdate.tidyFiles(this@XtreamApp); runCatching { Ratings.db.syncNameSearch() } }, "tidy-test").start()
+            }
+        }, android.content.IntentFilter("com.osama.xtreamtv.debug.TIDY"), if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Context.RECEIVER_EXPORTED else 0)
         // Test builds: what Glint keeps on the TV, in the system log 20 s after the start (4 Dec: find the unnamed 133 MB).
         if (BuildConfig.GLINT_TEST) Thread({
             Thread.sleep(20_000)

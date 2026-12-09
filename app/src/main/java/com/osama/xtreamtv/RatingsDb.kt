@@ -658,9 +658,15 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     private fun needsNamesRebuild(): Boolean = (BuildConfig.GLINT_TEST && rebuildNamesForTests) || runCatching {
         val db = readableDatabase
         !db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_mine'", null).use { c -> c.moveToFirst() } ||
+            // 9 Dec storage check: an index older than this kept 46,000 rows of names gone from the library and a size
+            // table Search never reads; rebuilt once, and again after each move-over removes names ([rebuildNamesLater]).
+            !db.rawQuery("SELECT v FROM meta WHERE k = 'names_fts_v2'", null).use { c -> c.moveToFirst() } ||
             !db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'names_fts_add'", null).use { it.moveToFirst() } ||
             !db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'names_fts_refs'", null).use { it.moveToFirst() }
     }.getOrDefault(true)
+
+    /** The names' word index is made again at its next turn (names left the library: their rows would stay in it). */
+    fun rebuildNamesLater(db: SQLiteDatabase) = runCatching { db.execSQL("DELETE FROM meta WHERE k = 'names_fts_v2'") }
 
     private fun syncNamesNow(): Long = synchronized(namesLock) { syncNamesLocked() }
 
@@ -676,13 +682,15 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             try {
                 db.execSQL("DROP TRIGGER IF EXISTS names_fts_add")
                 db.execSQL("DROP TABLE IF EXISTS names_fts")
-                db.execSQL("CREATE VIRTUAL TABLE names_fts USING fts4(name, ref, notindexed=ref, prefix=\"2,3\")")
+                // matchinfo=fts3 (9 Dec): no per-row size table (5 MB on the emulator); Search never ranks with it.
+                db.execSQL("CREATE VIRTUAL TABLE names_fts USING fts4(name, ref, notindexed=ref, prefix=\"2,3\", matchinfo=fts3)")
                 db.execSQL("DROP TABLE IF EXISTS names_fts_refs")
                 db.execSQL("CREATE TABLE names_fts_refs (ref TEXT PRIMARY KEY) WITHOUT ROWID")
                 // Every new name of a work already in the index goes in too, whoever adds it (the library update,
                 // a restore, a match learned on this TV): one rule in the library instead of one in each of them.
                 db.execSQL(NAMES_TRIGGER)
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_mine', ?)", arrayOf(System.currentTimeMillis().toString()))
+                db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_v2', ?)", arrayOf(System.currentTimeMillis().toString()))
                 db.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES ('names_fts_merge', '1')")
                 db.execSQL("DELETE FROM meta WHERE k = 'names_fts_filled'")
                 db.setTransactionSuccessful()

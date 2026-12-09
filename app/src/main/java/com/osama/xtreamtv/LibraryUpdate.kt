@@ -258,12 +258,14 @@ object LibraryUpdate {
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer failed: $e")
             }
             lap("changes layer")
+            tidyFiles(app)
             // Step 5 (7 Dec): the old library rows the complete list already holds go, once per list version.
             if (LibraryCode.saved(app) != null) try {
                 val db = Ratings.db.writableDatabase
                 if (LibraryMoveOver.due(db)) {
                     val r = HeavyGate.run("library move-over") { LibraryMoveOver.run(db, keepGoing = { waitOrStop(); !stopAsked }) }
                     Diag.log("library", "move-over: $r")
+                    if (r.done && r.names > 0) Ratings.db.rebuildNamesLater(db)
                     if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over: $r")
                 }
             } catch (e: Exception) {
@@ -305,6 +307,42 @@ object LibraryUpdate {
             running.set(false)
         }
     }
+
+    /**
+     * Files done with go (9 Dec storage check: 30 MB of days already read and 9 MB of first-download files no part of
+     * the app reads stayed on the owner's TV). After each daily run; test builds also on the computer's word.
+     */
+    fun tidyFiles(app: Context): String = runCatching {
+        val sp = prefs(app)
+        val dir = File(LibraryFetch.dir(app.filesDir), "updates")
+        val db = Ratings.db.readableDatabase
+        val listReady = Format2Store.ready(db)
+        val layerDay = if (listReady) PackedLayer.day(db) ?: Format2Store.baseDate(db) else null
+        val spent = spentDays(dir.list().orEmpty().toList(), sp.getString("daily_day", null), layerDay, listReady)
+        spent.forEach { File(dir, it).delete() }
+        val top = LibraryFetch.dir(app.filesDir)
+        val unread = if (sp.getInt("version", 0) > 0 && !sp.contains("pending")) unreadFirstFiles(top.list().orEmpty().toList()) else emptyList()
+        unread.forEach { File(top, it).delete() }
+        val said = "files done with: ${spent.size} days, ${unread.size} first-download files"
+        if (spent.isNotEmpty() || unread.isNotEmpty()) Diag.log("library", said)
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "$said (daily day ${sp.getString("daily_day", null)}, layer day $layerDay)")
+        said
+    }.getOrElse { "files done with: failed ${it.javaClass.simpleName}" }
+
+    /**
+     * Day files ("2026-11-27-1.gz") both readers are done with: the daily update ([dailyDay]) and, when the TV holds the
+     * complete list, the changes layer ([layerDay], else nothing goes: the layer may still need them). Plain; unit tested.
+     */
+    internal fun spentDays(names: List<String>, dailyDay: String?, layerDay: String?, listReady: Boolean): List<String> {
+        val done = dailyDay ?: return emptyList()
+        val upTo = if (listReady) minOf(done, layerDay ?: return emptyList()) else done
+        return names.filter { n -> DAY_FILE.matches(n) && n.substring(0, 10) <= upTo }
+    }
+    private val DAY_FILE = Regex("""\d{4}-\d{2}-\d{2}-\d+\.gz""")
+
+    /** First-download files read only while the library is taken in, or never (names, popular seasons). Plain; unit tested. */
+    internal fun unreadFirstFiles(names: List<String>): List<String> = names.filter { FIRST_UNREAD.matches(it) }
+    private val FIRST_UNREAD = Regex("""(names|seasons-popular|scores)\.[0-9a-f]{8}\.jsonl?\.gz""")
 
     /**
      * Keeps the changes layer ([PackedLayer]) up to date: a fold that is due first (never a day read during a half fold),
