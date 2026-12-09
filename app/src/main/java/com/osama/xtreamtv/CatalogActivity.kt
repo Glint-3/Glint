@@ -2216,7 +2216,19 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         if (card != null) {
             card.requestFocus()
             android.util.Log.i("GlintSpeed", "catalog ${type.name} highlight on the first row ${android.os.SystemClock.uptimeMillis() - loadStartedAt} ms after opening")
-        } else if (tries < 50) row.postDelayed({ landOnFirst(tries + 1) }, 100)
+        } else if (tries < 50) {
+            // As soon as the row has laid out its cards (9 Dec: waiting in 100 ms steps was about 200 ms of
+            // the page's opening on the emulator); the timed try stays in case no layout comes.
+            var landed = false
+            val retry = { if (!landed) { landed = true; landOnFirst(tries + 1) } }
+            row.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                    v.removeOnLayoutChangeListener(this)
+                    v.post(retry)
+                }
+            })
+            row.postDelayed(retry, 100)
+        }
     }
 
     /** The row under the highlight shows from its own title down; the first row sits under the hero. */
