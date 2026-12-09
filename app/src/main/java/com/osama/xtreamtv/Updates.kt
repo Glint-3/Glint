@@ -52,31 +52,49 @@ object Updates {
 
     val currentBuild: Int get() = BuildConfig.VERSION_CODE
 
+    /**
+     * x1 (owner 9 Dec): a second place to find the update when GitHub does not answer. The family library's
+     * Cloudflare site keeps a copy of the latest release, in the same shape as GitHub's answer.
+     */
+    private const val MIRROR = "https://glint-library.pages.dev/app/latest.json"
+
+    /** GitHub first; when it fails or has nothing, the copy on the library's site. */
     suspend fun latest(): Release? = withContext(Dispatchers.IO) {
-        val conn = URL(LATEST).openConnection() as HttpURLConnection
+        val fromGitHub = try { ask(LATEST, github = true) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        fromGitHub ?: try { ask(MIRROR, github = false)?.also { Diag.log("update", "GitHub didn't answer: used the second source") } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
+
+    private fun ask(url: String, github: Boolean): Release? {
+        val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (github) conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("User-Agent", USER_AGENT)
-            if (conn.responseCode !in 200..299) return@withContext null
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            // Normal releases: tag "build-N". Glint test: one tag, the number is in the title "(build N)".
-            val build = json.optString("tag_name").removePrefix("build-").toIntOrNull()
-                ?: Regex("""\(build (\d+)\)""").find(json.optString("name"))?.groupValues?.get(1)?.toIntOrNull()
-                ?: return@withContext null
-            val assets = json.optJSONArray("assets") ?: return@withContext null
-            for (i in 0 until assets.length()) {
-                val a = assets.optJSONObject(i) ?: continue
-                if (a.optString("name").endsWith(".apk")) {
-                    val version = Regex("""Version\s+([0-9][0-9A-Za-z.\-]*(?: test \d+)?)""").find(json.optString("name"))?.groupValues?.get(1)
-                    return@withContext Release(build, a.optString("browser_download_url"), version, a.optLong("size", 0L), notesOf(json.optString("body")))
-                }
-            }
-            null
+            if (conn.responseCode !in 200..299) return null
+            return parse(JSONObject(conn.inputStream.bufferedReader().use { it.readText() }))
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** A release answer (GitHub's, or the second source's copy in the same shape). */
+    internal fun parse(json: JSONObject): Release? {
+        // Normal releases: tag "build-N". Glint test: one tag, the number is in the title "(build N)".
+        val build = json.optString("tag_name").removePrefix("build-").toIntOrNull()
+            ?: Regex("""\(build (\d+)\)""").find(json.optString("name"))?.groupValues?.get(1)?.toIntOrNull()
+            ?: return null
+        val assets = json.optJSONArray("assets") ?: return null
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val url = a.optString("browser_download_url")
+            if (a.optString("name").endsWith(".apk") && url.startsWith("https://")) {
+                val version = Regex("""Version\s+([0-9][0-9A-Za-z.\-]*(?: test \d+)?)""").find(json.optString("name"))?.groupValues?.get(1)
+                return Release(build, url, version, a.optLong("size", 0L), notesOf(json.optString("body")))
+            }
+        }
+        return null
     }
 
     /** Background check from Home: only speaks up when there is something newer. */
@@ -284,6 +302,39 @@ object Updates {
         } catch (e: Exception) {
             Diag.log("update", "installer didn't open: ${e.javaClass.simpleName}")
             showToast(activity, "The TV's installer didn't open. Press Install again.", Toast.LENGTH_LONG)
+        }
+    }
+
+    /**
+     * x1 (owner 9 Dec): an update from a file, such as one on a USB stick (Settings, Updates). The file is copied in,
+     * checked to be Glint and not older than this one, then handed to the TV's installer like a downloaded update
+     * (Android itself refuses a file not signed like this Glint).
+     */
+    fun installFromFile(activity: Activity, scope: LifecycleCoroutineScope, copyIn: (File) -> Unit) {
+        scope.launch {
+            val apk = File(updatesDir(activity), "from-file.apk")
+            val problem = withContext(Dispatchers.IO) {
+                try {
+                    apk.parentFile?.mkdirs()
+                    copyIn(apk)
+                    @Suppress("DEPRECATION")
+                    val info = activity.packageManager.getPackageArchiveInfo(apk.path, 0)
+                    @Suppress("DEPRECATION")
+                    val build = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode.toInt() else it.versionCode }
+                    when {
+                        info == null -> "This file isn't an app file. Choose the Glint file that ends in .apk."
+                        info.packageName != activity.packageName -> "This file isn't Glint. Choose the Glint update file."
+                        build != null && build < currentBuild -> "This file is an older Glint (${info.versionName ?: "older version"}). You have $currentVersion."
+                        else -> null
+                    }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    "The file couldn't be read. Try again, or copy it to the USB stick again."
+                }
+            }
+            if (activity.isFinishing) return@launch
+            if (problem != null) { apk.delete(); showToast(activity, problem, Toast.LENGTH_LONG); return@launch }
+            Diag.log("update", "update from a file (${apk.length() / 1024 / 1024} MB)")
+            install(activity, apk)
         }
     }
 

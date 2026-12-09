@@ -1274,6 +1274,24 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private val openUpdateFile = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) Updates.installFromFile(this, lifecycleScope) { apk ->
+            contentResolver.openInputStream(uri)?.use { input -> apk.outputStream().use { input.copyTo(it) } } ?: throw java.io.IOException("unreadable")
+        }
+    }
+
+    /** Install from a file (x1): the TV's file picker; a TV without one is told how to use its own file manager. */
+    private fun pickUpdateFile() {
+        if (Library.hasFilePicker(this, android.content.Intent.ACTION_OPEN_DOCUMENT)) {
+            try { openUpdateFile.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")); return } catch (e: android.content.ActivityNotFoundException) { }
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("This TV can't pick files here")
+            .setMessage("Open the USB stick in the TV's own file manager and choose the Glint file (it ends in .apk). Your playlists, My list and progress are kept.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun pickLibrary() {
         if (Library.hasFilePicker(this, android.content.Intent.ACTION_OPEN_DOCUMENT)) {
             try { openLibrary.launch(arrayOf("*/*")); return } catch (e: android.content.ActivityNotFoundException) { }
@@ -1499,6 +1517,9 @@ class SettingsActivity : AppCompatActivity() {
             Help("Movie and series details and pictures: TMDB (not endorsed by TMDB). Scores: MDBList. Avatar drawings: game-icons.net by Lorc and Delapouite, CC BY 3.0. Symbols: Glint's own and Microsoft Fluent (MIT).")) { v -> showHelp(drawn["credits"]!!.first); v.requestFocus() })
         add(Open("updates", "Updates", "Check for updates", { "Glint ${Glint.version}" },
             Help("Looks for a newer Glint and offers to install it.")) { _ -> Updates.checkNow(this@SettingsActivity, lifecycleScope) })
+        // x1 (owner 9 Dec): an update from a file, for a TV that can't reach the internet's update places.
+        add(Open("update_file", "Install from a file", "An update file on a USB stick", { null },
+            Help("Put the Glint file (it ends in .apk) on a USB stick, plug it into the TV and choose it here. Your playlists, My list and progress are kept.")) { _ -> pickUpdateFile() })
         add(Head(R.drawable.ic_g_wifi, "When something is wrong"))
         add(Open("connection", "Connection check", "Your account, the provider and your internet speed", { if (checking) "Checking…" else if (checkLines.isEmpty()) null else "Done" },
             Help("Tests your account, how fast the provider answers, and your internet speed with 5 seconds of a movie.") { if (checkLines.isEmpty()) null else SettingsUi.dotsPicture(this@SettingsActivity, checkLines, if (checking) "Checking… about 10 seconds" else null) }) { v -> connectionCheck(v) })
