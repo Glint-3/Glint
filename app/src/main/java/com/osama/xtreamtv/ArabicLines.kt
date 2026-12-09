@@ -1,7 +1,5 @@
 package com.osama.xtreamtv
 
-import android.text.Editable
-import android.text.TextWatcher
 import android.widget.TextView
 
 /**
@@ -25,20 +23,26 @@ object ArabicLines {
     /** The line spacing for [text] in a view whose own is [own]. */
     fun spacing(text: CharSequence?, own: Float): Float = if (mostly(text)) maxOf(own, 1f) * ROOM else own
 
-    /** [view] takes the room its text needs, now and whenever its text changes. */
+    /**
+     * [view] takes the room its text needs, now and whenever its text changes. Checked just before each drawing,
+     * not with a text listener: a listener makes Android keep the text in a form whose lines never end in "…"
+     * (r2, 9 Dec: Home's story stopped mid-sentence, cut by its box, with no "…").
+     */
     fun follow(view: TextView?) {
         if (view == null || view.getTag(R.id.arabic_lines) != null) return
         val own = view.lineSpacingMultiplier
         view.setTag(R.id.arabic_lines, own)
-        fun fit() {
-            val want = spacing(view.text, own)
-            if (view.lineSpacingMultiplier != want) view.setLineSpacing(view.lineSpacingExtra, want)
+        var fitted: CharSequence? = null
+        fun fit(): Boolean {
+            val text = view.text
+            if (text === fitted) return true
+            fitted = text
+            val want = spacing(text, own)
+            if (view.lineSpacingMultiplier == want) return true
+            view.setLineSpacing(view.lineSpacingExtra, want)
+            return false
         }
-        view.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) = fit()
-        })
+        view.viewTreeObserver.addOnPreDrawListener { !view.isShown || fit() }
         fit()
     }
 }
