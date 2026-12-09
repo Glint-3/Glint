@@ -37,6 +37,13 @@ jobs:
       - name: Highlight Rule
         run: python3 scripts/check_focus.py
 
+      # The unit tests download a pretend Android (about 150 MB) the first time. Keep it between runs,
+      # so a network hiccup on GitHub's side cannot fail the check (8 Dec: 81 tests failed that way).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1
+
       - name: Unit Tests
         run: |
           chmod +x gradlew
