@@ -274,11 +274,11 @@ object PhonePanel {
                     val entry = WatchEntry(key, ContentType.MOVIE, item.id, item.ext, Versions.shownName(item), null, item.image)
                     PlayerActivity.vodIntent(ctx, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)
                 }
-                else -> DetailsActivity.intent(ctx, item)
+                else -> TitlePages.intent(ctx, item)
             }
             // A movie played from the phone opens its page underneath, so Back from the player lands on the
             // movie's page, the same way as choosing it with the remote (owner, 2026-11-13: Back jumped to Home).
-            if (type == ContentType.MOVIE && now) ctx.startActivities(arrayOf(DetailsActivity.intent(ctx, item), intent))
+            if (type == ContentType.MOVIE && now) ctx.startActivities(arrayOf(TitlePages.intent(ctx, item), intent))
             else ctx.startActivity(intent)
             Diag.log("phone", "${if (now) "played" else "opened"} from the phone${Diag.title(item.name)}")
         }

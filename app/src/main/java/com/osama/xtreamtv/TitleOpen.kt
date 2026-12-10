@@ -23,7 +23,7 @@ object TitleOpen {
     private fun yOf(v: View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
 
     /**
-     * Home opens [intent] (made by DetailsActivity.intent). The title page is asked for at once
+     * Home opens [intent] (made by TitlePages.intent). The title page is asked for at once
      * (t16 v2, owner 4 Dec): on the TV both pages share one screen worker, so nothing can move while
      * the page is built (build 222 recorded: a still picture for almost 1 s, then the words jumped).
      * Home stays as it is, kept as a picture over the page; the one movement comes once the page is

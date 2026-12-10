@@ -2820,7 +2820,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun openFromRow(s: StreamItem) {
         // This title's place is kept first; Back from that page goes where this one was opened from.
         player?.let { saveVodPosition(it) }
-        startActivity(DetailsActivity.intent(this, s, "${vodTitle}  \u203a  More like this"))
+        startActivity(TitlePages.intent(this, s, "${vodTitle}  \u203a  More like this"))
         finish()
     }
 

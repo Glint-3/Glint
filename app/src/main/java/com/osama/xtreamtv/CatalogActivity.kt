@@ -105,6 +105,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Look.wrap(newBase))
 
     companion object {
+        /** The choice "all categories". */
+        const val CAT_ALL = "__all__"
         const val EXTRA_TYPE = "type"
         fun intent(context: Context, type: ContentType) = Intent(context, CatalogActivity::class.java).putExtra(EXTRA_TYPE, type.name)
 
@@ -533,7 +535,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             val lines = ArrayList<Choice>()
             // Counted as the page counts them (one per work; 4 Dec: 21,790 here, 21,787 on the page).
             val titles = Works.distinct(all, prefs.activeId?.let { Taste.refs(it) }).size
-            lines += Choice(BrowseActivity.CAT_ALL, if (type == ContentType.SERIES) "All series" else "All movies", titles)
+            lines += Choice(CAT_ALL, if (type == ContentType.SERIES) "All series" else "All movies", titles)
             val hidden = prefs.hiddenCategories(type)
             val order = prefs.categoryOrder(type).withIndex().associate { it.value to it.index }
             val inCategory = HashMap<String, ArrayList<StreamItem>>()
@@ -2087,7 +2089,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             o.startsWith("more:decade:") -> page(scope.with(decade = o.removePrefix("more:decade:").toIntOrNull() ?: 0))
             o.startsWith("more:cat:") -> page(Scope(cat = o.removePrefix("more:cat:"), catName = tile.name))
             o.startsWith("more:series:") -> page(Scope(series = o.removePrefix("more:series:").toIntOrNull() ?: 0, seriesName = tile.name))
-            else -> startActivity(DetailsActivity.intent(this, tile.item, trailFrom(currentFocus, column, if (type == ContentType.SERIES) "Series" else "Movies")))
+            else -> startActivity(TitlePages.intent(this, tile.item, trailFrom(currentFocus, column, if (type == ContentType.SERIES) "Series" else "Movies")))
         }
     }
 
@@ -2415,7 +2417,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             .map { Choice("$prefix:" + it.open.removePrefix("more:$prefix:"), it.name, it.sub.filter(Char::isDigit).toIntOrNull() ?: -1) }
         val known = choices.ifEmpty {
             // Before the counts are worked out (the first seconds after opening): the names alone.
-            listOf(Choice(BrowseActivity.CAT_ALL, all, -1)) + CategoryMap.joined(Session.categoryCache[type].orEmpty().filter { it.id !in prefs.hiddenCategories(type) }, type).map { (ids, shown) -> Choice(ids, shown, -1) }
+            listOf(Choice(CAT_ALL, all, -1)) + CategoryMap.joined(Session.categoryCache[type].orEmpty().filter { it.id !in prefs.hiddenCategories(type) }, type).map { (ids, shown) -> Choice(ids, shown, -1) }
         }
         val favourites = prefs.favorites(type).size
         val pins = prefs.pinnedCategories(type).toSet()
@@ -2431,7 +2433,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             scope.cat != null -> scope.cat
             scope.genre != null -> "genre:${scope.genre}"
             scope.lang != null -> "lang:${scope.lang}"
-            else -> BrowseActivity.CAT_ALL
+            else -> CAT_ALL
         }
         val groups = listOf(
             "Mine" to sections.filter { it.first in setOf("", "PINNED", "YOUR CATEGORIES") },
@@ -2558,7 +2560,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     setOnClickListener {
                         // The highlight goes back to where the list was opened from first, so that is the
                         // place this page returns to (it fell on the Home tab: owner, 2026-11-16).
-                        val sameAsHere = c.id == when { scope.none -> BrowseActivity.CAT_ALL; scope.cat != null -> scope.cat; scope.genre != null -> "genre:${scope.genre}"; scope.lang != null -> "lang:${scope.lang}"; else -> null }
+                        val sameAsHere = c.id == when { scope.none -> CAT_ALL; scope.cat != null -> scope.cat; scope.genre != null -> "genre:${scope.genre}"; scope.lang != null -> "lang:${scope.lang}"; else -> null }
                         closeCategories()
                         if (sameAsHere) return@setOnClickListener
                         // Another subject replaces this page (Back does not walk through every one visited).
@@ -2566,7 +2568,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                         when {
                             c.id == "fav" -> go(Scope(mine = true))
                             // "All movies" is the Movies page itself.
-                            c.id == BrowseActivity.CAT_ALL -> startActivity(intent(this@CatalogActivity, type).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                            c.id == CAT_ALL -> startActivity(intent(this@CatalogActivity, type).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                             c.id.startsWith("genre:") -> go(Scope(genre = c.id.removePrefix("genre:")))
                             c.id.startsWith("lang:") -> go(Scope(lang = c.id.removePrefix("lang:")))
                             else -> go(Scope(cat = c.id, catName = c.name))
@@ -2605,7 +2607,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         fun fact(item: StreamItem) = facts["${item.type.name}:${item.id}"]
         val extra = if (id.startsWith("lang:")) langAndSeries() else emptyMap()
         val of = when {
-            id == BrowseActivity.CAT_ALL -> all
+            id == CAT_ALL -> all
             id.startsWith("genre:") -> id.removePrefix("genre:").let { g -> all.filter { fact(it)?.genres?.contains(g) == true } }
             id.startsWith("lang:") -> id.removePrefix("lang:").let { l -> all.filter { i -> fact(i)?.let { extra[it.ref]?.first } == l } }
             else -> id.split(',').toSet().let { ids -> all.filter { item -> item.categoryIds.any { it in ids } } }
@@ -2706,7 +2708,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             item.id.startsWith("more:genre:") -> page(scope.with(genre = item.id.removePrefix("more:genre:")))
             item.id.startsWith("more:cat:") -> item.id.removePrefix("more:cat:").let { id -> page(Scope(cat = id, catName = Session.categoryCache[type]?.firstOrNull { it.id == id.substringBefore(',') }?.let { CategoryMap.read(it.name, type).name.ifBlank { it.name } })) }
             item.id.startsWith("more:") -> startActivity(intent(this, type).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-            else -> startActivity(DetailsActivity.intent(this, item, trailFrom(currentFocus, column, if (type == ContentType.SERIES) "Series" else "Movies")))
+            else -> startActivity(TitlePages.intent(this, item, trailFrom(currentFocus, column, if (type == ContentType.SERIES) "Series" else "Movies")))
         }
     }
 
@@ -2715,7 +2717,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         if (item.id.startsWith("more:") || item.type != ContentType.MOVIE) { open(item); return }
         val key = "movie_${item.id}"
         val entry = WatchEntry(key, ContentType.MOVIE, item.id, item.ext, Versions.shownName(item), null, item.image)
-        startActivities(arrayOf(DetailsActivity.intent(this, item), PlayerActivity.vodIntent(this, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)))
+        startActivities(arrayOf(TitlePages.intent(this, item), PlayerActivity.vodIntent(this, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)))
     }
 
     private fun toggleFavourite(item: StreamItem) {

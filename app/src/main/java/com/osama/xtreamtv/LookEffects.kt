@@ -277,9 +277,7 @@ object GlassDrift {
     fun wanted(activity: Activity, prefs: Prefs): Boolean {
         if (prefs.themeIndex != Appearance.THEME_GLASS || !prefs.movingBackground) return false
         if (Look.isLightDevice(activity) || activity is PlayerActivity) return false
-        // Never next to video: the channel preview in Live TV.
-        val livePreview = activity is BrowseActivity && prefs.channelPreview && activity.intent.getStringExtra(BrowseActivity.EXTRA_TYPE) == ContentType.LIVE.name
-        return !livePreview && PlayerActivity.miniTitle() == null
+        return PlayerActivity.miniTitle() == null
     }
 
     fun attach(activity: Activity, content: ViewGroup, holder: View) {

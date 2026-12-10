@@ -958,7 +958,7 @@ class SearchActivity : AppCompatActivity() {
 
     private fun personView(p: RatingsDb.FoundPerson): View {
         val role = when { p.acts && p.directs -> "Actor and director"; p.directs -> "Director"; else -> "Actor" } + " · ${p.titles}"
-        return SearchUi.person(this, p.name, role, p.photo) { startActivity(PersonActivity.intent(this, p.name)) }
+        return SearchUi.person(this, p.name, role, p.photo) { startActivity(GlintPersonActivity.intent(this, p.name, p.photo)) }
     }
 
     private fun peopleRow(list: List<RatingsDb.FoundPerson>): View {
@@ -1051,7 +1051,7 @@ class SearchActivity : AppCompatActivity() {
                 words.addView(SearchUi.text(this, "PERSON", R.style.GText_Label, SearchUi.DIM))
                 words.addView(SearchUi.text(this, p.name, R.style.GText_Display, SearchUi.TEXT, 30f).apply { setPadding(0, dp(4), 0, 0) })
                 words.addView(SearchUi.text(this, "$role  ·  ${p.titles} ${if (p.titles == 1) "title" else "titles"} in your playlist", R.style.GText_Body, SearchUi.DIM).apply { setPadding(0, dp(6), 0, 0) })
-                button("See all ${p.titles}", 0, true) { startActivity(PersonActivity.intent(this, p.name)) }
+                button("See all ${p.titles}", 0, true) { startActivity(GlintPersonActivity.intent(this, p.name, p.photo)) }
                 row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
         }
@@ -1072,7 +1072,7 @@ class SearchActivity : AppCompatActivity() {
         prefs.noteSearch(query.text.toString())
         prefs.noteSearchViewed(item)
         if (item.type == ContentType.LIVE) openChannel(item, found[ContentType.LIVE].orEmpty())
-        else startActivity(DetailsActivity.intent(this, item.copy(note = null), "Search").putExtra(TitleActivity.EXTRA_PLAY, play))
+        else startActivity(TitlePages.intent(this, item.copy(note = null), "Search").putExtra(TitleActivity.EXTRA_PLAY, play))
     }
 
     /** A channel full screen; Up and Down in the player go through [list] (the channels found). */

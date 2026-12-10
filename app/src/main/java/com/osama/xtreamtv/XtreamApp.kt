@@ -233,7 +233,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
                         val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { api.streams(type, null) }.getOrElse { emptyList() } }
                         // "?noid": the first title with no id and no saved answer that TMDB could be asked about.
                         val item = (if (name == "?noid") all.firstOrNull { it.tmdb == null && Ratings.how(type, it.id) == null && Tmdb.canTry(it.name, it.year, it.image) } else null) ?: all.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: all.firstOrNull { it.name.contains(name, ignoreCase = true) } ?: return@launch android.util.Log.d("Recos", "no title named $name").let { }
-                        startActivity(DetailsActivity.intent(context, item).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        startActivity(TitlePages.intent(context, item).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
             }, android.content.IntentFilter("com.osama.xtreamtv.debug.OPEN"), if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Context.RECEIVER_EXPORTED else 0)

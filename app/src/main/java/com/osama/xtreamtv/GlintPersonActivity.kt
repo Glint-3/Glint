@@ -337,7 +337,7 @@ class GlintPersonActivity : AppCompatActivity() {
 
     /** That title's page; its trail is this person's name. */
     private fun open(s: StreamItem) {
-        startActivity(if (TitleActivity.handles(s)) TitleActivity.intent(this, s, name) else DetailsActivity.intent(this, s))
+        startActivity(if (TitleActivity.handles(s)) TitleActivity.intent(this, s, name) else TitlePages.intent(this, s))
     }
 
     // ---- Keys ----

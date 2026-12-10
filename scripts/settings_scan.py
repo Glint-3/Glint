@@ -12,7 +12,7 @@ others = {}
 for f in os.listdir(ROOT):
     # 2.x pages Glint no longer opens: a setting read only there does nothing in 3.0 (27 Nov: the Live TV
     # preview switch was read only by the old list).
-    if f.endswith(".kt") and f not in ("SettingsActivity.kt", "BrowseActivity.kt", "DetailsActivity.kt"):
+    if f.endswith(".kt") and f != "SettingsActivity.kt":
         others[f] = open(os.path.join(ROOT, f), encoding="utf-8").read()
 written = set(re.findall(r"\b(prefs|Ratings|Diag)\.(\w+)\s*=(?!=)", src))
 # The set...() helpers: their getter is the thing to find a reader for.

@@ -492,7 +492,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         addView(TextView(context).apply {
             TextViewCompat.setTextAppearance(this, R.style.GText_Body)
             // On a title's page the problem to mark is that title's.
-            text = if (o.key == "mark" && (activity is DetailsActivity || activity is TitleActivity || activity is MissingTitleActivity)) "Problem with this title" else o.name
+            text = if (o.key == "mark" && (activity is TitleActivity || activity is MissingTitleActivity)) "Problem with this title" else o.name
             maxLines = 1
             isDuplicateParentStateEnabled = true
             setTextColor(colors)

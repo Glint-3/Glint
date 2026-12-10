@@ -218,7 +218,7 @@ class HomeActivity : AppCompatActivity() {
         topSeriesAdapter = row(R.id.row_top_series, R.layout.item_g_poster, { _, item -> openTitleOrMore(item) }, onLongClick = ::toggleHomeFavorite)
         freshAdapter = row(R.id.row_fresh, R.layout.item_g_poster, { _, item ->
             if (item.id.startsWith("more:")) {
-                startActivity(if (item.type == ContentType.LIVE) Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_TYPE, item.type.name).putExtra(BrowseActivity.EXTRA_NEWEST_FIRST, true) else CatalogActivity.intent(this, item.type))
+                startActivity(CatalogActivity.intent(this, item.type))
             } else openTitle(item)
         }, onLongClick = ::toggleHomeFavorite)
         pickedAdapter = row(R.id.row_picked, R.layout.item_g_poster, { _, item -> openTitle(item) },
@@ -320,16 +320,15 @@ class HomeActivity : AppCompatActivity() {
     private fun openTitle(item: StreamItem) {
         val shows = ::hero.isInitialized && hero.shows(item)
         if (::hero.isInitialized) hero.handOff(item)
-        TitleOpen.from(this, findViewById(R.id.home_rows), DetailsActivity.intent(this, item, homeTrail()), wordsToo = shows)
+        TitleOpen.from(this, findViewById(R.id.home_rows), TitlePages.intent(this, item, homeTrail()), wordsToo = shows)
     }
 
     private fun openTitleOrMore(item: StreamItem) {
         when (item.id) {
             // The Movies or Series page (its Top 10, and everything with Sort): not the old grid.
-            "more:top" -> if (item.type == ContentType.LIVE) startActivity(Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_TYPE, item.type.name).putExtra(BrowseActivity.EXTRA_OPEN_TOP, true))
-            // See all after the 40 best rated: the page's "All of ..." section, best rated first (owner, 29 Nov).
-            else startActivity(CatalogActivity.allBestIntent(this, item.type))
-            "more:fresh" -> startActivity(if (item.type == ContentType.LIVE) Intent(this, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_TYPE, item.type.name).putExtra(BrowseActivity.EXTRA_NEWEST_FIRST, true) else CatalogActivity.intent(this, item.type))
+                        // See all after the 40 best rated: the page's "All of ..." section, best rated first (owner, 29 Nov).
+            "more:top" -> startActivity(CatalogActivity.allBestIntent(this, item.type))
+            "more:fresh" -> startActivity(CatalogActivity.intent(this, item.type))
             else -> openTitle(item)
         }
     }
@@ -2094,7 +2093,7 @@ class HomeActivity : AppCompatActivity() {
                 // Its page opens underneath, so Back from the film lands on the film's page.
                 val key = "movie_${item.id}"
                 val entry = WatchEntry(key, ContentType.MOVIE, item.id, item.ext, Versions.shownName(item), null, item.image)
-                startActivities(arrayOf(DetailsActivity.intent(this, item), PlayerActivity.vodIntent(this, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)))
+                startActivities(arrayOf(TitlePages.intent(this, item), PlayerActivity.vodIntent(this, api.movieUrl(item.id, item.ext), Versions.shownName(item), key, prefs.position(key), entry)))
             }
             else -> openTitle(item)
         }

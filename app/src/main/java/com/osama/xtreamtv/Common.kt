@@ -1234,7 +1234,7 @@ fun Activity.resumeWatching(entry: WatchEntry, api: XtreamApi, withList: Boolean
         startActivity(player)
         return
     }
-    val page = DetailsActivity.intent(this, StreamItem(entry.type, pageId, entry.title, entry.image, null, entry.ext, null, null))
+    val page = TitlePages.intent(this, StreamItem(entry.type, pageId, entry.title, entry.image, null, entry.ext, null, null))
     // Back goes player -> the title's page -> where it was picked (Home). The old grid of all movies
     // or series is no longer put under the page (owner, 21 Nov: it showed the 2.x series grid).
     startActivities(arrayOf(page, player))

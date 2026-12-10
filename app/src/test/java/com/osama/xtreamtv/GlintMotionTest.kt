@@ -9,9 +9,8 @@ import org.junit.Test
 class GlintMotionTest {
     @Test fun noTimingIsWrittenOutsideTheKit() {
         val dir = listOf("src/main/java/com/osama/xtreamtv", "app/src/main/java/com/osama/xtreamtv").map(::File).first { it.isDirectory }
-        val old = setOf("DetailsActivity.kt", "BrowseActivity.kt")   // 2.x pages, removed at the clean-up
         val literal = Regex("(setDuration|setStartDelay)[(][1-9]")
-        val files = dir.listFiles { f -> f.name.endsWith(".kt") && f.name !in old }.orEmpty()
+        val files = dir.listFiles { f -> f.name.endsWith(".kt") }.orEmpty()
         assertTrue(files.size > 50)
         val found = files.flatMap { f -> f.readLines().mapIndexedNotNull { i, l -> if (literal.containsMatchIn(l)) "${f.name}:${i + 1}" else null } }
         assertEquals(emptyList<String>(), found)

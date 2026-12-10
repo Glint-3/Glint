@@ -393,7 +393,7 @@ class MissingTitleActivity : AppCompatActivity() {
             if (TitlePlan.RowKind.SIMILAR_IN_PLAYLIST !in TitlePlan.rows(facts(alike.size))) return@launch
             fillRow(TitlePlan.RowKind.SIMILAR_IN_PLAYLIST, alike.size, ItemAdapter(
                 grid = true,
-                onClick = { _, s -> startActivity(DetailsActivity.intent(this@MissingTitleActivity, s)) },
+                onClick = { _, s -> startActivity(TitlePages.intent(this@MissingTitleActivity, s)) },
                 onLongClick = null,
                 layout = R.layout.item_g_poster,
             ).apply {

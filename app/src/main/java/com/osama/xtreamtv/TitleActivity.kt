@@ -25,9 +25,6 @@ import kotlinx.coroutines.withContext
  * Everything it shows or keeps goes through the rules made in Foundations, never a copy of them:
  * which copy plays ([Versions]), watched, progress and favourites by work ([Prefs], [WorkKeys]),
  * trailers and extras ([TitlePageData], asked through [Jobs]), the page's shape ([TitlePlan]).
- *
- * Slice 1 (20 Nov): movies, first view. Rows, the More menu and series come in the next slices;
- * series still open the 2.x page until then.
  */
 class TitleActivity : AppCompatActivity() {
 
@@ -66,7 +63,7 @@ class TitleActivity : AppCompatActivity() {
         var surprisePool: ArrayDeque<StreamItem> = ArrayDeque()
         var surpriseTrail: String? = null
 
-        /** Which titles have the new page yet (the rest keep the 2.x page until their slice is built). */
+        /** Titles this page is for: movies and series. */
         fun handles(item: StreamItem) = item.type == ContentType.MOVIE || item.type == ContentType.SERIES
 
         fun intent(context: Context, item: StreamItem, trail: String? = null, surprise: Boolean = false): Intent =
@@ -1557,7 +1554,7 @@ class TitleActivity : AppCompatActivity() {
     /** The film series' posters with a line under each: "2014 · You are here" / "In your playlist". */
     private fun collectionAdapter(items: List<StreamItem>, years: Map<String, Int>) = ItemAdapter(
         grid = true,
-        onClick = { _, s -> if (s.id != item.id) startActivity(if (Trending.isPlaceholder(s)) MissingTitleActivity.intent(this, s, collectionName ?: "Collection") else DetailsActivity.intent(this, s)) },
+        onClick = { _, s -> if (s.id != item.id) startActivity(if (Trending.isPlaceholder(s)) MissingTitleActivity.intent(this, s, collectionName ?: "Collection") else TitlePages.intent(this, s)) },
         onLongClick = null,
         layout = R.layout.item_g_poster_line,
         onBindExtra = { vh, s ->
@@ -1572,7 +1569,7 @@ class TitleActivity : AppCompatActivity() {
     /** A row of Home's posters; OK opens that title's page. */
     private fun posterAdapter(items: List<StreamItem>) = ItemAdapter(
         grid = true,
-        onClick = { _, s -> if (s.id != item.id) startActivity(DetailsActivity.intent(this, s, "${Versions.shownName(item)}  \u203a  More like this")) },
+        onClick = { _, s -> if (s.id != item.id) startActivity(TitlePages.intent(this, s, "${Versions.shownName(item)}  \u203a  More like this")) },
         onLongClick = null,
         layout = R.layout.item_g_poster,
     ).apply {

@@ -86,14 +86,8 @@
         <activity android:name=".QuickMenuRowsActivity" android:screenOrientation="landscape" />
         <!-- Settings > TV guide: the guide addresses (owner approved the picture, 27 Nov). -->
         <activity android:name=".GuideSettingsActivity" android:screenOrientation="landscape" />
-        <activity
-            android:name=".BrowseActivity"
-            android:screenOrientation="landscape"
-            android:windowSoftInputMode="adjustNothing|stateHidden" />
-        <activity android:name=".DetailsActivity" android:screenOrientation="landscape" />
         <activity android:name=".TitleActivity" android:screenOrientation="landscape" />
         <activity android:name=".MissingTitleActivity" android:screenOrientation="landscape" />
-        <activity android:name=".PersonActivity" android:screenOrientation="landscape" />
         <activity android:name=".GlintPersonActivity" android:screenOrientation="landscape" />
         <activity android:name=".GlintLibraryActivity" android:screenOrientation="landscape" android:exported="${libraryExported}" />
         <activity android:name=".GlintNewPlaylistActivity" android:screenOrientation="landscape" android:exported="false" />
