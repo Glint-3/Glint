@@ -20,7 +20,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.osama.xtreamtv"
+        // Glint 3.0 is a new app on the TV (owner, 2 and 10 Dec): app.glint.tv installs beside 2.5 and never
+        // replaces it. The Glint test app keeps the ID it has on the TVs (com.osama.xtreamtv.glinttest), so its
+        // data stays and Glint can still ask it for its library (LibraryShare).
+        applicationId = if (glintTest != null) "com.osama.xtreamtv" else "app.glint.tv"
         minSdk = 23
         targetSdk = 35
         versionCode = buildNumber
