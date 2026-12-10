@@ -25,3 +25,6 @@ keeper/daily/.wrangler/
 
 # The family library server (keeper) is private infrastructure: it stays on this computer, never in the public project
 keeper/
+
+# A release built on the owner's computer (scripts/release.py)
+release-out/

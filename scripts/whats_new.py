@@ -1,4 +1,4 @@
-"""Prints one version's "What's New" from CHANGELOG.md (the "4 Release" workflow uses it as the release's text).
+"""Prints one version's "What's New" from CHANGELOG.md (scripts/release.py uses it as the release's text).
 
     python scripts/whats_new.py 3.0.0
 """

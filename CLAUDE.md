@@ -5,10 +5,10 @@ The owner and the family install it on **Android TVs**. The repo is public; neve
 
 ## Build environment
 - GitHub: account `Glint-3`, repository `Glint`, public. Two branches only: `Test` (the work being tested) and `Main` (the clean released app). Names on GitHub start each word with a capital letter. `GUIDE.md` explains the pages.
-- Four workflows in `.github/workflows/`: `1 Check` (every push: nothing private, the highlight rule, unit tests), `2 Test Build` (every push to Test; the app file stays with the run, no release), `3 Night Tests` (once a night if Test changed: pretend TVs with the made-up playlist), `4 Release` (by hand on Main, on the owner's word).
-- Workflows never write to the repository (no bot commits, no report branches); only `4 Release` publishes a release. No workflow starts another.
+- Three workflows in `.github/workflows/`: `1 Check` (every push: nothing private, the highlight rule, unit tests), `2 Test Build` (every push to Test; the app file stays with the run, no release), `3 Night Tests` (once a night if Test changed: pretend TVs with the made-up playlist). A release is not a workflow: it is built and signed on the owner's computer with `python scripts/release.py <version>` (owner, 10 Dec), on the owner's word.
+- Workflows never write to the repository (no bot commits, no report branches) and none publishes a release. No workflow starts another.
 - Pushes only on the owner's "push"; releases only on the owner's "release". A few pushes a day at most.
-- The signing key is never in the project: `app/release.keystore` and its passwords (`local.properties`) live on the owner's computer only; a release reads them from the repository's secrets. Without them a build is signed with Android's debug key (enough for tests). `minifyEnabled false` for now.
+- The signing keys are never in the project and never on GitHub: they and their passwords (`local.properties`) live on the owner's computer only. `app/glint.keystore` signs Glint 3.0 (`app.glint.tv`; made once with `scripts/make_key.py`), `app/release.keystore` signs the Glint test app (the key the TVs' test app was installed with). Without a key a build is signed with Android's debug key (enough for tests). `minifyEnabled false` for now.
 - Commit the Gradle wrapper (`gradlew`, `gradle/wrapper/*`). `lint { checkReleaseBuilds = false; abortOnError = false }`.
 - Local builds for a TV: `./gradlew assembleRelease -PglintTest=N -PbuildNumber=N`.
 

@@ -40,7 +40,7 @@ and removed in the clean-up before the release (plan item r13).
 | The same night | **Speed**: start, first rows, page switch, memory read all through with the screen it peaked on (`qa/glint-on-emulator.sh perf`); red on memory over 400 MB; frames are written down, never judged; about 12 min | the run's Summary page |
 | The same night, last | **Long Run** (`glint_long_run.py`, 150 min, 2 GB of memory): the same round over and over; memory at rest, Movies' opening time and storage, last quarter against the first; trends are told, not red, until enough nights are known; nightly until one week after the first release | the run's Summary page |
 | All four night runs | Red on: a failed check, a check that did not run to its end, a crash, a freeze (not responding: the stall gate), or the TV closing the app while it is on screen | "Red: what needs fixing", first on the Summary page |
-| By hand, on `Main`, on the owner's word (`4 Release`) | Builds and publishes the release | the Releases page |
+| By hand, on the owner's computer, on the owner's word (`python scripts/release.py`) | The same checks, then builds and signs the release there; the key never goes to GitHub | the Releases page |
 
 No workflow writes to the repository, and none starts another.
 

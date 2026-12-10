@@ -49,22 +49,27 @@ android {
         animationsDisabled = true
     }
 
-    // The signing key is never in the project (it is public). On this computer: the key file beside this
-    // file (ignored by Git) and its passwords in local.properties. On GitHub, for a release only: the
-    // repository's secrets. Without them (the checks, the test builds, the pretend TVs) the build is
-    // signed with Android's own debug key, which is enough for testing.
-    val keyFile = file("release.keystore")
+    // The signing keys are never in the project (it is public): the key files sit beside this file (ignored by
+    // Git) and their passwords in local.properties, on the owner's computer only (owner, 10 Dec: the release is
+    // built there, the key never goes to GitHub). Two keys:
+    //   glint.keystore    Glint 3.0, the released app (app.glint.tv); made once with scripts/make_key.py
+    //   release.keystore  the key the Glint test app on the TVs was installed with; test builds keep it, or a
+    //                     new test build could not install over the one a TV has
+    // Without a key (GitHub's checks and test builds, the pretend TVs) the build is signed with Android's own
+    // debug key, which is enough for testing; scripts/release.py refuses to release such a build.
     val localProps = Properties().apply {
         rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
     fun secret(name: String): String? = System.getenv(name) ?: localProps.getProperty(name)
-    val signed = keyFile.exists() && secret("GLINT_STORE_PASSWORD") != null && secret("GLINT_KEY_ALIAS") != null && secret("GLINT_KEY_PASSWORD") != null
+    val keyFile = file(if (glintTest != null) "release.keystore" else "glint.keystore")
+    val keyNames = if (glintTest != null) "GLINT" else "GLINT3"
+    val signed = keyFile.exists() && secret("${keyNames}_STORE_PASSWORD") != null && secret("${keyNames}_KEY_ALIAS") != null && secret("${keyNames}_KEY_PASSWORD") != null
     signingConfigs {
         if (signed) create("release") {
             storeFile = keyFile
-            storePassword = secret("GLINT_STORE_PASSWORD")
-            keyAlias = secret("GLINT_KEY_ALIAS")
-            keyPassword = secret("GLINT_KEY_PASSWORD")
+            storePassword = secret("${keyNames}_STORE_PASSWORD")
+            keyAlias = secret("${keyNames}_KEY_ALIAS")
+            keyPassword = secret("${keyNames}_KEY_PASSWORD")
         }
     }
 

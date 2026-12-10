@@ -15,12 +15,13 @@ There are no other branches. Tests never create branches and never write to the 
 
 They are numbered so they always appear in the same order.
 
+A release is not made on GitHub: it is built and signed on the owner's computer (`python scripts/release.py`), so the signing key never leaves it. GitHub only shows the finished release.
+
 | Name | When It Runs | What It Does | How Long |
 |---|---|---|---|
 | **1 Check** | After every push | Looks for anything private, checks every screen works with the remote, runs the unit tests | About 5 minutes |
 | **2 Test Build** | After every push to Test | Builds the test app, to prove it still builds | About 5 minutes |
 | **3 Night Tests** | Once a night, only if Test changed that day | Walks the app on pretend TVs: screens, speed, a small TV with little memory, and a long run of hours | 4 to 5 hours |
-| **4 Release** | Only by hand, at a release | Builds the signed app and publishes the release | About 10 minutes |
 
 ## Where To Look
 
