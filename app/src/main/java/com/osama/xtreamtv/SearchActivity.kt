@@ -57,6 +57,8 @@ class SearchActivity : AppCompatActivity() {
         private const val ROW = 30
         private const val GROUP_MAX = 120
         private const val PEOPLE_ROW = 10
+        /** The most people one search asks the library for. */
+        private const val PEOPLE_MOST = 200
         /** The genre tiles of the last opening, kept while the lists stay the same (the next opening draws at once). */
         private var kept: List<GenreTile>? = null
         private var keptKey: String? = null
@@ -324,7 +326,8 @@ class SearchActivity : AppCompatActivity() {
             }
             end.addView(micPill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) })
         }
-        end.addView(Glint.pill(this, "Type on phone", R.drawable.ic_g_phone).apply { isFocusable = false; alpha = 0.4f })
+        // Not in 3.0: it says so, a dim button alone looked broken (10 Dec).
+        end.addView(Glint.pill(this, "Type on phone · soon", R.drawable.ic_g_phone).apply { isFocusable = false; alpha = 0.4f })
     }
 
     private fun openKeyboard() {
@@ -430,7 +433,7 @@ class SearchActivity : AppCompatActivity() {
             val result = withContext(Dispatchers.Default) { search(all, text) }
             // People from the word index (FTS4, 28 Nov): quick, so before drawing; nothing drawn twice.
             val p0 = android.os.SystemClock.elapsedRealtime()
-            val ppl = withContext(Dispatchers.IO) { prefs.activeId?.let { pl -> runCatching { Ratings.db.searchPeople(pl, text, 200) }.getOrDefault(emptyList()) }.orEmpty() }
+            val ppl = withContext(Dispatchers.IO) { prefs.activeId?.let { pl -> runCatching { Ratings.db.searchPeople(pl, text, PEOPLE_MOST) }.getOrDefault(emptyList()) }.orEmpty() }
             val peopleMs = android.os.SystemClock.elapsedRealtime() - p0
             // Off the screen's thread (Long Run, 3 Dec: cleaning every name there stopped the screen for 1 to 1.5 s),
             // and before anything of the new answer is shown.
@@ -805,11 +808,18 @@ class SearchActivity : AppCompatActivity() {
         val pills = FlowRow(this)
         for (f in Filter.values()) {
             val n = count(f)
-            pills.addView(Glint.pill(this, if (f == Filter.ALL) "All  ${n}" else "${f.label}  $n").apply {
-                // The group shown: white with dark words, as in the mock-ups.
+            // People are asked for up to PEOPLE_MOST: at that many the count is "200+", not a real 200.
+            val shown = if (f == Filter.PEOPLE && n >= PEOPLE_MOST) "$n+" else "$n"
+            pills.addView(Glint.pill(this, if (f == Filter.ALL) "All  ${n}" else "${f.label}  $shown").apply {
+                // The group shown: a soft light fill with a fine line, white with dark words only under the
+                // highlight (10 Dec: full white at rest was louder than the highlight on a result).
                 if (f == filter) {
-                    background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(0xF2FFFFFF.toInt()) }
-                    setTextColor(0xFF0B0D12.toInt())
+                    fun fill(colour: Int, line: Int) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(colour); if (line != 0) setStroke(dp(1), line) }
+                    background = android.graphics.drawable.StateListDrawable().apply {
+                        addState(intArrayOf(android.R.attr.state_focused), fill(0xF2FFFFFF.toInt(), 0))
+                        addState(intArrayOf(), fill(0x3DFFFFFF, 0x99FFFFFF.toInt()))
+                    }
+                    setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(0xFF0B0D12.toInt(), 0xFFFFFFFF.toInt())))
                 }
                 if (n == 0 && f != Filter.ALL) { alpha = 0.35f; isFocusable = false }
                 tag = "pill:${f.name}"
@@ -834,7 +844,16 @@ class SearchActivity : AppCompatActivity() {
             Filter.SERIES -> body.addView(posterGrid(found[ContentType.SERIES].orEmpty().take(GROUP_MAX), text))
             Filter.CHANNELS -> body.addView(channelGrid(found[ContentType.LIVE].orEmpty().take(GROUP_MAX)))
             Filter.ON_TV -> body.addView(programmeGrid(onTv))
-            Filter.PEOPLE -> body.addView(FlowRow(this).also { row -> people.forEach { p -> row.addView(personView(p)) } })
+            // Eight to a line, the lines as wide as the bar above them (they stopped 50 px short of it, 10 Dec).
+            Filter.PEOPLE -> body.addView(FlowRow(this).also { row ->
+                val w = (resources.displayMetrics.widthPixels - 2 * resources.getDimensionPixelSize(R.dimen.g_edge)) / 8
+                people.forEachIndexed { i, p ->
+                    val card = personView(p, w)
+                    // Right stops on the last person of a line (it jumped up to the profile button, TV 10 Dec).
+                    if (i % 8 == 7 || i == people.lastIndex) { card.id = View.generateViewId(); card.nextFocusRightId = card.id }
+                    row.addView(card, ViewGroup.MarginLayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+            })
         }
         afterDraw()
     }
@@ -956,9 +975,14 @@ class SearchActivity : AppCompatActivity() {
         return when (diff) { 0 -> ""; 1 -> "Tomorrow "; else -> SimpleDateFormat("EEE d ", Locale.getDefault()).format(Date(t * 1000)) }
     }
 
-    private fun personView(p: RatingsDb.FoundPerson): View {
-        val role = when { p.acts && p.directs -> "Actor and director"; p.directs -> "Director"; else -> "Actor" } + " · ${p.titles}"
-        return SearchUi.person(this, p.name, role, p.photo) { startActivity(GlintPersonActivity.intent(this, p.name, p.photo)) }
+    /**
+     * A person's card. Under the name: how many titles of the playlist, said in words ("38" alone meant nothing),
+     * with "Director" before it for someone who only directs; the long "Actor and director · 38" was cut (10 Dec).
+     */
+    private fun personView(p: RatingsDb.FoundPerson, width: Int = dp(136)): View {
+        val count = "${p.titles} ${if (p.titles == 1) "title" else "titles"}"
+        val role = if (p.directs && !p.acts) "Director · $count" else count
+        return SearchUi.person(this, p.name, role, p.photo, width) { startActivity(GlintPersonActivity.intent(this, p.name, p.photo)) }
     }
 
     private fun peopleRow(list: List<RatingsDb.FoundPerson>): View {

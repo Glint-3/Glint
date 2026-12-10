@@ -125,7 +125,7 @@ object SearchUi {
     }
 
     /** A person: the face circle (from the top of the portrait), the name, role and count. */
-    fun person(c: Context, name: String, role: String, photo: String?, onClick: () -> Unit): View {
+    fun person(c: Context, name: String, role: String, photo: String?, width: Int = c.dp(136), onClick: () -> Unit): View {
         val box = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -139,7 +139,8 @@ object SearchUi {
         val face = FrameLayout(c).apply {
             background = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0); setStroke(c.dp(3), 0xFFFFFFFF.toInt()) })
-                addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0) })
+                // A thin soft outline at rest: a dark photo kept its round shape on the dark page (10 Dec).
+                addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0); setStroke(c.dp(1), 0x33FFFFFF) })
             }
             isDuplicateParentStateEnabled = true
             setPadding(c.dp(4), c.dp(4), c.dp(4), c.dp(4))
@@ -158,11 +159,13 @@ object SearchUi {
             img.load(url) { transformations(FaceCircle()); crossfade(false); listener(onError = { _, _ -> img.visibility = View.GONE }) }
         }
         face.addView(inner)
-        box.addView(face)
+        // Its own size, in the middle: left to the card's width the ring was an oval and the photo sat at its
+        // left end, off the middle of the name under it (TV, 10 Dec).
+        box.addView(face, LinearLayout.LayoutParams(size + c.dp(8), size + c.dp(8)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         box.addView(text(c, name, R.style.GText_Body, TEXT, 14f).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(0, c.dp(6), 0, 0); ArabicLines.follow(this) },
-            LinearLayout.LayoutParams(c.dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
+            LinearLayout.LayoutParams(width - c.dp(16), ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(text(c, role, R.style.GText_Label, DIM, 13f).apply { gravity = Gravity.CENTER; isSingleLine = true },
-            LinearLayout.LayoutParams(c.dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
+            LinearLayout.LayoutParams(width - c.dp(16), ViewGroup.LayoutParams.WRAP_CONTENT))
         return box
     }
 
