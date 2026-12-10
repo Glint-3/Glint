@@ -45,6 +45,42 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     companion object {
+        @Volatile private var warmed = false
+
+        /**
+         * pp9 (TV, 10 Dec): the first web player of a run took 1.5 s to make, all on the screen's thread, so the
+         * page froze when the first trailer preview began. The web engine is read in once, on a quiet thread,
+         * a while after the start; the trailer then only makes its player. Only where previews are shown.
+         */
+        fun warm(activity: android.app.Activity) {
+            if (warmed) return
+            warmed = true
+            val app = activity.applicationContext
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            Thread({
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                runCatching { android.webkit.WebSettings.getDefaultUserAgent(app) }
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "trailer: web engine read in ${android.os.SystemClock.elapsedRealtime() - t0} ms (quiet thread)")
+                main.post { startEngine(activity, 0) }
+            }, "web-warm").apply { priority = Thread.MIN_PRIORITY }.start()
+        }
+
+        /**
+         * The engine's own start (0.2-0.4 s more) must run on the screen's thread: done once, while the page is in
+         * front and the remote has rested 3 s, with a player made and let go at once (nothing is shown or loaded).
+         */
+        private fun startEngine(activity: android.app.Activity, tries: Int) {
+            if (activity.isFinishing || activity.isDestroyed || tries > 40) return
+            val quiet = android.os.SystemClock.uptimeMillis() - GlintIdle.lastKeyAt
+            if (!activity.hasWindowFocus() || quiet < 3_000L) {
+                activity.window.decorView.postDelayed({ startEngine(activity, tries + 1) }, 1_500L)
+                return
+            }
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            runCatching { WebView(activity.applicationContext).destroy() }
+            if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "trailer: web engine started in ${android.os.SystemClock.elapsedRealtime() - t0} ms (remote resting)")
+        }
+
         const val START_LIMIT_PREVIEW_MS = 15_000L
         const val START_LIMIT_WATCH_MS = 15_000L
         /** A preview whose picture hasn't moved for this long is closed: its page holds a lot of memory. */
@@ -89,8 +125,9 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         lastSeconds = -1f
         this.listener = listener
         val mine = ++token
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val view = try {
-            WebView(context)
+            WebView(context).also { if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "trailer: web player made in ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
         } catch (e: Throwable) {
             // No WebView on this TV, or it is being updated.
             fail("webview")
@@ -130,6 +167,7 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         view.scaleY = zoom
         view.loadDataWithBaseURL(ORIGIN, page(id, muted), "text/html", "utf-8", null)
         main.postDelayed(giveUp, if (muted) START_LIMIT_PREVIEW_MS else START_LIMIT_WATCH_MS)
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "trailer: play() took ${android.os.SystemClock.elapsedRealtime() - t0} ms")
     }
 
     private fun onEvent(name: String, value: String) {

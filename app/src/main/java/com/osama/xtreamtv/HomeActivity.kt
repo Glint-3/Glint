@@ -294,6 +294,8 @@ class HomeActivity : AppCompatActivity() {
         QuickMenu.register(this, quickMenu)
         // pp9: the menu's first drawing done unseen on a quiet moment (its first opening stuttered on the TV).
         window.decorView.postDelayed({ if (!isDestroyed) quickMenu.warm() }, 6_000L)
+        // pp9: the web engine for trailer previews read in on a quiet thread (the first preview froze the page 1.5 s).
+        window.decorView.postDelayed({ if (!isDestroyed && prefs.trailerPreviews && !Look.isLightDevice(this)) TrailerView.warm(this) }, 8_000L)
         // Which titles have a dubbed copy beside their original (it decides the logo's language):
         // the saved answer at once, then found again from the whole lists, well after the start.
         Versions.loadDubbed(this)

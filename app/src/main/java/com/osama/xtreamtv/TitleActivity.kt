@@ -118,6 +118,7 @@ class TitleActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.GLINT_TEST) MainSampler.register(this)
         TitleOpen.mark("page starts")
         api = Session.api(this) ?: return goToLogin()
         prefs = Prefs(this)
