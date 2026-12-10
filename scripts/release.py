@@ -67,7 +67,8 @@ def main():
     if have != version:
         stop(f"The app says version {have}, not {version}.")
     notes = run([sys.executable, "scripts/whats_new.py", version])
-    if notes.returncode != 0 or not notes.stdout.strip():
+    # whats_new.py answers "Not released yet..." for a version CHANGELOG.md does not have: fine for a trial only.
+    if notes.returncode != 0 or not notes.stdout.strip() or (not dry and notes.stdout.lstrip().startswith("Not released yet")):
         stop(f"CHANGELOG.md has no \"What's New\" for {version}.")
 
     if not dry:
