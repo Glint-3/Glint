@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Featured banner: dark on the left for the text, picture showing on the right. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="0" android:startColor="?attr/appShadeStrong" android:centerColor="?attr/appShade99" android:endColor="?attr/appShade1A" />
-    <corners android:radius="20dp" />
-</shape>

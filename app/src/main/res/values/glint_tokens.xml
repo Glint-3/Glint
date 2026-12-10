@@ -2,18 +2,12 @@
 <!-- Glint design tokens: sizes, spacing, fixed colours and text styles. DESIGN.md explains them. -->
 <resources>
     <!-- Spacing: steps of 8. The screen edge is always 48. -->
-    <dimen name="g_s1">8dp</dimen>
-    <dimen name="g_s2">16dp</dimen>
-    <dimen name="g_s3">24dp</dimen>
-    <dimen name="g_s4">32dp</dimen>
-    <dimen name="g_s5">40dp</dimen>
     <dimen name="g_s6">48dp</dimen>
     <dimen name="g_edge">48dp</dimen>
 
     <!-- Corners: pill, 12 (cards, posters), 24 (panels, windows). -->
     <dimen name="g_corner_card">12dp</dimen>
     <dimen name="g_corner_panel">24dp</dimen>
-    <dimen name="g_corner_pill">999dp</dimen>
 
     <!-- The four text sizes. Nothing on screen is smaller than Label (the 10-foot rule). -->
     <dimen name="g_text_display">40sp</dimen>
@@ -29,7 +23,6 @@
     <!-- Fixed colours (the same in every look). -->
     <color name="g_royal">#FF2F5BD8</color>
     <color name="g_near_black">#FF07080B</color>
-    <color name="g_navy_glow">#FF141A2A</color>
     <color name="g_on_white">#FF0B0D12</color>
     <!-- Scores and awards only. -->
     <color name="g_imdb">#FFF5C518</color>
@@ -40,10 +33,6 @@
     <color name="g_mark_have">#A62E9E5B</color>
     <color name="g_mark_missing">#A6E5484D</color>
     <!-- TV guide edges by type. -->
-    <color name="g_guide_sport">#FF3FB6A8</color>
-    <color name="g_guide_news">#FFE0A340</color>
-    <color name="g_guide_movie">#FF8A7CF0</color>
-    <color name="g_guide_kids">#FFE27AA8</color>
     <!-- Over video (player, trailers): dark glass, readable on any scene. -->
     <color name="g_video_glass">#D90A0C12</color>   <!-- b22 (TV 4 Dec): 55% let a white picture turn the live panel grey; now as dark as the other player cards -->
     <color name="g_video_glass_edge">#2EFFFFFF</color>

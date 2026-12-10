@@ -25,39 +25,7 @@
         <item name="appGlassCard">#04FFFFFF</item>
     </style>
 
-    <style name="Glass.Perf">
-        <item name="appGlassFill">#FF17252D</item>
-        <item name="appGlassStroke">#29E1F0FF</item>
-        <item name="appGlassCard">#07FFFFFF</item>
-    </style>
 
-    <style name="Glass.Daylight">
-        <item name="appGlassFill">#70FFFFFF</item>
-        <item name="appGlassStroke">#C0FFFFFF</item>
-        <item name="appGlassCard">#8CFFFFFF</item>
-        <item name="appCardStroke">#141E2822</item>
-        <item name="appChoiceFill">#8CFFFFFF</item>
-        <item name="appChoiceStroke">#141E2822</item>
-        <item name="appPosterFill">#8CFFFFFF</item>
-        <item name="appPosterStroke">#141E2822</item>
-        <item name="appTileIdleLive">#8CFFFFFF</item>
-        <item name="appTileIdleLiveEnd">#8CFFFFFF</item>
-        <item name="appTileIdleSearch">#8CFFFFFF</item>
-        <item name="appTileIdleEnd">#8CFFFFFF</item>
-        <item name="appTile2_38">#8CFFFFFF</item>
-        <item name="appTile3_40">#8CFFFFFF</item>
-        <!-- The chosen card or chip: a light tint of Daylight's blue (white vanished on its white cards). -->
-        <item name="appSelectedFill">#263264DA</item>
-        <item name="appSelectedChip">#263264DA</item>
-        <item name="appButtonFill">#8CFFFFFF</item>
-        <item name="appButtonStroke">#141E2822</item>
-        <item name="appDialogFill">#F5FFFFFF</item>
-        <item name="appDialogStroke">#141E2822</item>
-        <item name="appSurface">#8CFFFFFF</item>
-        <item name="appSurfaceFocus">#E6FFFFFF</item>
-        <item name="appSurfaceActive">#CCFFFFFF</item>
-        <item name="appRowFill">#00FFFFFF</item>
-    </style>
 
     <style name="Focus.Ring">
         <item name="appFocusFill">#14FFFFFF</item>

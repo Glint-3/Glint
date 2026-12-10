@@ -4,20 +4,4 @@
 <resources>
     <style name="Look" />
 
-    <!-- Glass: radii from THEME.md section 6; fill, ring and text come from Focus.*. -->
-    <style name="Look.Glass">
-        <item name="appCorner8">11dp</item>
-        <item name="appCorner10">11dp</item>
-        <item name="appCorner12">16dp</item>
-        <item name="appCorner16">17dp</item>
-        <item name="appCorner20">11dp</item>
-        <item name="appCorner22">18dp</item>
-        <item name="appCorner23">11dp</item>
-        <item name="appCorner24">14dp</item>
-        <item name="appCorner26">16dp</item>
-        <item name="appCorner28">24dp</item>
-        <item name="appCornerTabbar">20dp</item>
-        <item name="android:fontFamily">sans-serif</item>
-    <item name="appCornerMeta">14dp</item>
-    </style>
 </resources>

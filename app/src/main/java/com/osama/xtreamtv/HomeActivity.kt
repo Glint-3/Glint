@@ -91,15 +91,6 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var newAdapter: ItemAdapter
     /** V1: background follows the highlighted poster (null when off). */
     private var backdrop: FocusBackdrop? = null
-    /** V3: rotating banner at the top. */
-    private var featuredItems: List<Pair<String, StreamItem>> = emptyList()
-    private var featuredIndex = 0
-    private val rotateFeatured = object : Runnable {
-        override fun run() {
-            if (featuredItems.size > 1) showFeatured(featuredIndex + 1)
-            findViewById<View?>(R.id.featured)?.postDelayed(this, 7_000)
-        }
-    }
     private var expiryShown = false
     /** Layout and colour this screen was built with; rebuilt when Settings changes them. */
     private var builtLook = ""
@@ -160,13 +151,10 @@ class HomeActivity : AppCompatActivity() {
             finish()
         }
         playlistsAction = openPlaylists
-        setupDock()
-        setupTabBar()
         findViewById<View>(R.id.logout).setOnClickListener(openPlaylists)
         findViewById<View>(R.id.settings_button).setOnClickListener { PinLock.guardSettings(this) { startActivity(Intent(this, SettingsActivity::class.java)) } }
         // The TV keeps the remote's Menu button for itself: this opens the quick drawer instead.
         findViewById<View?>(R.id.more_button)?.setOnClickListener { openDrawer() }
-        findViewById<View?>(R.id.tile_more)?.setOnClickListener { openDrawer() }
         findViewById<View>(R.id.playlist_chip).setOnClickListener(openPlaylists)
         findViewById<View>(R.id.refresh_lists).setOnClickListener { refreshLists() }
         findViewById<View>(R.id.check_updates).setOnClickListener { Updates.checkNow(this, lifecycleScope) }
@@ -414,7 +402,6 @@ class HomeActivity : AppCompatActivity() {
             val dot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Diag.dotColor() }.getOrNull() }
             if (isDestroyed) return@launch
             DiagUi.applyDot(findViewById(R.id.settings_button), dot, sideRow = prefs.homeStyle == Appearance.HOME_SIDE_MENU)
-            DiagUi.applyDot(findViewById(R.id.tile_settings), dot)
         }
         whenHomeShown { if (!isFinishing) DiagUi.crashPrompt(this) }
         if (!::continueAdapter.isInitialized) return
@@ -434,10 +421,6 @@ class HomeActivity : AppCompatActivity() {
     private fun resumeWork() {
         clock.removeCallbacks(clockTicker)
         clockTicker.run()
-        findViewById<View?>(R.id.featured)?.let { b ->
-            b.removeCallbacks(rotateFeatured)
-            if (featuredItems.size > 1) b.postDelayed(rotateFeatured, 7_000)
-        }
         loadLocalRows()
         loadSuggestions()
         if (::idle.isInitialized) idle.start()
@@ -549,7 +532,6 @@ class HomeActivity : AppCompatActivity() {
         prefillJob?.cancel()
         window.decorView.removeCallbacks(prefillCheck)
         MiniPlayerBar.detach(this)
-        findViewById<View?>(R.id.featured)?.removeCallbacks(rotateFeatured)
         if (::clock.isInitialized) clock.removeCallbacks(clockTicker)
         if (::hero.isInitialized) hero.stop()
         if (::idle.isInitialized) idle.stop()
@@ -696,44 +678,6 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private var playlistsAction: View.OnClickListener? = null
-
-    /** Dock layout's two extra tiles. */
-    private fun setupDock() {
-        val favorites = findViewById<View?>(R.id.tile_favorites) ?: return
-        val settings = findViewById<View>(R.id.tile_settings)
-        favorites.onFocusChangeListener = scaleOnFocus
-        settings.onFocusChangeListener = scaleOnFocus
-        favorites.setOnClickListener {
-            // The first section with favorites (Browse keeps them per section).
-            val type = listOf(ContentType.LIVE, ContentType.MOVIE, ContentType.SERIES).firstOrNull { prefs.favoriteIds(it).isNotEmpty() } ?: ContentType.LIVE
-            startActivity(
-                Intent(this, BrowseActivity::class.java)
-                    .putExtra(BrowseActivity.EXTRA_TYPE, type.name)
-                    .putExtra(BrowseActivity.EXTRA_OPEN_FAVORITES, true),
-            )
-        }
-        settings.setOnClickListener { PinLock.guardSettings(this) { startActivity(Intent(this, SettingsActivity::class.java)) } }
-    }
-
-    /** Tabs: when the bar can't hold everything, the counts give way so every name stays whole. */
-    private fun setupTabBar() {
-        val bar = findViewById<android.view.ViewGroup?>(R.id.tab_bar) ?: return
-        val counts = listOf(R.id.tile_live_count, R.id.tile_movies_count, R.id.tile_series_count)
-        fun needs(tab: android.view.ViewGroup) = tab.paddingLeft + tab.paddingRight + (0 until tab.childCount).sumOf { i ->
-            val text = tab.getChildAt(i) as? TextView
-            if (text == null || text.visibility == View.GONE) 0 else {
-                val margins = text.layoutParams as android.view.ViewGroup.MarginLayoutParams
-                text.paint.measureText(text.text.toString()).toInt() + 1 + margins.leftMargin + margins.rightMargin
-            }
-        }
-        // Measured from the text itself: a count can change before the bar has been laid out again.
-        bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val needed = bar.paddingLeft + bar.paddingRight +
-                (0 until bar.childCount).sumOf { needs(bar.getChildAt(it) as android.view.ViewGroup) }
-            val room = (bar.parent as View).width
-            if (room > 0 && needed > room) bar.post { counts.forEach { findViewById<View>(it).visibility = View.GONE } }
-        }
-    }
 
     /**
      * The bottom of Home (account line, Refresh lists, Check for updates, Playlists, version) repeated
@@ -1486,8 +1430,7 @@ class HomeActivity : AppCompatActivity() {
             .map { focusMap.section(roots = views(it)) }
             .plus(listOfNotNull(favSwitch?.let { s -> focusMap.section(roots = { listOf(s) }) }))
             .plus(listOfNotNull(pickedSwitch, trendingSwitch).map { s -> focusMap.section(roots = { listOf(s) }) })
-        val featured = focusMap.section(ownsSideKeys = true, roots = views(R.id.featured))
-        val stack = ArrayList(rows + featured)
+        val stack = ArrayList(rows)
         if (prefs.homeStyle == Appearance.HOME_SIDE_MENU) {
             val menu = focusMap.section(roots = views(R.id.tile_live, R.id.tile_movies, R.id.tile_series, R.id.tile_search, R.id.more_button, R.id.settings_button, R.id.logout, R.id.playlist_chip))
             stack += focusMap.section(roots = views(R.id.refresh_lists, R.id.check_updates))
@@ -2030,7 +1973,6 @@ class HomeActivity : AppCompatActivity() {
         listsSeen = Session.listsVersion
         allLists.clear()
         loadCounts()
-        loadFeatured()
         loadRecentlyAdded()
         loadNewEpisodes()
         loadTopRated()
@@ -2223,8 +2165,6 @@ class HomeActivity : AppCompatActivity() {
 
     /** "5,537 channels" under each tile's name (lists come from the device cache). */
     private fun loadCounts() {
-        findViewById<TextView?>(R.id.tile_favorites_count)?.text =
-            "${ContentType.values().sumOf { prefs.favorites(it).size }} saved"
         val tiles = listOf(
             R.id.tile_live_count to ContentType.LIVE,
             R.id.tile_movies_count to ContentType.MOVIE,
@@ -2249,111 +2189,6 @@ class HomeActivity : AppCompatActivity() {
                 if (drawn == listsSeen) countView.text = label
             }
         }
-    }
-
-    // ---- V3: featured banner ----
-
-    private fun setupFeatured() {
-        val banner = findViewById<View?>(R.id.featured) ?: return
-        if (!prefs.featuredBanner) return
-        banner.clipToOutline = true
-        banner.setOnClickListener { featuredItems.getOrNull(featuredIndex)?.let { startActivity(DetailsActivity.intent(this, it.second)) } }
-        banner.setOnKeyListener { _, keyCode, event ->
-            val step = when (keyCode) {
-                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                // Side-menu layout: Left goes back to the menu.
-                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> if (prefs.homeStyle == Appearance.HOME_SIDE_MENU) 0 else -1
-                else -> 0
-            }
-            if (step == 0 || featuredItems.size < 2) return@setOnKeyListener false
-            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                showFeatured(featuredIndex + step)
-                banner.removeCallbacks(rotateFeatured)
-                banner.postDelayed(rotateFeatured, 10_000)
-            }
-            true
-        }
-        loadFeatured()
-    }
-
-    private fun loadFeatured() {
-        val banner = findViewById<View?>(R.id.featured) ?: return
-        if (!prefs.featuredBanner) return
-        lifecycleScope.launch {
-            try {
-                val drawn = listsSeen
-                val movies = allStreams(ContentType.MOVIE).await().filter { it.added > 0 }.sortedByDescending { it.added }.take(5)
-                val series = allStreams(ContentType.SERIES).await()
-                if (drawn != listsSeen) return@launch
-                val newIds = prefs.newEpisodeSeries(series)
-                val fresh = series.filter { it.id in newIds }.take(3)
-                featuredItems = fresh.map { "New episodes" to it } + movies.map { "Recently added" to it }
-                if (featuredItems.isEmpty()) return@launch
-                banner.visibility = View.VISIBLE
-                // Big tiles layout: tiles → banner → top bar.
-                if (prefs.homeStyle == Appearance.HOME_TILES) {
-                    listOf(R.id.tile_live, R.id.tile_movies, R.id.tile_series, R.id.tile_search).forEach { findViewById<View>(it).nextFocusUpId = R.id.featured }
-                }
-                val dots = findViewById<android.widget.LinearLayout>(R.id.featured_dots)
-                dots.removeAllViews()
-                val d = resources.displayMetrics.density
-                repeat(featuredItems.size) {
-                    dots.addView(View(this@HomeActivity).apply {
-                        layoutParams = android.widget.LinearLayout.LayoutParams((6 * d).toInt(), (4 * d).toInt()).apply { rightMargin = (4 * d).toInt() }
-                        setBackgroundResource(R.drawable.bg_avatar)
-                    })
-                }
-                showFeatured(0)
-                banner.removeCallbacks(rotateFeatured)
-                banner.postDelayed(rotateFeatured, 7_000)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // No banner.
-            }
-        }
-    }
-
-    private fun showFeatured(index: Int) {
-        if (featuredItems.isEmpty()) return
-        featuredIndex = Math.floorMod(index, featuredItems.size)
-        val (kind, item) = featuredItems[featuredIndex]
-        findViewById<TextView>(R.id.featured_kind).text = kind
-        findViewById<TextView>(R.id.featured_title).text = item.name
-        showFeaturedMeta(item)
-        // 1.1E: the banner's title is on screen, so its real scores may be asked for now.
-        if (Ratings.needsLookup(item.type, item.id)) lifecycleScope.launch {
-            Ratings.lookupItem(api, item, onScreen = true) ?: return@launch
-            if (featuredItems.getOrNull(featuredIndex)?.second?.id == item.id) showFeaturedMeta(item)
-        }
-        val image = findViewById<android.widget.ImageView>(R.id.featured_image)
-        image.animate().cancel()
-        image.alpha = 0f
-        image.load(item.image) {
-            crossfade(false)
-            listener(onSuccess = { _, _ -> image.animate().alpha(0.75f).setDuration(GlintMotion.BANNER_IN).start() })
-        }
-        val dots = findViewById<android.widget.LinearLayout>(R.id.featured_dots)
-        val d = resources.displayMetrics.density
-        for (i in 0 until dots.childCount) {
-            dots.getChildAt(i).apply {
-                layoutParams = layoutParams.apply { width = ((if (i == featuredIndex) 16 else 6) * d).toInt() }
-                alpha = if (i == featuredIndex) 1f else 0.45f
-            }
-        }
-    }
-
-    /** Year, genre, kind; real IMDb / Rotten Tomatoes scores first when known, else the provider's ★. */
-    private fun showFeaturedMeta(item: StreamItem) {
-        val scores = Ratings.known(item.type, item.id)
-        val rest = listOfNotNull(
-            item.year,
-            item.genre,
-            if (item.type == ContentType.SERIES) "Series" else "Movie",
-        ).joinToString("   ·   ")
-        val view = findViewById<TextView>(R.id.featured_meta)
-        view.text = if (scores == null) rest else android.text.SpannableStringBuilder()
-            .append(RatingBadges.line(this, scores, view.currentTextColor)).append("   ·   ").append(rest)
     }
 
     /** "New episodes": followed series the provider updated since they were last opened. */

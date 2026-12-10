@@ -854,10 +854,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         // Coming back to this page (from one opened from it): it comes up out of the dark it left in.
         if (risen) PageFade.arrive(this, topBar.ownTab)
         if (::idle.isInitialized) idle.start()
-        rowsNote("resume")
-        column.post { rowsNote("first frame") }
         val back = backKeyOf(prefs, type)
-        if (BuildConfig.GLINT_TEST && loadedKey.isNotEmpty() && loadedBackKey != back) android.util.Log.i("GlintSlow", "catalog made again: $loadedBackKey -> $back")
         if (loadedKey.isEmpty() || loadedBackKey == back) restorePlace()
         // A newer list arrived, or a film in progress changed on a title's page: the rows are made again, and the
         // highlight returns to its place in them. Favourites and marks change in place.
@@ -2190,18 +2187,11 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         // the ones on screen and near it are kept, as they are while browsing.
         tidyRows(park = true)
         HomeHero.trim()
-        rowsNote("stop")
     }
 
-    /** Test builds (pp9): the rows' cards at each step of leaving and coming back. */
-    private fun rowsNote(at: String) {
-        if (!BuildConfig.GLINT_TEST) return
-        android.util.Log.i("GlintSlow", "catalog rows at $at: " + built.take(8).joinToString(" ") { r -> "${r.childCount}${if (r.adapter == null) "p" else ""}" })
-    }
 
     override fun onStart() {
         super.onStart()
-        rowsNote("start")
         tidyRows()
         column.removeCallbacks(tidy); column.postDelayed(tidy, 700)
     }

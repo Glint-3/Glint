@@ -99,10 +99,6 @@
         <item name="appCapsuleFill">?attr/appGlassFill</item>
         <item name="appCapsuleStroke">?attr/appGlassStroke</item>
     </style>
-    <style name="Bar.Solid">
-        <item name="appCapsuleFill">#FF15181F</item>
-        <item name="appCapsuleStroke">#1FFFFFFF</item>
-    </style>
 
     <!-- Weak TVs: the same look without see-through panels (Performance). -->
     <style name="Glass.GlintPerf" parent="Glass.Glint">

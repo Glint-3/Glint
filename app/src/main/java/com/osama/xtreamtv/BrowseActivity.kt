@@ -105,7 +105,6 @@ class BrowseActivity : AppCompatActivity(), QuickMenu.Page {
     /** The open category's list after the filter (for the header's "23 of 85"). */
     private var filteredCount = -1
     /** Info is being held: the panel opened, so its release must not open Sort too. */
-    private var infoHeld = false
 
     /** Items per category id (plus CAT_ALL / CAT_FAV / CAT_CONTINUE), shown next to each category. */
     private var counts: Map<String, Int> = emptyMap()
