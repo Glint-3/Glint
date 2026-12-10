@@ -248,6 +248,7 @@ class SearchActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.GLINT_TEST) MainSampler.register(this)
         api = Session.api(this) ?: return goToLogin()
         Appearance.apply(this)
         setContentView(R.layout.activity_g_search)

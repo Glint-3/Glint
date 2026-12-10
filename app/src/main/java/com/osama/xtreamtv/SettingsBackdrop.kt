@@ -26,15 +26,24 @@ object SettingsBackdrop {
         val fade = View(a).apply { setBackgroundResource(R.drawable.bg_g_settings_fade); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         val glow = View(a).apply { setBackgroundResource(R.drawable.bg_g_settings_glow); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         val all = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        root.addView(img, 0, all)
+        // pp9 (TV, 9 Dec): the picture, the fade and the glow are each the whole screen, all laid on again at every
+        // frame (the TV's graphics took 20-30 ms a frame on Settings, a third of the frames late). Together in one
+        // layer they are drawn once and laid on as one picture; the layer is drawn again only when they change.
+        val back = FrameLayout(a).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            isFocusable = false
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+        root.addView(back, 0, all)
+        back.addView(img, FrameLayout.LayoutParams(all))
         // The playlists page: the mock-up's shade, dark at the bottom where the pills sit, lighter in the middle.
         val shade = View(a).apply {
             background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(0xEB07080B.toInt(), 0x4007080B, 0x7307080B))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        root.addView(if (sideFade) fade else shade, 1, FrameLayout.LayoutParams(all))
-        root.addView(glow, 2, FrameLayout.LayoutParams(all))
+        back.addView(if (sideFade) fade else shade, FrameLayout.LayoutParams(all))
+        back.addView(glow, FrameLayout.LayoutParams(all))
         if (Look.isLightDevice(a)) return
         a.lifecycleScope.launch {
             val url = withContext(Dispatchers.IO) { pick(a) } ?: return@launch

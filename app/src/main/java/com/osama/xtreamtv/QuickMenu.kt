@@ -102,6 +102,9 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
 
         private val menus = java.util.WeakHashMap<android.app.Activity, QuickMenu>()
 
+        /** The menu has been drawn once in this run of the app ([warm]). */
+        private var warmed = false
+
         /** A screen with its own way of doing things (Home reloads its rows) gives its own menu. */
         fun register(activity: AppCompatActivity, menu: QuickMenu) { menus[activity] = menu; forgetWhenClosed(activity) }
 
@@ -173,6 +176,34 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
     private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
 
     fun toggle() { if (isOpen) close() else open() }
+
+    /**
+     * pp9 (TV, 9 Dec): the first opening waited about 0.45 s while the TV drew the menu's shapes for the first time
+     * (later openings were smooth). Once, on a quiet moment, the menu is drawn unseen (0.4 % visible, no highlight
+     * can reach it) and taken away two frames later, so that first drawing is done before anyone asks for it.
+     */
+    fun warm(tries: Int = 0) {
+        if (warmed || isOpen || activity.isFinishing || activity.isDestroyed) return
+        // Not in front yet (the start's hand-off): a little later.
+        if (!activity.hasWindowFocus()) { if (tries < 10) activity.window.decorView.postDelayed({ warm(tries + 1) }, 3_000L); return }
+        warmed = true
+        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "quick menu: drawn once unseen (try $tries)")
+        val content = activity.findViewById<ViewGroup>(android.R.id.content)
+        val scrim = FrameLayout(activity).apply {
+            background = dimming()
+            alpha = 0.004f
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        content.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        scrim.addView(panel, FrameLayout.LayoutParams(dp(PANEL_DP), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(38); topMargin = dp(90) })
+        runCatching { fill(panel) }
+        resumeBox = null
+        resumeCount = null
+        val frames = android.view.Choreographer.getInstance()
+        frames.postFrameCallback { frames.postFrameCallback { frames.postFrameCallback { content.removeView(scrim) } } }
+    }
 
     fun open() {
         if (isOpen) return

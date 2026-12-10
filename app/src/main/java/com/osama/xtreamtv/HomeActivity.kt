@@ -292,6 +292,8 @@ class HomeActivity : AppCompatActivity() {
         }
         // Home's own quick menu (it reloads Home's rows after Refresh lists) answers INFO here.
         QuickMenu.register(this, quickMenu)
+        // pp9: the menu's first drawing done unseen on a quiet moment (its first opening stuttered on the TV).
+        window.decorView.postDelayed({ if (!isDestroyed) quickMenu.warm() }, 6_000L)
         // Which titles have a dubbed copy beside their original (it decides the logo's language):
         // the saved answer at once, then found again from the whole lists, well after the start.
         Versions.loadDubbed(this)

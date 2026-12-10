@@ -112,6 +112,7 @@ class LiveActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.GLINT_TEST) MainSampler.register(this)
         api = Session.api(this) ?: run { finish(); return }
         prefs = Prefs(this)
         guide = GuideStore.get(this)
@@ -130,6 +131,9 @@ class LiveActivity : AppCompatActivity() {
         chList.adapter = ChannelAdapter()
         catList.itemAnimator = null
         chList.itemAnimator = null
+        // pp9 (TV, 9 Dec): a new group replaces every channel on screen (about 12); the list kept only 5 spare rows,
+        // so the others were made again at each group (140-180 ms, a stutter). It keeps enough for a full column.
+        chList.recycledViewPool.setMaxRecycledViews(0, 30)
         // The preview's picture keeps the shape of a TV picture, whatever the column's width.
         val video = findViewById<FrameLayout>(R.id.live_video)
         video.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or_, _ ->
@@ -778,9 +782,14 @@ class LiveActivity : AppCompatActivity() {
     private fun showRecent(ch: Channels.Channel) {
         val box = findViewById<LinearLayout>(R.id.live_p_recent)
         val title = findViewById<View>(R.id.live_p_recent_title)
-        box.removeAllViews()
         val list = recentList.filter { it !== ch }.take(3)
         title.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+        box.visibility = View.VISIBLE
+        // pp9 (TV, 9 Dec): the three rows were made again at every channel the highlight rested on (50 ms a time,
+        // a stutter in the list); the same channels keep the rows already made.
+        if (list.size == recentShown.size && list.indices.all { list[it] === recentShown[it] } && box.childCount == list.size) return
+        recentShown = list
+        box.removeAllViews()
         val d = resources.displayMetrics.density
         for (r in list) {
             val row = LayoutInflater.from(this).inflate(R.layout.item_g_live_channel, box, false)
@@ -794,29 +803,40 @@ class LiveActivity : AppCompatActivity() {
         }
     }
 
+    private var recentShown: List<Channels.Channel> = emptyList()
+
     private fun hideRecent() {
-        findViewById<LinearLayout>(R.id.live_p_recent).removeAllViews()
+        // Only hidden: the rows stay made for the next channel with nothing to come (pp9).
+        findViewById<LinearLayout>(R.id.live_p_recent).visibility = View.GONE
         findViewById<View>(R.id.live_p_recent_title).visibility = View.GONE
     }
 
     private fun kindOf(ch: Channels.Channel, p: Guide.Programme): GuideGridView.Kind? =
         GuideKind.of(itemOf(ch)?.categoryId?.let { catNames[it] }, ch.name, p.title)
 
+    /** What the buttons were made for: the heart's state and whether Choose guide is there. */
+    private var buttonsMade: Pair<Boolean, Boolean>? = null
+
     private fun buttons(ch: Channels.Channel) {
         val box = findViewById<ViewGroup>(R.id.live_p_buttons)
+        // pp9 (TV, 9 Dec): the four buttons were made again at every step down the list (a slow frame each step).
+        // They act on the channel shown (previewed), so they are made again only when they look different.
+        val made = isFavourite(ch) to GuideSources.addresses(this).isNotEmpty()
+        if (made == buttonsMade && box.childCount > 0 && box.findFocus() == null) return
+        buttonsMade = made
         box.removeAllViews()
         val row = FlowRow(this)
         val gap = (10 * resources.displayMetrics.density).toInt()
         fun add(v: View) = row.addView(v, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap; bottomMargin = gap })
-        val watch = Glint.pill(this, "Watch", R.drawable.ic_g_play_fill, main = true).apply { setOnClickListener { watch(ch) } }
-        val fav = isFavourite(ch)
+        val watch = Glint.pill(this, "Watch", R.drawable.ic_g_play_fill, main = true).apply { setOnClickListener { watch(previewed ?: ch) } }
+        val fav = made.first
         // One row (owner, 27 Nov): Watch with its word, the others round symbols (their names read by TalkBack).
-        val favourite = Glint.symbolPill(this, if (fav) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart, "Favourite").apply { setOnClickListener { toggleFavourite(ch) } }
-        val guideButton = Glint.symbolPill(this, R.drawable.ic_g_guide, "TV guide").apply { setOnClickListener { openGuide(ch) } }
+        val favourite = Glint.symbolPill(this, if (fav) R.drawable.ic_g_heart_fill else R.drawable.ic_g_heart, "Favourite").apply { setOnClickListener { toggleFavourite(previewed ?: ch) } }
+        val guideButton = Glint.symbolPill(this, R.drawable.ic_g_guide, "TV guide").apply { setOnClickListener { openGuide(previewed ?: ch) } }
         // With guide addresses: the channel's guide can be chosen by hand (owner, 27 Nov).
-        val choose = if (GuideSources.addresses(this).isEmpty()) null else Glint.symbolPill(this, R.drawable.ic_g_edit, "Choose guide").apply {
+        val choose = if (!made.second) null else Glint.symbolPill(this, R.drawable.ic_g_edit, "Choose guide").apply {
             setOnClickListener { v ->
-                chooser = GuideChooser(this@LiveActivity, ch) { chooser = null; v.requestFocus() }.also { it.open() }
+                chooser = GuideChooser(this@LiveActivity, previewed ?: ch) { chooser = null; v.requestFocus() }.also { it.open() }
             }
         }
         for (b in listOfNotNull(watch, favourite, guideButton, choose)) {

@@ -995,11 +995,17 @@ object Ratings {
     /** Check matching: the titles of the open playlist, by how they were matched. */
     fun matching(): Matching {
         val prefix = "${Prefs(app).activeId ?: "legacy"}:"
+        // pp9 (TV, 9 Dec): Settings asked this at each step down its list, every title read each time (up to 0.35 s on
+        // the screen's thread). The same titles and scores give the same answer.
+        val key = "$prefix${cache.size}:$version"
+        matchingMemo?.takeIf { it.first == key }?.let { return it.second }
         val list = cache.filterKeys { it.startsWith(prefix) }.values.toList()
         // A title TMDB has named but MDBList has not answered for yet is not counted: it has no answer.
         return Matching(list.count { it.how == How.ID }, list.count { it.how == How.NAME }, list.count { it.how == How.NONE }, list.count { it.how == How.WRONG },
-            list.count { it.how == How.TMDB && it.at > 0 })
+            list.count { it.how == How.TMDB && it.at > 0 }).also { matchingMemo = key to it }
     }
+
+    @Volatile private var matchingMemo: Pair<String, Matching>? = null
 
     // ---- Posters on screen ----
 

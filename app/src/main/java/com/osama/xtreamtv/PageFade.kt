@@ -23,7 +23,7 @@ object PageFade {
     private const val FADE_MS = GlintMotion.TAB_CHANGE
     /** The longest the picture of the page before waits for a quiet moment. */
     private const val LATEST_MS = 450L
-    private const val STILL_LATEST_MS = 200L
+    private const val STILL_LATEST_MS = 450L
     /** A picture older than this is not shown: the page it was taken for never came. */
     private const val FRESH_MS = 2500L
 
@@ -145,7 +145,8 @@ object PageFade {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         content.addView(over, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        over.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // No layer of its own (pp9): a picture fading alone needs none, and the layer was one more full screen to draw
+        // at every frame of the fade.
         // "The frame stays" (owner chose B, 2026-11-17): the top bar is the same on both pages, so
         // nothing of it seems to change; only the blue marker slides from the tab left to this
         // page's tab, over the fading picture.
@@ -173,10 +174,13 @@ object PageFade {
         }
         // A title page closing onto Home (still): Home is the page under it already, so it waits less.
         over.postDelayed({ lift() }, if (still) STILL_LATEST_MS else LATEST_MS)
-        // A title page closing onto Home (still): Home's returning work waits for the fade, so the
-        // picture lifts on Home's first frame.
+        // A title page closing onto Home or Movies (still): the page's returning work waits for the fade, so the
+        // picture lifts once its first frame is drawn. pp9 (TV, 9 Dec): it lifted ON that frame, the one where the
+        // TV puts the page's pictures back on the graphics chip (100-450 ms), so the fade's first steps stuttered.
         if (still) {
-            android.view.Choreographer.getInstance().postFrameCallback { over.post { lift() } }
+            android.view.Choreographer.getInstance().postFrameCallback {
+                android.view.Choreographer.getInstance().postFrameCallback { over.post { lift() } }
+            }
             return { over.post { lift() } }
         }
         // Two frames drawn, then the first quiet moment of the screen's thread.

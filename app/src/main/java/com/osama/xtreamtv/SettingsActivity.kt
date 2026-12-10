@@ -117,6 +117,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.GLINT_TEST) MainSampler.register(this)
         prefs = Prefs(this)
         Appearance.apply(this)
         setContentView(R.layout.activity_g_settings)

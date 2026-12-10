@@ -659,7 +659,9 @@ class HomeHero(
         // name-then-logo flash); no logo known shows the name.
         val known = TitleArt.knownArt(activity, item)
         logoSettled = false
-        val readyLogo = known?.logoUrl?.let { logos.get(it) }
+        // A logo in memory whose light-or-dark answer isn't known yet waits for it off the screen's thread (pp9).
+        val readyLogo = known?.logoUrl?.let { logos.get(it) }?.takeIf { LogoLight.known(it) }
+        if (readyLogo == null) known?.logoUrl?.let { url -> logos.get(url)?.let { d -> logoIn(url, d) { if (shown === c) showLogo(d, c) } } }
         when {
             readyLogo != null -> {
                 logo.setImageDrawable(LogoLight.fix(activity.resources, readyLogo))

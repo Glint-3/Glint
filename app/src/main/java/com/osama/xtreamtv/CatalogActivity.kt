@@ -854,11 +854,18 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         // Coming back to this page (from one opened from it): it comes up out of the dark it left in.
         if (risen) PageFade.arrive(this, topBar.ownTab)
         if (::idle.isInitialized) idle.start()
+        rowsNote("resume")
+        column.post { rowsNote("first frame") }
         val back = backKeyOf(prefs, type)
+        if (BuildConfig.GLINT_TEST && loadedKey.isNotEmpty() && loadedBackKey != back) android.util.Log.i("GlintSlow", "catalog made again: $loadedBackKey -> $back")
         if (loadedKey.isEmpty() || loadedBackKey == back) restorePlace()
         // A newer list arrived, or a film in progress changed on a title's page: the rows are made again, and the
         // highlight returns to its place in them. Favourites and marks change in place.
-        if (loadedKey.isNotEmpty() && loadedBackKey != back) load() else { refreshStars(); refreshContinue(); (myList?.adapter as? ItemAdapter)?.let { a -> val mine = prefs.favorites(type).take(ROW_CARDS); if (mine.isNotEmpty() && mine != a.items) a.submit(mine) } }
+        // pp9 (TV, 10 Dec): a row filled again here (a film in progress, a favourite) made the page's first frame back
+        // 0.15 s later and the picture of the title page waited on it; coming back, the rows change once it has faded.
+        val refresh = { refreshStars(); refreshContinue(); (myList?.adapter as? ItemAdapter)?.let { a -> val mine = prefs.favorites(type).take(ROW_CARDS); if (mine.isNotEmpty() && mine != a.items) a.submit(mine) } }
+        if (loadedKey.isNotEmpty() && loadedBackKey != back) load()
+        else if (risen) column.postDelayed({ if (!isDestroyed) refresh() }, GlintMotion.TITLE_COVER_OUT + 450L) else refresh()
     }
 
     override fun onPause() {
@@ -2178,12 +2185,23 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
     override fun onStop() {
         super.onStop()
-        tidyRows(all = true)
+        // pp9 (TV, 9 Dec): every row let its cards go here, even the ones on screen, so Back from a title rebuilt
+        // about 23 cards (0.5 s of stalled frames) while the page faded back in. Only rows far away go now;
+        // the ones on screen and near it are kept, as they are while browsing.
+        tidyRows(park = true)
         HomeHero.trim()
+        rowsNote("stop")
+    }
+
+    /** Test builds (pp9): the rows' cards at each step of leaving and coming back. */
+    private fun rowsNote(at: String) {
+        if (!BuildConfig.GLINT_TEST) return
+        android.util.Log.i("GlintSlow", "catalog rows at $at: " + built.take(8).joinToString(" ") { r -> "${r.childCount}${if (r.adapter == null) "p" else ""}" })
     }
 
     override fun onStart() {
         super.onStart()
+        rowsNote("start")
         tidyRows()
         column.removeCallbacks(tidy); column.postDelayed(tidy, 700)
     }

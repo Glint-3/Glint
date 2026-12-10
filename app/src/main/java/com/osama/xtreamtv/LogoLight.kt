@@ -16,7 +16,9 @@ import android.graphics.drawable.Drawable
 object LogoLight {
     /** Keyed by the logo's picture, not its drawable: the picture cache hands the same picture back in a new drawable each time
      *  (TV 4 Dec: every hero change copied the logo off the graphics chip and read 4,000 dots on the screen's thread). */
-    private val done = java.util.WeakHashMap<Bitmap, java.lang.ref.WeakReference<Drawable>>()
+    // pp9 (TV, 9 Dec): the answer was kept weakly too, so it was thrown away as soon as the logo left the
+    // screen and worked out again on the screen's thread at the next move (84 ms). It is kept as long as the logo is.
+    private val done = java.util.WeakHashMap<Bitmap, Drawable>()
     /** Logos found light: nothing to do (kept weakly, so the answer goes with the picture). */
     private val light = java.util.WeakHashMap<Bitmap, Boolean>()
 
@@ -27,11 +29,11 @@ object LogoLight {
         val key = (d as? BitmapDrawable)?.bitmap ?: return d
         synchronized(this) {
             if (light[key] == true) return d
-            done[key]?.get()?.let { return it }
+            done[key]?.let { return it }
         }
         // (Outside the lock: it is the slow part, and may run off the screen's thread, see [known].)
         val out = runCatching { make(res, d) }.getOrNull()
-        synchronized(this) { if (out == null) light[key] = true else done[key] = java.lang.ref.WeakReference(out) }
+        synchronized(this) { if (out == null) light[key] = true else done[key] = out }
         return out ?: d
     }
 
@@ -41,7 +43,7 @@ object LogoLight {
      */
     fun known(d: Drawable): Boolean {
         val key = (d as? BitmapDrawable)?.bitmap ?: return true
-        return synchronized(this) { light[key] == true || done[key]?.get() != null }
+        return synchronized(this) { light[key] == true || done[key] != null }
     }
 
     private fun make(res: Resources, d: Drawable): Drawable? {

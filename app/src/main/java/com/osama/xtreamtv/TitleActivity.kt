@@ -227,6 +227,10 @@ class TitleActivity : AppCompatActivity() {
         tracksJob?.cancel()
         closeTrailer()
         if (::buttons.isInitialized) buttons.removeCallbacks(warmUp)
+        // pp9 (TV, 9 Dec): closing the page let the film opened ahead go in onStop, which runs while the page
+        // under it fades back in; a player's release waits for the video decoder (0.2-0.5 s), so the fade
+        // stuttered. Closing: it goes now, before the page under it is shown.
+        if (isFinishing) PlayerWarm.drop("the page was closed")
     }
 
     override fun onStop() {
