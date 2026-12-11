@@ -159,32 +159,6 @@ object RatingsExtras {
         }
     }
 
-    /**
-     * The series page's line: "Next episode · S03 E05 "Title" · Fri 14 Nov" (within 30 days), "Next
-     * episode · S04 E01 · July 2027", "S03 E05 aired Fri 14 Nov · not in your playlist yet", "Series ended
-     * · last episode Jan 2025"; null when nothing is known. [have]: the episodes the provider lists.
-     */
-    fun nextLine(e: Extras, have: (Int, Int) -> Boolean): String? {
-        val now = System.currentTimeMillis()
-        val day = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault())
-        val month = java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault())
-        val n = e.next
-        if (n != null && n.airAt > 0) {
-            val code = "S%02d E%02d".format(n.season, n.number)
-            val title = n.title?.let { " \"$it\"" } ?: ""
-            return when {
-                n.airAt > now && n.airAt - now <= 30L * 86_400_000 -> "Next episode · $code$title · ${day.format(java.util.Date(n.airAt))}"
-                n.airAt > now -> "Next episode · $code · ${month.format(java.util.Date(n.airAt))}"
-                !have(n.season, n.number) -> "$code aired ${day.format(java.util.Date(n.airAt))} · not in your playlist yet"
-                else -> null
-            }
-        }
-        val ended = e.status?.lowercase()?.let { it.contains("ended") || it.contains("cancel") } == true
-        val l = e.last
-        if (ended && l != null && l.airAt > 0) return "Series ended · last episode ${java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(l.airAt))}"
-        return null
-    }
-
     /** A short date for a card: "New ep Fri 14 Nov" when the next episode airs within 14 days. */
     fun cardLine(e: Extras?): String? {
         val n = e?.next ?: return null

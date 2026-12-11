@@ -399,7 +399,7 @@ object Diag {
         out.append("$name\n")
         out.append("App ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · TV: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n")
         out.append("Look: theme ${prefs.themeIndex}, background ${prefs.glassScene}, home ${prefs.homeStyle}\n")
-        out.append("Player: decoder ${prefs.decoderMode}, buffer ${prefs.bufferSize}, menu ${prefs.playerMenuStyle}, picture ${prefs.pictureSize}\n")
+        out.append("Player: decoder ${prefs.decoderMode}, buffer ${prefs.bufferSize}, picture ${prefs.pictureSize}\n")
         out.append("Storage: $free MB free, cache $cache MB · Titles ${if (includeTitles) "included" else "hidden"} · Kept $keepDays days\n")
         out.append(runCatching { StorageUse.reportLines(app) }.getOrDefault(""))
         out.append("Entries: ${if (seqs.isEmpty()) "none" else "#${seqs.minOrNull()}–#$last"} · ${seqs.count { it > since }} new since the last share\n")

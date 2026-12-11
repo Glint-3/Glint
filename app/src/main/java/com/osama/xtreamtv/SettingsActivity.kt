@@ -763,39 +763,6 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** The three looks as cards with a small preview; OK picks one and the page is drawn again in it. */
-    private fun lookCards(holder: LinearLayout, help: Help) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(4), dp(4), dp(4), dp(8)); FocusMap.choices(this) }
-        val fills = listOf(
-            android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF18203A.toInt(), 0xFF07080B.toInt())),
-            android.graphics.drawable.GradientDrawable().apply { setColor(0xFF000000.toInt()) },
-            android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A2A6B.toInt(), 0xFF123631.toInt())),
-        )
-        Appearance.LOOK_NAMES.forEachIndexed { i, name ->
-            val card = android.widget.FrameLayout(this).apply {
-                tag = if (i == prefs.look) "looks" else "look_$i"
-                isFocusable = true
-                isClickable = true
-                setTag(R.id.focus_fx, true)
-                val r = dp(10).toFloat()
-                background = fills[i].apply { cornerRadius = r }
-                foreground = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply { cornerRadius = r; setColor(0); setStroke(dp(3), 0xFFFFFFFF.toInt()) })
-                    addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { cornerRadius = r; setColor(0); setStroke(dp(if (i == prefs.look) 2 else 1), if (i == prefs.look) 0xCCFFFFFF.toInt() else 0x22FFFFFF) })
-                }
-                addView(TextView(context).apply {
-                    text = "${'A' + i} · $name" + if (i == prefs.look) "  ✓" else ""
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(SettingsUi.TEXT)
-                }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = dp(9); bottomMargin = dp(7) })
-                setOnFocusChangeListener { v, has -> if (has) { calmScroll(v); SettingsUi.help(helpPanel, "Look", help.text, help.picture?.invoke()) } }
-                setOnClickListener { if (prefs.look != i) { prefs.look = i; pendingFocus = "looks"; recreate() } }
-            }
-            row.addView(card, LinearLayout.LayoutParams(0, dp(78), 1f).apply { if (i < 2) rightMargin = dp(10) })
-        }
-        holder.addView(row)
-    }
-
     private fun accentName(i: Int) = if (i < 0) "Royal" else Appearance.ACCENT_NAMES[i]
 
     private fun accentWords(): String = prefs.accentOfPlaylist?.let { "This playlist: " + accentName(it).lowercase() } ?: accentName(prefs.accentOfAll)

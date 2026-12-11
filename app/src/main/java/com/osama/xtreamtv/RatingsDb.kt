@@ -214,18 +214,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return out
     }
 
-    /** Of [names], those whose film list was asked in the last 30 days. */
-    fun personAsked(names: Collection<String>): Set<String> {
-        if (names.isEmpty()) return emptySet()
-        val since = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
-        val out = HashSet<String>()
-        for (chunk in names.distinct().chunked(50)) {
-            readableDatabase.rawQuery("SELECT name FROM person_asked WHERE at > ? AND name IN (${chunk.joinToString(",") { "?" }})",
-                arrayOf(since.toString()) + chunk.toTypedArray()).use { c -> while (c.moveToNext()) out.add(c.getString(0)) }
-        }
-        return out
-    }
-
     /** Saves a person's film list ([works]: ref to role); an empty list still counts as asked. */
     fun savePersonWorks(name: String, photo: String?, works: Collection<Pair<String, Int>>) {
         val db = writableDatabase
@@ -306,10 +294,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         "SELECT 1 FROM works WHERE ref = ? AND full = 1 AND lang IS NOT NULL AND name IS NOT NULL AND (coll IS NOT NULL OR ref NOT LIKE 'tmdb/movie/%')", arrayOf(ref),
     ).use { it.moveToFirst() }
 
-    /** A work's TMDB name and original language, as saved. */
-    fun workNameLang(ref: String): Pair<String?, String?> = readableDatabase.rawQuery("SELECT name, lang FROM works WHERE ref = ?", arrayOf(ref))
-        .use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } to c.getString(1) else null to null }
-
     /** "pl:TYPE:id" -> TMDB's name, for titles whose work isn't Arabic (shown instead of an Arabic provider name). */
     fun tmdbNames(): HashMap<String, String> {
         val map = HashMap<String, String>()
@@ -340,17 +324,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
                 "WHERE w.name IS NOT NULL AND w.name != '' AND w.lang IS NOT NULL AND w.lang NOT IN ('ar', 'en', 'tr') AND (t.how IS NULL OR t.how != 'WRONG')", null,
         ).use { c -> while (c.moveToNext()) set.add("${c.getString(0)}:${c.getString(1)}:${c.getString(2)}") }
         return set
-    }
-
-    /** Each of [names]' film list from TMDB (ref to role), as saved. */
-    fun personWorks(names: Collection<String>): Map<String, Map<String, Int>> {
-        if (names.isEmpty()) return emptyMap()
-        val out = HashMap<String, HashMap<String, Int>>()
-        for (chunk in names.distinct().chunked(50)) {
-            readableDatabase.rawQuery("SELECT name, ref, role FROM person_works WHERE name IN (${chunk.joinToString(",") { "?" }})", chunk.toTypedArray())
-                .use { c -> while (c.moveToNext()) out.getOrPut(c.getString(0)) { HashMap() }[c.getString(1)] = c.getInt(2) }
-        }
-        return out
     }
 
     private fun create(db: SQLiteDatabase) {
@@ -1170,16 +1143,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun posterClue(file: String): String? =
         readableDatabase.rawQuery("SELECT ref FROM poster_clue WHERE file = ?", arrayOf(file)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
-    /**
-     * The film a name points at and how sure, when it points at one film only; else null.
-     * With [year]: among the films of that year or one off either way. Without: among all of that name.
-     */
-    fun nameClueOne(k: String, year: Int?): Pair<String, Int>? {
-        val sql = "SELECT MIN(ref), MAX(sure), COUNT(*) FROM name_clue WHERE k = ?" + if (year != null) " AND year BETWEEN ? AND ?" else ""
-        val args = if (year != null) arrayOf(k, (year - 1).toString(), (year + 1).toString()) else arrayOf(k)
-        return readableDatabase.rawQuery(sql, args).use { c -> if (c.moveToFirst() && c.getInt(2) == 1) c.getString(0) to c.getInt(1) else null }
-    }
-
     /** A film's length in minutes (TMDB's, from the library or a details read); 0 when unknown. */
     fun workMinutes(ref: String): Int =
         readableDatabase.rawQuery("SELECT minutes FROM works WHERE ref = ?", arrayOf(ref)).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
@@ -1240,13 +1203,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             out
         }
 
-    /** For the measurements: how many films a name points at, and the surest of them. */
-    fun nameClueRows(k: String): Pair<Int, Int> =
-        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(MAX(sure), 0) FROM name_clue WHERE k = ?", arrayOf(k)).use { c -> if (c.moveToFirst()) c.getInt(0) to c.getInt(1) else 0 to 0 }
-
-    /** Names that two or more films share. Slow on a big library: for a report asked for by hand only. */
-    fun sharedNames(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM (SELECT k FROM name_clue GROUP BY k HAVING COUNT(*) > 1)", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-
     /** How many clues the library holds: poster files and names. (The third number is no longer filled.) */
     fun clueCounts(): IntArray {
         val out = IntArray(3)
@@ -1306,11 +1262,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         readableDatabase.rawQuery("SELECT key, poster FROM art WHERE poster IS NOT NULL", null).use { c -> while (c.moveToNext()) file(c.getString(1))?.let { out.putIfAbsent(it, c.getString(0).substringBefore('|')) } }
         return out
     }
-
-    /** Refs already matched in other playlists, by the provider's own title id (same id on two playlists of one provider). */
-    fun otherPlaylistsRefs(playlist: String): Set<String> = readableDatabase.rawQuery(
-        "SELECT DISTINCT ref FROM titles WHERE pl != ? AND ref LIKE 'tmdb/%'", arrayOf(playlist),
-    ).use { c -> val out = HashSet<String>(); while (c.moveToNext()) out.add(c.getString(0)); out }
 
     // ---- Version 11: stores ----
 
@@ -1814,16 +1765,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return map
     }
 
-    /** A series' season years, from its work (season 0, the extras, has none). */
-    fun seasonYears(key: String): Map<Int, Int> {
-        val ref = refAny(key) ?: return emptyMap()
-        val map = HashMap<Int, Int>()
-        readableDatabase.rawQuery("SELECT season, year FROM work_seasons WHERE ref = ? AND season > 0", arrayOf(ref)).use { c ->
-            while (c.moveToNext()) map[c.getInt(0)] = c.getInt(1)
-        }
-        return map
-    }
-
     // ---- How sure a match is, and the owner's own choice (package 2, item 5) ----
 
     /** TMDB matched this title by its own poster: sure. */
@@ -1859,11 +1800,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
     fun markSure(key: String) {
         val p = parts(key) ?: return
         writableDatabase.execSQL("UPDATE titles SET sure = 1 WHERE pl=? AND type=? AND id=?", arrayOf(p[0], p[1], p[2]))
-    }
-
-    fun isSure(key: String): Boolean {
-        val p = parts(key) ?: return false
-        return readableDatabase.rawQuery("SELECT sure FROM titles WHERE pl=? AND type=? AND id=?", arrayOf(p[0], p[1], p[2])).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
     }
 
     /** The owner chose which work this title is: it replaces the match (the first match is kept to choose again). */
@@ -1902,55 +1838,6 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return readableDatabase.rawQuery("SELECT ref FROM titles WHERE pl=? AND type=? AND id=? AND state != ${Detail.BAD_ID}", arrayOf(p[0], p[1], p[2])).use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
-    }
-
-    /** How many different titles of [playlist] each of [names] is in. */
-    /**
-     * How many titles of [playlist] each of [names] is in: the titles' own cast lists, plus the
-     * person's film list from TMDB matched to the notebook's titles and to [listRefs] (the
-     * provider's own TMDB ids, "tmdb/movie/603", for titles the notebook hasn't reached yet).
-     */
-    fun titleCounts(playlist: String, names: Collection<String>, listRefs: Set<String> = emptySet()): Map<String, Int> {
-        if (names.isEmpty()) return emptyMap()
-        val refs = HashMap<String, HashSet<String>>()
-        for (chunk in names.distinct().chunked(50)) {
-            val marks = chunk.joinToString(",") { "?" }
-            readableDatabase.rawQuery(
-                "SELECT p.name, t.ref FROM people p JOIN work_people wp ON wp.pid = p.pid JOIN titles t ON t.ref = wp.ref " +
-                    "WHERE t.pl = ? AND p.name IN ($marks) AND (t.how IS NULL OR t.how != 'WRONG')", arrayOf(playlist) + chunk.toTypedArray(),
-            ).use { c -> while (c.moveToNext()) refs.getOrPut(c.getString(0)) { HashSet() }.add(c.getString(1)) }
-            readableDatabase.rawQuery(
-                "SELECT pw.name, t.ref FROM person_works pw JOIN titles t ON t.ref = pw.ref " +
-                    "WHERE t.pl = ? AND pw.name IN ($marks) AND (t.how IS NULL OR t.how != 'WRONG')", arrayOf(playlist) + chunk.toTypedArray(),
-            ).use { c -> while (c.moveToNext()) refs.getOrPut(c.getString(0)) { HashSet() }.add(c.getString(1)) }
-        }
-        if (listRefs.isNotEmpty()) for ((name, works) in personWorks(names)) {
-            for (ref in works.keys) if (ref in listRefs) refs.getOrPut(name) { HashSet() }.add(ref)
-        }
-        return refs.mapValues { it.value.size }
-    }
-
-    /** One person: their photo, whether they act and/or direct, and every title of [playlist] they are in ("TYPE", id). */
-    /** [films]: the person's film list from TMDB (ref to role), to match titles the notebook hasn't reached. */
-    class PersonTitles(val photo: String?, val acts: Boolean, val directs: Boolean, val titles: List<Pair<String, String>>, val films: Map<String, Int> = emptyMap())
-
-    fun personTitles(playlist: String, name: String): PersonTitles {
-        val db = readableDatabase
-        var photo: String? = null
-        db.rawQuery("SELECT photo FROM people WHERE name = ?", arrayOf(name)).use { c -> if (c.moveToFirst()) photo = c.getString(0)?.takeIf { it.isNotBlank() } }
-        if (photo == null) db.rawQuery("SELECT photo FROM person_asked WHERE name = ?", arrayOf(name)).use { c -> if (c.moveToFirst()) photo = c.getString(0)?.takeIf { it.isNotBlank() } }
-        var acts = false; var directs = false
-        val titles = ArrayList<Pair<String, String>>()
-        for (sql in listOf(
-            "SELECT t.type, t.id, wp.role FROM people p JOIN work_people wp ON wp.pid = p.pid JOIN titles t ON t.ref = wp.ref WHERE p.name = ? AND t.pl = ?",
-            "SELECT t.type, t.id, pw.role FROM person_works pw JOIN titles t ON t.ref = pw.ref WHERE pw.name = ? AND t.pl = ?",
-        )) db.rawQuery("$sql AND (t.how IS NULL OR t.how != 'WRONG')", arrayOf(name, playlist)).use { c ->
-            while (c.moveToNext()) {
-                titles.add(c.getString(0) to c.getString(1))
-                if (c.getInt(2) == Detail.DIRECTOR) directs = true else acts = true
-            }
-        }
-        return PersonTitles(photo, acts, directs, titles.distinct(), personWorks(listOf(name))[name].orEmpty())
     }
 
     /** A person found by Search: their name, how many titles of the playlist, photo, whether they act and/or direct. */
@@ -2093,30 +1980,12 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         }
     }
 
-    /** A title's saved id as the screens use it (not one marked wrong), read alone: one quick look. */
-    fun refShown(key: String): String? {
-        val p = parts(key) ?: return null
-        readableDatabase.rawQuery("SELECT ref FROM titles WHERE pl=? AND type=? AND id=? AND state != ${Detail.BAD_ID} AND (how IS NULL OR how != 'WRONG')", arrayOf(p[0], p[1], p[2])).use { c ->
-            return if (c.moveToFirst()) c.getString(0)?.takeIf { !it.startsWith("local/") } else null
-        }
-    }
-
     /** The id this title carried belongs to another title: never used for it again. */
     fun markBadId(key: String) {
         val p = parts(key) ?: return
         val db = writableDatabase
         db.execSQL("INSERT OR IGNORE INTO titles (pl, type, id) VALUES (?, ?, ?)", arrayOf(p[0], p[1], p[2]))
         db.execSQL("UPDATE titles SET state = ${Detail.BAD_ID}, seen = 1, ref = NULL WHERE pl=? AND type=? AND id=?", arrayOf(p[0], p[1], p[2]))
-    }
-
-    /**
-     * The library fill's name rules changed (fd5): every title with no id is asked from TMDB once
-     * more (never from the provider again). Returns how many.
-     */
-    fun retryWithNewRules(): Int {
-        val db = writableDatabase
-        db.execSQL("UPDATE titles SET state = ${Detail.RETRY_TMDB} WHERE state = ${Detail.NO_ID} AND (ref IS NULL OR ref LIKE 'local/%')")
-        db.rawQuery("SELECT changes()", null).use { c -> return if (c.moveToFirst()) c.getInt(0) else 0 }
     }
 
     /** A TMDB key was added: titles the provider had no id for are asked about again. */

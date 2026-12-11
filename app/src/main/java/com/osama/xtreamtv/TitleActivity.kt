@@ -342,7 +342,6 @@ class TitleActivity : AppCompatActivity() {
         if (currentFocus == null || quick.findFocus() != null && !userMoved) main.requestFocus()
     }
 
-    private fun lastFocusable(g: ViewGroup) = (g.childCount - 1 downTo 0).firstOrNull { g.getChildAt(it).isFocusable } ?: -1
     private fun firstFocusable(g: ViewGroup) = (0 until g.childCount).firstOrNull { g.getChildAt(it).isFocusable } ?: -1
 
     /** The viewer has pressed a key on this page (the page may then move the highlight no more by itself). */
@@ -767,14 +766,6 @@ class TitleActivity : AppCompatActivity() {
     private fun subtitleOf(now: Versions.Copy, set: Versions.CopySet): String =
         CopyChoice.subtitlesOf(choiceCopy(now, set), audioOf(now, set), pickedNow())
 
-    /** What the pill of [axis] says now. */
-    private fun shownValue(axis: Axis, now: Versions.Copy, set: Versions.CopySet): String = when (axis) {
-        Axis.AUDIO -> audioLabel(audioOf(now, set), set)
-        Axis.EDITION -> editionOf(now)
-        Axis.QUALITY -> qualityOf(now, set)
-        Axis.SUBTITLES -> CopyTracks.shown(subtitleOf(now, set))
-    }
-
     /**
      * The copies a version or quality choice picks among: the ones with the sound in use, so a list
      * only offers what exists in it (and, for quality, in the version in use).
@@ -854,18 +845,6 @@ class TitleActivity : AppCompatActivity() {
     /** "Quality changed to 720p", shown at the end of the choices for a few seconds. */
     private var changeNote: String? = null
     private val clearChangeNote = Runnable { changeNote = null; if (copyList == null) showQuick(keepFocus = true) }
-
-    /** A small glass pill for the quick choices (smaller than the buttons). */
-    private fun smallPill(text: String): TextView = Glint.pill(this, text).apply {
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.g_text_label))
-        minHeight = dp(30)
-        setPadding(dp(14), dp(5), dp(12), dp(5))
-        val down = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_g_arrow_down)?.mutate()
-        down?.setBounds(0, 0, dp(14), dp(14))
-        down?.setTintList(textColors)
-        setCompoundDrawablesRelative(null, null, down, null)
-        compoundDrawablePadding = dp(6)
-    }
 
     /**
      * The quick choices above the buttons. What Play starts is always in sight (owner, 20 Nov):

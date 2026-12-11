@@ -1932,21 +1932,6 @@ class HomeActivity : AppCompatActivity() {
     }
 
     /**
-     * The card's line in the fullest form that fits whole ("S1 · E1  ·  57 min left" is wider than a
-     * poster at some text sizes): never a word cut by "…".
-     */
-    private fun fitContinueLine(vh: ItemAdapter.VH, item: StreamItem) {
-        val forms = ContinueRow.shorter(item.note ?: return)
-        if (forms.size < 2) return
-        val line = vh.subtitle
-        val margins = line.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-        val room = (vh.itemView.layoutParams?.width ?: 0) - vh.itemView.paddingLeft - vh.itemView.paddingRight -
-            (margins?.leftMargin ?: 0) - (margins?.rightMargin ?: 0) - line.paddingLeft - line.paddingRight
-        if (room <= 0) return
-        line.text = forms.firstOrNull { line.paint.measureText(it) <= room } ?: forms.last()
-    }
-
-    /**
      * The whole list of one type, downloaded once (the tile count and "Recently added" both
      * need the movie list; two parallel downloads of a big list could fail or time out).
      */

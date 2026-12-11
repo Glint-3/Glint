@@ -91,9 +91,6 @@ class TitleSeries(
     /** A card was pressed in the player's shelf; true when the player took it (it then plays nothing itself). */
     var onPick: ((Episode) -> Boolean)? = null
 
-    /** True when the highlight is on a season tab. */
-    fun onTabs(v: View?) = v != null && v.parent === tabs
-
     /** The highlight onto the episode with [id]: its season shown, its set of five in sight. */
     fun focusEpisode(id: String): Boolean {
         val ep = seasons.values.flatten().firstOrNull { it.id == id } ?: return focusEpisodes()
@@ -815,8 +812,6 @@ class TitleSeries(
 
     private var panelRoot: View? = null
     private var panelColumn: LinearLayout? = null
-
-    fun panelOpen() = panelColumn != null
 
     private fun openPanel() {
         if (seasons.size < 2 || panelColumn != null) return

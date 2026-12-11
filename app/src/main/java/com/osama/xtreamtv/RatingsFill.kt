@@ -444,19 +444,6 @@ object RatingsFill {
         if (set != homeFirst) { homeFirst = set; if (state == State.DONE) return else stale = true }
     }
 
-    /** A category was opened: the ones opened most are filled before the rest. Kept on the TV only. */
-    fun noteCategory(type: ContentType, categoryId: String?) {
-        if (type == ContentType.LIVE || categoryId == null || !Ratings.fillOn) return
-        val pl = Prefs(app).activeId ?: return
-        runCatching {
-            val sp = Stores.open(app, "ratings_fill")
-            val o = JSONObject(sp.getString("opens_$pl", "{}") ?: "{}")
-            val k = "${type.name}:$categoryId"
-            o.put(k, o.optInt(k) + 1)
-            sp.edit().putString("opens_$pl", o.toString()).apply()
-        }
-    }
-
     // ---- For Settings ----
 
     class Progress(val state: State, val ready: Int, val total: Int, val noId: Int, val secondsLeft: Long, val needsTomorrow: Boolean, val detailsLeft: Int = 0)

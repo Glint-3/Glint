@@ -63,28 +63,6 @@ object AwardArt {
         }
     }
 
-    /** The title page's chip, shaped like the other chips there ([R.drawable.bg_meta_chip]). */
-    fun styleChip(chip: TextView, badge: String): Boolean {
-        val award = parse(badge) ?: return false
-        val context = chip.context
-        val m = metal(context, award)
-        val density = context.resources.displayMetrics.density
-        val corner = context.obtainStyledAttributes(intArrayOf(R.attr.appCornerMeta)).let { a ->
-            a.getDimension(0, 14 * density).also { a.recycle() }
-        }
-        chip.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(m.left, m.right)).apply {
-            cornerRadius = corner
-            setStroke((1 * density).toInt().coerceAtLeast(1), m.edge)
-        }
-        chip.setTextColor(m.text)
-        val icon = Statuette(award.kind, m.shine, m.shade, outline = !award.winner)
-        val h = (chip.textSize * 1.25f).toInt()
-        icon.setBounds(0, 0, (h * icon.ratio).toInt(), h)
-        chip.setCompoundDrawablesRelative(icon, null, null, null)
-        chip.compoundDrawablePadding = (6 * density).toInt()
-        return true
-    }
-
     /** The poster's corner ribbon, drawn by [PosterImageView] over the picture. */
     fun drawRibbon(canvas: Canvas, width: Int, kind: Kind, context: Context) {
         val m = metal(context, Award(kind, true))

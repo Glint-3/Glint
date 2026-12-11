@@ -273,22 +273,6 @@ object SettingsUi {
         setTextColor(color)
     }
 
-    /** The three looks, the chosen one ringed. */
-    fun looksPicture(c: Context, chosen: Int): View = LinearLayout(c).apply {
-        orientation = LinearLayout.HORIZONTAL
-        val fills = listOf(
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF18203A.toInt(), 0xFF07080B.toInt())),
-            GradientDrawable().apply { setColor(0xFF000000.toInt()) },
-            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A2A6B.toInt(), 0xFF123631.toInt())),
-        )
-        listOf("A", "B", "C").forEachIndexed { i, n ->
-            addView(FrameLayout(c).apply {
-                background = fills[i].apply { cornerRadius = c.dp(8).toFloat(); setStroke(c.dp(if (i == chosen) 2 else 1), if (i == chosen) 0xFFFFFFFF.toInt() else 0x22FFFFFF) }
-                addView(small(c, n, 10f, TEXT), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = c.dp(6); bottomMargin = c.dp(4) })
-            }, LinearLayout.LayoutParams(0, c.dp(46), 1f).apply { if (i < 2) rightMargin = c.dp(6) })
-        }
-    }
-
     /** A row drawn small: with its Movies / Series switch, or mixed. */
     fun rowsPicture(c: Context, mixedChosen: Boolean): View = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL

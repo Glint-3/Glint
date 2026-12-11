@@ -201,7 +201,6 @@ class Prefs(context: Context) {
         if (!global.contains("controls_hide")) e.putInt("controls_hide", 5)
         if (!global.contains("channel_preview")) e.putBoolean("channel_preview", true)
         if (!global.contains("vod_player")) e.putInt("vod_player", 0)
-        if (!global.contains("player_menu_style")) e.putInt("player_menu_style", 0)
         if (!global.contains("mini_player")) e.putBoolean("mini_player", true)
         if (!global.contains("pause_screensaver")) e.putBoolean("pause_screensaver", true)
         if (!global.contains("match_frame_rate")) e.putBoolean("match_frame_rate", false)
@@ -337,11 +336,6 @@ class Prefs(context: Context) {
     var vodPlayer: Int
         get() = global.getInt("vod_player", 0)
         set(value) = global.edit().putInt("vod_player", value).apply()
-
-    /** Settings / options menu in the player: 0 small pop-up, 1 side panel. */
-    var playerMenuStyle: Int
-        get() = global.getInt("player_menu_style", 0)
-        set(value) = global.edit().putInt("player_menu_style", value).apply()
 
     /** The remote's Home button keeps a video playing in a corner (picture-in-picture). */
     var miniPlayer: Boolean
@@ -503,21 +497,10 @@ class Prefs(context: Context) {
         get() = global.getInt("home_menu_button", 0)
         set(value) = global.edit().putInt("home_menu_button", value).apply()
 
-    /**
-     * The Coastal and Coconut themes are now colours of the Default theme (also for old backups);
-     * the Cinema theme (1) was removed on 2026-11-07 and becomes Default with its saved colour.
-     */
-    fun moveRemovedThemes() = moveToGlint()
-
     /** Whole-app palette: 0 Default (theme colour + background apply), 1 Coastal, 2 Coconut. */
     var paletteIndex: Int
         get() = global.getInt("palette", 0)
         set(value) = global.edit().putInt("palette", value).apply()
-
-    /** Movies / Series grid order (Menu on the grid): 0 provider, 1 IMDb score, 2 A to Z, 3 recently added. */
-    fun browseSort(type: ContentType): Int = global.getInt("browse_sort_${type.name}", 0)
-
-    fun setBrowseSort(type: ContentType, value: Int) = global.edit().putInt("browse_sort_${type.name}", value).apply()
 
     /** Home rows (Settings > Home layout > Arrange rows), top to bottom. Rows added later join at the end. */
     var homeRowOrder: List<String>
@@ -750,26 +733,9 @@ class Prefs(context: Context) {
     /** When the user last looked at a followed series (provider "last_modified" seconds). */
     fun seriesSeen(seriesId: String): Long? = sp.getLong("series_seen_$seriesId", -1L).takeIf { it >= 0 }
 
-    fun markSeriesSeen(seriesId: String, seconds: Long) = sp.edit().putLong("series_seen_$seriesId", seconds).apply()
-
     /** Series in favorites or Continue watching. */
     fun followedSeriesIds(): Set<String> =
         favoriteIds(ContentType.SERIES) + continueWatching(ContentType.SERIES).mapNotNull { it.seriesId }
-
-    /**
-     * Followed series the provider changed since the user last opened them ("NEW" badge).
-     * A series seen for the first time is just remembered, so nothing old shows as new.
-     */
-    fun newEpisodeSeries(all: List<StreamItem>): Set<String> {
-        val followed = followedSeriesIds()
-        val result = HashSet<String>()
-        for (item in all) {
-            if (item.id !in followed || item.added <= 0) continue
-            val seen = seriesSeen(item.id)
-            if (seen == null) markSeriesSeen(item.id, item.added) else if (item.added > seen) result.add(item.id)
-        }
-        return result
-    }
 
     /**
      * The favourites' ids, and their works' keys (Foundations fd4): a star on one copy of a film
@@ -796,9 +762,6 @@ class Prefs(context: Context) {
     /** Categories moved by the user (ids, first = top); the others follow in the server's order. */
     fun categoryOrder(type: ContentType): List<String> =
         sp.getString("cat_order_${type.name}", null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
-
-    fun setCategoryOrder(type: ContentType, ids: List<String>) =
-        sp.edit().putString("cat_order_${type.name}", ids.joinToString("\n")).apply()
 
     /** Categories the user pinned (ids, the first pinned first): they lead the Movies and Series pages' lists. */
     fun pinnedCategories(type: ContentType): List<String> =
@@ -964,9 +927,6 @@ class Prefs(context: Context) {
         sp.edit().putString("habit_${kind}_v", value).putString("habit_${kind}_t", title)
             .putInt("habit_${kind}_n", if (same) sp.getInt("habit_${kind}_n", 0) + 1 else 1).apply()
     }
-
-    /** The quality picked for this title ("HD"), or null: the best. A choice the rules weigh, never a hold on one file. */
-    fun chosenQuality(item: StreamItem): String? = Versions.qualityWord(sp.getString("quality_${WorkKeys.workOf(item) ?: item.id}", null))
 
     fun setChosenQuality(item: StreamItem, quality: String?) {
         val k = "quality_${WorkKeys.workOf(item) ?: item.id}"
@@ -1257,27 +1217,8 @@ fun confirmRemoveProgress(activity: Activity, prefs: Prefs, item: StreamItem, on
     }
 }
 
-/** Home's Favorites row: long-press asks before removing a title from favorites. */
-fun confirmRemoveFavorite(activity: Activity, prefs: Prefs, item: StreamItem, onRemoved: () -> Unit) {
-    GlintWindow.confirm(activity, "Remove from My list?", item.name, "Remove", danger = true, keep = "Keep") {
-        if (prefs.isFavorite(item)) prefs.toggleFavorite(item)
-        showToast(activity, "Removed ${item.name} from My list", android.widget.Toast.LENGTH_SHORT, name = item.name)
-        onRemoved()
-    }
-}
-
-/** "7.491" -> "7.5" (favorites saved before ratings were rounded keep the raw value). */
-fun displayRating(raw: String?): String? {
-    val value = raw?.toDoubleOrNull() ?: return raw
-    if (value <= 0.0) return null
-    val rounded = Math.round(value * 10) / 10.0
-    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
-}
-
 fun formatDate(unixSeconds: Long): String =
     SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(unixSeconds * 1000))
-
-fun formatClock(unixSeconds: Long): String = Clock.fmt().format(Date(unixSeconds * 1000))
 
 /**
  * A running time for chips: "2h", "1h 45m", "52m" (TV 4 Dec: "2h 0m" reads as a fault). [long] gives the
@@ -1384,24 +1325,6 @@ fun dimCard(card: View, dim: Boolean) {
     val to = if (dim) 0.55f else 1f
     if (image.alpha == to) return
     image.animate().alpha(to).setDuration(GlintMotion.CARD_DIM).start()
-}
-
-/**
- * Episode picture in a wide card: the episode's own still fills it; without one, the series'
- * portrait poster is shown whole (not cropped) on a dark backing.
- */
-fun ImageView.loadEpisodeImage(episode: Episode, poster: String?) {
-    val still = episode.image
-    scaleType = if (still != null) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
-    load(still ?: poster) {
-        crossfade(false)
-        error(R.drawable.placeholder)
-        // The poster didn't come through as a still: fall back to it.
-        if (still != null && poster != null) listener(onError = { _, _ ->
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            load(poster) { crossfade(false) }
-        })
-    }
 }
 
 /** A colour from the screen's theme (Settings > Look > Theme): text, surfaces, accent… */
@@ -1944,42 +1867,6 @@ class CenterGridLayoutManager(context: Context, spanCount: Int) : androidx.recyc
         extraLayoutSpace[0] = extra
         extraLayoutSpace[1] = extra
     }
-}
-
-/** Smooth list settings for TV lists and grids. */
-/**
- * Rows half scrolled out of a list fade by how much of them is hidden, instead of showing a strip
- * cut through their letters. (Android's own fading edge doesn't draw on lists that let rows draw
- * past their edge, which these do for the highlight.)
- */
-fun RecyclerView.softEdges() {
-    if (BuildConfig.DEBUG && !context.getSharedPreferences("xtream", android.content.Context.MODE_PRIVATE).getBoolean("dbg_soft_edges", true)) return
-    val horizontal = (layoutManager as? LinearLayoutManager)?.orientation == RecyclerView.HORIZONTAL
-    addItemDecoration(object : RecyclerView.ItemDecoration() {
-        override fun onDraw(c: android.graphics.Canvas, parent: RecyclerView, state: RecyclerView.State) {
-            for (i in 0 until parent.childCount) {
-                val child = parent.getChildAt(i)
-                val start = if (horizontal) child.left + child.translationX else child.top + child.translationY
-                val size = if (horizontal) child.width else child.height
-                val end = start + size
-                val limit = if (horizontal) parent.width else parent.height
-                if (size <= 0) continue
-                val shown = ((minOf(end, limit.toFloat()) - maxOf(start, 0f)) / size).coerceIn(0f, 1f)
-                // Fully shown rows stay as they are; a row half out is barely there.
-                val alpha = if (shown >= 0.999f) 1f else shown * shown
-                if (child.alpha != alpha && !child.isFocused) child.alpha = alpha
-            }
-        }
-    })
-}
-
-fun RecyclerView.tuneForTv() {
-    setHasFixedSize(true)
-    setItemViewCacheSize(24)
-    // A new category replaces every card at once: keep enough spare cards to fill the screen
-    // again, instead of building ~25 new ones (that took ~0.4 s on a TV, a visible stall).
-    recycledViewPool.setMaxRecycledViews(0, 64)
-    (itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
 }
 
 /**

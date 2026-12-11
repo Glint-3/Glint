@@ -207,11 +207,6 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         l?.onFailed(reason)
     }
 
-    /** Sound on or off while it plays (OK on a preview = watch it with sound). */
-    fun setMuted(muted: Boolean) {
-        web?.evaluateJavascript(if (muted) "player&&player.mute()" else "player&&player.unMute()", null)
-    }
-
     fun pause() { web?.evaluateJavascript("player&&player.pauseVideo()", null) }
 
     fun resume() { web?.evaluateJavascript("player&&player.playVideo()", null) }

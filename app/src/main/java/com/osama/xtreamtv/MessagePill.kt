@@ -20,10 +20,6 @@ object MessagePill {
     /** A message for the next screen to show (one said while its own screen was closing). */
     @Volatile private var pending: Pair<CharSequence, Int>? = null
 
-    fun showOnNextScreen(text: CharSequence, length: Int) {
-        pending = text to length
-    }
-
     /** Called when any screen comes to the front (XtreamApp). */
     fun showPending(activity: Activity) {
         val p = pending ?: return

@@ -201,9 +201,6 @@ class PlayerActivity : AppCompatActivity() {
             )
         }
 
-        fun closeMini() {
-            current?.get()?.takeIf { it.wasMini }?.finish()
-        }
         private const val VOD_RETRIES = 5
         private const val LIVE_RETRIES = 4
         private const val STILL_WATCHING_AFTER = 3
@@ -463,7 +460,6 @@ class PlayerActivity : AppCompatActivity() {
         playFlash = findViewById(R.id.play_flash)
         seekForward = findViewById(R.id.seek_forward)
         seekBack = findViewById(R.id.seek_back)
-        styleSeekBubbles()
         seekForwardText = findViewById(R.id.seek_forward_text)
         seekBackText = findViewById(R.id.seek_back_text)
         seekForwardTime = findViewById(R.id.seek_forward_time)
@@ -3528,52 +3524,6 @@ class PlayerActivity : AppCompatActivity() {
      * counted as a whole seek: that was the "jumps more than the setting". Repeats now count only when the
      * key is really being held, at a steady pace; a press some remotes deliver twice counts once.
      */
-    /**
-     * The seek bubble's colours follow the look: Default a navy bubble edged with its colour, and Glass a dark bubble tinted from the chosen background (Midnight is the reference).
-     * The ▶ / ❚❚ sign (the remote's play/pause button) uses the same colours.
-     */
-    private fun styleSeekBubbles() {
-        // The seek pills and the play / pause sign are Glint's own now (approved picture player-04):
-        // one look, no colours taken from the 2.x looks.
-        if (true) return
-        fun mix(a: Int, b: Int, t: Float) = android.graphics.Color.rgb(
-            (android.graphics.Color.red(a) * (1 - t) + android.graphics.Color.red(b) * t).toInt(),
-            (android.graphics.Color.green(a) * (1 - t) + android.graphics.Color.green(b) * t).toInt(),
-            (android.graphics.Color.blue(a) * (1 - t) + android.graphics.Color.blue(b) * t).toInt(),
-        )
-        fun alpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a shl 24)
-        val black = android.graphics.Color.BLACK
-        val white = android.graphics.Color.WHITE
-        // Fill, border (0 = none), main text, time text.
-        val colors: IntArray = when (prefs.themeIndex) {
-            Appearance.THEME_GLASS -> {
-                val scene = prefs.glassScene.coerceIn(0, Appearance.SCENE_SWATCHES.size - 1)
-                val swatch = Appearance.SCENE_SWATCHES[scene]
-                when (Appearance.SCENE_NAMES[scene]) {
-                    "Midnight" -> intArrayOf(0xE6101418.toInt(), 0x59FFFFFF, white, 0xFFC9CED6.toInt())
-                    // The light background gets a light bubble with dark text.
-                    "Daylight" -> intArrayOf(0xEBF7F7F3.toInt(), alpha(swatch[2], 0xCC), 0xFF1B232B.toInt(), 0xFF4A5560.toInt())
-                    else -> intArrayOf(alpha(mix(swatch[1], black, 0.35f), 0xE6), alpha(swatch[0], 0x8C), white, mix(swatch[0], white, 0.55f))
-                }
-            }
-            // Default: its navy, edged with the chosen colour.
-            else -> intArrayOf(0xE60F1B2E.toInt(), alpha(themeColor(R.attr.appAccent), 0x99), white, 0xFFB9C6D8.toInt())
-        }
-        for (bubble in listOf(seekForward, seekBack)) {
-            (bubble.background.mutate() as? android.graphics.drawable.GradientDrawable)?.apply {
-                setColor(colors[0])
-                setStroke(if (colors[1] == 0) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1), colors[1])
-            }
-            val group = bubble as android.view.ViewGroup
-            for (i in 0 until group.childCount) (group.getChildAt(i) as? TextView)?.setTextColor(if (i == group.childCount - 1) colors[3] else colors[2])
-        }
-        (playFlash.background.mutate() as? android.graphics.drawable.GradientDrawable)?.apply {
-            setColor(colors[0])
-            setStroke(if (colors[1] == 0) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1), colors[1])
-        }
-        playFlash.setTextColor(colors[2])
-    }
-
     // ---- Diagnostics (Settings > About): what playback really did, for the report ----
 
     private var diagPlayStart = 0L
@@ -4074,61 +4024,6 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---- Settings menu (movies/episodes) and options menu (live) ----
 
-    /**
-     * Glass menu (Settings > Player > Player menu): a small pop-up above the buttons or a side
-     * panel. "Name:  value" items show the value on the right; [selected] marks a choice with ✓.
-     */
-    private fun showMenu(title: String, items: List<Pair<String, () -> Unit>>, selected: Int = -1) {
-        cardsOpen = false
-        findViewById<View>(R.id.player_menu_grip).visibility = View.GONE
-        findViewById<View>(R.id.player_menu_eyebrow).visibility = View.GONE
-        placeMenuPanel()
-        findViewById<TextView>(R.id.player_menu_title).apply {
-            text = title
-            textSize = if (prefs.playerMenuStyle == 0) 16f else 19f
-        }
-        val pad = ((if (prefs.playerMenuStyle == 0) 10 else 14) * resources.displayMetrics.density).toInt()
-        menuPanel.setPadding(pad, pad, pad, pad)
-        menuItems.removeAllViews()
-        items.forEachIndexed { i, (text, action) ->
-            val row = layoutInflater.inflate(R.layout.item_settings_option, menuItems, false)
-            val name = text.substringBefore(":  ")
-            val value = if (text.contains(":  ")) text.substringAfter(":  ") else ""
-            row.findViewById<TextView>(R.id.title).text = name
-            row.findViewById<TextView>(R.id.subtitle).let { sub ->
-                sub.text = value
-                // b9: the chosen line shows the check symbol, not the text "✓".
-                if (value.isEmpty() && i == selected) sub.setCompoundDrawablesRelative(null, null,
-                    androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_g_check)?.mutate()?.apply { setTint(sub.currentTextColor); val px = (18 * resources.displayMetrics.density).toInt(); setBounds(0, 0, px, px) }, null)
-            }
-            if (prefs.playerMenuStyle == 0) {
-                // Compact rows in the pop-up.
-                val d = resources.displayMetrics.density
-                row.layoutParams = (row.layoutParams as android.view.ViewGroup.MarginLayoutParams).apply {
-                    height = (38 * d).toInt()
-                    bottomMargin = (3 * d).toInt()
-                }
-                row.setPadding((12 * d).toInt(), 0, (12 * d).toInt(), 0)
-                row.findViewById<TextView>(R.id.title).textSize = 14f
-                row.findViewById<TextView>(R.id.subtitle).textSize = 13f
-            }
-            row.setOnClickListener {
-                closeMenu()
-                action()
-            }
-            menuItems.addView(row)
-        }
-        menuPanel.visibility = View.VISIBLE
-        // Opened from the controls: keep the toolbar up underneath while the menu is open.
-        if (!isLive && controlsShown()) controls.hold(true)
-        val focus = if (selected in items.indices) selected else 0
-        menuItems.post { menuItems.getChildAt(focus)?.requestFocus() }
-    }
-
-    /** One of [labels] to pick, the current one ticked. */
-    private fun showChoices(title: String, labels: List<String>, selected: Int, pick: (Int) -> Unit) =
-        showMenu(title, labels.mapIndexed { i, label -> label to { pick(i) } }, selected)
-
     private fun closeMenu(refocus: Boolean = true) {
         if (menuPanel.visibility != View.VISIBLE) return
         menuPanel.visibility = View.GONE
@@ -4157,23 +4052,20 @@ class PlayerActivity : AppCompatActivity() {
             }
             return
         }
-        val side = prefs.playerMenuStyle == 1
-        val width = if (side) dp(460) else dp(360)
-        var right = dp(40)
         var bottom = dp(40)
         val gear = findViewById<View>(R.id.vc_settings)
         val root = window.decorView
-        if (!side && !isLive && controlsShown() && gear.isShown && root.width > 0) {
+        if (!isLive && controlsShown() && gear.isShown && root.width > 0) {
             val loc = IntArray(2)
             gear.getLocationInWindow(loc)
             // Right-hand side, just above the toolbar.
             bottom = root.height - loc[1] + dp(14)
         }
         menuPanel.layoutParams = (menuPanel.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
-            this.width = width
-            height = if (side) android.widget.FrameLayout.LayoutParams.MATCH_PARENT else android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
-            gravity = if (side) android.view.Gravity.END else android.view.Gravity.BOTTOM or android.view.Gravity.END
-            if (side) setMargins(dp(20), dp(20), dp(20), dp(20)) else setMargins(dp(20), dp(24), right, bottom)
+            width = dp(360)
+            height = android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END
+            setMargins(dp(20), dp(24), dp(40), bottom)
         }
     }
 
@@ -4638,13 +4530,6 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun pictureLabel() = PICTURE_SIZES[prefs.pictureSize.coerceIn(0, PICTURE_SIZES.size - 1)].first
 
-    private fun pickPictureSize() {
-        showChoices("Picture size", PICTURE_SIZES.map { it.first }, prefs.pictureSize.coerceIn(0, PICTURE_SIZES.size - 1)) { which ->
-            prefs.pictureSize = which
-            applyPictureSize()
-        }
-    }
-
     /** The one place the picture size is applied: at the start, when picked, and when the video or window changes. */
     private fun applyPictureSize() {
         val index = if (isInPictureInPictureModeCompat()) 0 else prefs.pictureSize.coerceIn(0, PICTURE_SIZES.size - 1)
@@ -4672,20 +4557,6 @@ class PlayerActivity : AppCompatActivity() {
         sleepAtEnd -> if (episodes.isNotEmpty()) "End of this episode" else "End of this video"
         sleepAt > 0 -> "${((sleepAt - SystemClock.uptimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left"
         else -> "Off"
-    }
-
-    private fun pickSleepTimer() {
-        val options = ArrayList<Pair<String, () -> Unit>>()
-        options += "Off" to { setSleepTimer(0) }
-        for (m in listOf(30, 60, 90, 120)) options += "$m minutes" to { setSleepTimer(m) }
-        if (!isLive) {
-            options += (if (episodes.isNotEmpty()) "End of this episode" else "End of this video") to {
-                setSleepTimer(0)
-                sleepAtEnd = true
-                showToast(this, "Playback will stop at the end", Toast.LENGTH_SHORT)
-            }
-        }
-        showMenu("Sleep timer", options)
     }
 
     private fun setSleepTimer(minutes: Int) {

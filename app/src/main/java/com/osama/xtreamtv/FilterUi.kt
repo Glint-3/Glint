@@ -79,12 +79,6 @@ class FilterUi(
 
     val chipViews: List<View> get() = chips.values.toList()
 
-    /** The chip nearest to a horizontal position on screen (Up from the posters lands above them). */
-    fun chipNear(screenX: Int): View? = chips.values.filter { it.visibility == View.VISIBLE }.minByOrNull { c ->
-        val at = IntArray(2); c.getLocationOnScreen(at)
-        kotlin.math.abs(at[0] + c.width / 2 - screenX)
-    }
-
     private fun choiceView(text: String) = TextView(activity).apply {
         this.text = text
         // Glint: a frosted capsule, Royal when chosen, white under the highlight (DESIGN.md).

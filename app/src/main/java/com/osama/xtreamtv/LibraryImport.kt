@@ -178,28 +178,7 @@ internal object LibraryImport {
         return KeyEntry(k, out.toList(), Harvest.posterFileOf(item.image)?.takeIf { it.length >= 8 })
     }
 
-    fun keysFromEntries(entries: Collection<KeyEntry>): Keys {
-        val names = hashMapOf<Char, MutableSet<String>>('m' to HashSet(), 's' to HashSet())
-        val posters = hashMapOf<Char, MutableMap<String, MutableList<String>>>('m' to HashMap(), 's' to HashMap())
-        for (e in entries) {
-            names.getValue(e.kind).addAll(e.keys)
-            e.poster?.let { f -> posters.getValue(e.kind).getOrPut(f.take(8)) { ArrayList(1) }.let { l -> if (f !in l) l.add(f) } }
-        }
-        return Keys(names, posters)
-    }
-
     private val CACHE_HEAD get() = "keys-v2-${Harvest.NAME_RULE_VERSION}"
-
-    /** gzip lines: the head, then "hash<TAB>kind<TAB>key<US>key...<TAB>poster". */
-    fun saveKeyCache(file: File, map: Map<Long, KeyEntry>) = runCatching {
-        val part = File(file.path + ".part")
-        java.util.zip.GZIPOutputStream(part.outputStream().buffered(64 * 1024)).bufferedWriter(Charsets.UTF_8).use { w ->
-            w.write(CACHE_HEAD); w.write("\n")
-            for ((h, e) in map) { w.write("$h\t${e.kind}\t${e.keys.joinToString("\u001f")}\t${e.poster ?: ""}\n") }
-        }
-        file.delete()
-        if (!part.renameTo(file)) { part.delete(); error("keys not kept") }
-    }.isSuccess
 
     fun loadKeyCache(file: File): HashMap<Long, KeyEntry>? = runCatching {
         if (!file.isFile) return null

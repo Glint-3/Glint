@@ -386,9 +386,6 @@ object Ratings {
         return { type, id -> names[prefix + type.name + ":" + id] }
     }
 
-    /** A title's page completed itself: the names are read again soon. */
-    fun namesChanged() { tmdbNamesAt = 0L }
-
     /** The database changed underneath (a restore, a clear, an undo): memory is read again from it. */
     internal fun reload() {
         val fresh = runCatching { db.loadRatings() }.getOrElse { return }
@@ -442,15 +439,6 @@ object Ratings {
     /** The one thread that writes the ratings' files ([RatingsExtras] too). */
     internal val saver: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, SAVER_NAME) }
 
-    /** Write to a side file, then swap it in, so a crash mid-write never leaves half a file. */
-    internal fun writeFile(file: File, text: String) {
-        runCatching {
-            val part = File(file.path + ".part")
-            part.writeText(text)
-            if (!part.renameTo(file)) { file.delete(); part.renameTo(file) }
-        }
-    }
-
     /** One title of one playlist. */
     private fun cacheKey(type: ContentType, id: String) = "${Prefs(app).activeId ?: "legacy"}:${type.name}:$id"
 
@@ -461,8 +449,6 @@ object Ratings {
 
     /** A title's saved IMDb score as a number (0 when none): sorting and Top rated. */
     fun scoreOf(item: StreamItem): Double = known(item.type, item.ratingId ?: item.id)?.imdb?.toDoubleOrNull() ?: 0.0
-
-    private fun tomatoesOf(item: StreamItem): Int = known(item.type, item.ratingId ?: item.id)?.tomatoes ?: 0
 
     /** Bumped whenever saved scores change: lists made from them are made again. */
     @Volatile private var scoresVersion = 0L
@@ -509,29 +495,10 @@ object Ratings {
         return result.take(limit)
     }
 
-    /** Sort by IMDb score: titles with a score first (best first), the rest in their order. */
-    fun sortByScore(list: List<StreamItem>): List<StreamItem> {
-        val (imdb, rt) = scoreArrays(list)
-        val scored = list.indices.filter { imdb[it] > 0 }.sortedWith(compareByDescending<Int> { imdb[it] }.thenByDescending { rt[it] })
-        return (scored + list.indices.filter { imdb[it] <= 0 }).map { list[it] }
-    }
-
     /** The TV is short of memory: let go of what can be made again (the name index, Top rated). */
     fun trimMemory() {
         synchronized(nameIndexLock) { nameIndex = null }
         synchronized(topLock) { topMemo = null }
-    }
-
-    /** This playlist's titles of [type] whose TMDB id is known from a lookup: TMDB id -> stream id. */
-    fun idsByTmdb(type: ContentType): Map<String, String> {
-        val prefix = "${Prefs(app).activeId ?: "legacy"}:${type.name}:"
-        val kind = if (type == ContentType.MOVIE) "tmdb/movie/" else "tmdb/show/"
-        val out = HashMap<String, String>()
-        for ((k, e) in cache) {
-            val ref = e.ref ?: continue
-            if (k.startsWith(prefix) && ref.startsWith(kind)) out[ref.removePrefix(kind)] = k.removePrefix(prefix)
-        }
-        return out
     }
 
     /**
@@ -802,10 +769,6 @@ object Ratings {
 
     fun how(type: ContentType, id: String): How? = if (active) entry(type, id)?.how else null
 
-    /** A title found before trailers were kept: its page asks MDBList once more, for the trailer. */
-    fun needsTrailer(type: ContentType, id: String): Boolean =
-        active && entry(type, id)?.let { it.ref != null && it.how != How.WRONG && !it.trailerChecked } == true
-
     /** MDBList's trailer link for a title, for when the provider has none. */
     fun trailer(type: ContentType, id: String): String? = if (showScores) entry(type, id)?.takeIf { it.how != How.WRONG }?.trailer else null
 
@@ -948,17 +911,6 @@ object Ratings {
         return n
     }
 
-    /**
-     * The match may be wrong (package 2, item 5): found by name, or by TMDB from its name and year
-     * without its poster matching. A match by the provider's id, by TMDB's own poster, or chosen by the
-     * owner is sure. Reads the database: off the screen's thread.
-     */
-    fun notSure(type: ContentType, id: String): Boolean = when (entry(type, id)?.how) {
-        How.NAME -> true
-        How.TMDB -> !runCatching { db.isSure(cacheKey(type, id)) }.getOrDefault(false)
-        else -> false
-    }
-
     /** The owner chose which title this is: its scores, cast and story follow that title from now on. */
     fun chooseMatch(type: ContentType, id: String, ref: String) {
         val key = cacheKey(type, id)
@@ -996,9 +948,6 @@ object Ratings {
     }
 
     class Matching(val byId: Int, val byName: Int, val notFound: Int, val wrong: Int, val byTmdb: Int = 0)
-
-    /** "4,937 by ID · 310 by TMDB · 9 by name · 130 not found" (the TMDB part only when there are any). */
-    fun matchingText(m: Matching) = "${m.byId} by ID · " + (if (m.byTmdb > 0) "${m.byTmdb} by TMDB · " else "") + "${m.byName} by name · ${m.notFound} not found"
 
     /** Check matching: the titles of the open playlist, by how they were matched. */
     fun matching(): Matching {

@@ -32,12 +32,6 @@ object GlintArt {
     /** After a library restore: what was remembered as "no pictures" is looked up again. */
     fun forget() = synchronized(memory) { memory.clear() }
 
-    /** Every picture choice already in the library, into memory at once (off the screen's thread). */
-    fun preload() {
-        val all = runCatching { Ratings.db.allArt(RULES) }.getOrNull() ?: return
-        synchronized(memory) { for ((k, r) in all) if (!memory.containsKey(k)) memory[k] = toArt(r) }
-    }
-
     private fun toArt(r: RatingsDb.ArtRow): Art? = if (r.backdrop == null && r.logo == null && r.poster == null) null else Art(r.backdrop, r.logo, r.poster, r.story)
 
     /** From the library; else from the old store in the settings (moved into the library as it is read). */

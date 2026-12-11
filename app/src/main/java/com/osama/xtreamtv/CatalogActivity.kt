@@ -308,8 +308,6 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             return allRows(sortAll(Taste.cards(context, works, all, d), how))
         }
 
-        fun seeAll(id: String, total: Int) = if (total > ROW_CARDS) listOf(StreamItem(type, id, "See all", null, null, null, null, null)) else emptyList()
-
         /** One card per title in every row: among a title's copies (HD, 4K, dubbed) the best one, found for all the rows in one pass. */
         fun asCards(rows: List<Row>, all: List<StreamItem>, d: RatingsDb.TasteData?): List<Row> {
             val flat = rows.flatMap { r -> r.items.filter { !it.id.startsWith("more:") } }

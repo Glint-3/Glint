@@ -522,52 +522,6 @@ object Tmdb {
     /** A poster at card size, from TMDB's picture server. */
     fun cardPosterUrl(path: String?): String? = path?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" }
 
-    /** A person's film list: their photo and every work (our ref, "tmdb/movie/603") with how they took part. */
-    class PersonFilms(val photo: String?, val works: List<Pair<String, Int>>)
-
-    /**
-     * Asks TMDB for the person named exactly [name] and their films and series (two requests; TMDB
-     * gets the name and the key). Null when TMDB can't be asked now (no key, offline, busy);
-     * an empty list when TMDB has nobody by that exact name.
-     */
-    fun personFilms(name: String): PersonFilms? {
-        val k = key ?: return null
-        if (!usable) return null
-        val (code, body) = try { get("/search/person", k, "query" to name, "include_adult" to "false") } catch (e: Exception) { return null }
-        if (code == 404) return PersonFilms(null, emptyList())
-        if (code != 200 || body == null) return null
-        val results = runCatching { JSONObject(body).optJSONArray("results") }.getOrNull() ?: return PersonFilms(null, emptyList())
-        fun plain(s: String) = TextRules.fold(s)
-        val wanted = plain(name)
-        // The most popular person with exactly this name (TMDB lists the most popular first).
-        val person = (0 until minOf(results.length(), 10)).mapNotNull { results.optJSONObject(it) }
-            .firstOrNull { plain(it.optString("name")) == wanted } ?: return PersonFilms(null, emptyList())
-        val id = person.opt("id")?.toString()?.takeIf { it.isNotEmpty() && it != "null" } ?: return PersonFilms(null, emptyList())
-        val photo = person.optString("profile_path").takeIf { it.startsWith("/") }
-        val (c2, b2) = try { get("/person/$id/combined_credits", k) } catch (e: Exception) { return null }
-        if (c2 == 404) return PersonFilms(photo, emptyList())
-        if (c2 != 200 || b2 == null) return null
-        val o = runCatching { JSONObject(b2) }.getOrNull() ?: return PersonFilms(photo, emptyList())
-        val works = LinkedHashSet<Pair<String, Int>>()
-        fun take(a: org.json.JSONArray?, role: (JSONObject) -> Int?) {
-            a ?: return
-            for (i in 0 until a.length()) {
-                val w = a.optJSONObject(i) ?: continue
-                val kind = when (w.optString("media_type")) { "movie" -> "movie"; "tv" -> "show"; else -> continue }
-                val wid = w.opt("id")?.toString()?.takeIf { it.isNotEmpty() && it != "null" } ?: continue
-                val r = role(w) ?: continue
-                works.add("tmdb/$kind/$wid" to r)
-            }
-        }
-        // Talk shows and award nights ("Self", "Himself") are not their films.
-        take(o.optJSONArray("cast")) { w ->
-            val part = w.optString("character").lowercase()
-            if (part == "self" || part.startsWith("self ") || part.startsWith("self -") || part.startsWith("himself") || part.startsWith("herself")) null else RatingsDb.Detail.ACTOR
-        }
-        take(o.optJSONArray("crew")) { w -> if (w.optString("job") in setOf("Director", "Creator")) RatingsDb.Detail.DIRECTOR else null }
-        return PersonFilms(photo, works.toList())
-    }
-
     /**
      * The Glint person page: finds the person on the card (same name; the same photo when given:
      * [PersonPage.pickPerson]) and asks for their details with every credit in one request.

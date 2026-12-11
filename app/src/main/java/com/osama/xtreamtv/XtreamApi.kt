@@ -96,12 +96,6 @@ data class GuideEntry(
     val startText: String?,
     val hasArchive: Boolean,
 ) {
-    /** "2026-10-30 20:00:00" -> "2026-10-30:20-00", the form timeshift URLs use. */
-    fun timeshiftStart(): String {
-        val text = startText?.trim()
-        if (text != null && text.length >= 16) return text.substring(0, 10) + ":" + text.substring(11, 16).replace(':', '-')
-        return java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US).format(java.util.Date(start * 1000))
-    }
 }
 
 data class VodInfo(
