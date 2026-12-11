@@ -240,6 +240,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         root = scrim
         this.panel = panel
         fill(panel)
+        content.viewTreeObserver.addOnGlobalFocusChangeListener(keepInside)
         // A little longer than before: the TV drew only three frames of a 0.24 s slide (measured).
         scrim.animate().alpha(1f).setDuration(GlintMotion.MENU_SCRIM_IN).start()
         // It slides in from the side it lives on.
@@ -257,6 +258,20 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
     }
 
     private var panel: LinearLayout? = null
+
+    private fun inMenu(v: View): Boolean { var p: View? = v; while (p != null) { if (p === panel) return true; p = p.parent as? View }; return false }
+
+    /**
+     * While the menu is open the highlight stays in it. A page still filling its rows behind it (Home in its
+     * first seconds, or after newer lists arrive) puts the highlight back on its own card otherwise: the owner
+     * saw Home's first row light up under the open menu (11 Dec).
+     */
+    private val keepInside = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
+        val column = panel ?: return@OnGlobalFocusChangeListener
+        if (new == null || inMenu(new)) return@OnGlobalFocusChangeListener
+        val back = old?.takeIf { inMenu(it) && it.isFocusable } ?: (0 until column.childCount).map { column.getChildAt(it) }.firstOrNull { it.isFocusable }
+        column.post { if (panel === column && activity.currentFocus?.let { inMenu(it) } != true) back?.requestFocus() }
+    }
 
     /**
      * The dark over the screen: one quiet tone over the whole page, growing deeper in a long soft
@@ -280,6 +295,7 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
     /** [animated]: the column slides back to the right and the dark lifts (0.18 s) instead of vanishing at once. */
     fun close(animated: Boolean = false) {
         val view = root ?: return
+        activity.findViewById<ViewGroup>(android.R.id.content).viewTreeObserver.removeOnGlobalFocusChangeListener(keepInside)
         lastClosedAt = android.os.SystemClock.uptimeMillis()
         val column = panel
         root = null
