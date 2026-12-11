@@ -9,6 +9,7 @@ One entry for each release, newest first, in the same words the app shows after 
 - The highlight stays on the episodes while their details are still arriving.
 - The page stays still when you rest on an episode that has its own story.
 - Home shows the right posters at once when Glint starts.
+- A dubbed version of a series keeps its own episode stories, and a long story ends in "…" on a whole line.
 
 ## Glint 3.0.0
 
