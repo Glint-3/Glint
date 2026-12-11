@@ -2768,13 +2768,14 @@ class HomeActivity : AppCompatActivity() {
             expiryWarning.visibility = View.GONE
             return
         }
-        val daysLeft = ((expDate * 1000 - System.currentTimeMillis()) / 86_400_000L).toInt()
+        val daysLeft = CalendarDays.until(expDate * 1000, System.currentTimeMillis())
         if (daysLeft > 7) {
             expiryWarning.visibility = View.GONE
             return
         }
         val text = when {
-            daysLeft <= 0 -> "Your subscription ends today (${formatDate(expDate)}). Renew it to keep watching."
+            daysLeft < 0 -> "Your subscription ended on ${formatDate(expDate)}. Renew it to keep watching."
+            daysLeft == 0 -> "Your subscription ends today (${formatDate(expDate)}). Renew it to keep watching."
             daysLeft == 1 -> "Your subscription ends tomorrow (${formatDate(expDate)})."
             else -> "Your subscription ends in $daysLeft days (${formatDate(expDate)})."
         }

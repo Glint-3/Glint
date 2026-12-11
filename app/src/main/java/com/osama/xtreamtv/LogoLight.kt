@@ -52,6 +52,10 @@ object LogoLight {
         if (brightness(bmp) >= DARK) return null
         val pad = (bmp.height * 0.08f).toInt().coerceAtLeast(4)
         val out = Bitmap.createBitmap(bmp.width + 2 * pad, bmp.height + 2 * pad, Bitmap.Config.ARGB_8888)
+        // The copy takes the logo's own density: a canvas enlarges a picture whose density differs from its own, so on a
+        // TV whose interface size is not the screen's own the logo was drawn larger than its copy and cut at the right
+        // and the bottom (TV, 11 Dec: a two-line logo showed its first line only, cut after eight letters).
+        out.density = bmp.density
         val canvas = Canvas(out)
         val shape = bmp.extractAlpha()
         val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -273,9 +273,9 @@ class PlaylistsActivity : AppCompatActivity() {
         if (info == null) return "Can't reach the provider" to true
         accountProblem(info)?.let { return it to true }
         val exp = info.expDate ?: return "Active" to false
-        val daysLeft = ((exp * 1000 - System.currentTimeMillis()) / 86_400_000L).toInt()
+        val daysLeft = CalendarDays.until(exp * 1000, System.currentTimeMillis())
         return if (daysLeft <= 14) {
-            (if (daysLeft <= 1) "Expires today" else "$daysLeft days left") to true
+            (when { daysLeft <= 0 -> "Expires today"; daysLeft == 1 -> "Expires tomorrow"; else -> "$daysLeft days left" }) to true
         } else {
             "Active · " + java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(exp * 1000)) to false
         }
