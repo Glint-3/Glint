@@ -794,11 +794,15 @@ object Ratings {
     }
 
     fun posterFor(item: StreamItem): String? {
-        if (!loaded || !active || item.type == ContentType.LIVE) return null
+        if (!active || item.type == ContentType.LIVE) return null
+        // Before everything is in memory, a card on the screen reads its own answer alone, as its score does
+        // ([entry]): Home's first cards drew the provider's poster and changed to the official one a moment
+        // later, at every start (TV 11 Dec). Off the screen's thread there is no such quick look: none yet.
+        if (!loaded && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return null
         val id = item.ratingId ?: item.id
         val e = entry(item.type, id)?.takeIf { it.how != How.WRONG } ?: return null
         // From the saved scores, or from the title's page (for titles saved before posters were kept).
-        return e.poster ?: RatingsExtras.saved(item.type, id)?.poster
+        return e.poster ?: if (loaded) RatingsExtras.saved(item.type, id)?.poster else null
     }
 
     /** True when a lookup would ask MDBList (no saved answer still fresh: see isFresh), so it's worth getting the title's ids. */

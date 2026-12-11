@@ -8,6 +8,7 @@ One entry for each release, newest first, in the same words the app shows after 
 - The languages line of a title agrees with its Sound list.
 - The highlight stays on the episodes while their details are still arriving.
 - The page stays still when you rest on an episode that has its own story.
+- Home shows the right posters at once when Glint starts.
 
 ## Glint 3.0.0
 
