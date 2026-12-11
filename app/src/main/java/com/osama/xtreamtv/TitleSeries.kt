@@ -247,7 +247,13 @@ class TitleSeries(
         val at = (0 until cards.childCount).firstOrNull { cards.getChildAt(it).isFocused } ?: owedFocus
         show(season, focusCard = false, keepSet = true)
         if (at >= 0) cards.getChildAt(at.coerceIn(0, (cards.childCount - 1).coerceAtLeast(0)))?.requestFocus()
+        if (held && !cards.isFocused) release()
     }
+
+    /** True while the row itself holds the highlight for cards being replaced. */
+    private var held = false
+
+    private fun release() { held = false; cards.isFocusable = false }
 
     /** The card a set just drawn still owes the highlight to (-1: none). */
     private var owedFocus = -1
@@ -602,6 +608,9 @@ class TitleSeries(
     /** The five cards of the set shown; [focusAt] gets the highlight (-1: none). */
     private fun drawSet(focusAt: Int) {
         val r = row ?: return
+        // The highlight is in the cards about to be replaced: the row itself holds it meanwhile, so it never
+        // leaves for the Play button and back (TV 11 Dec: it travelled for a moment at every next five).
+        if (cards.hasFocus()) { cards.setTag(R.id.focus_fx, true); cards.isFocusable = true; held = cards.requestFocus() }
         cards.removeAllViews()
         val gap = dp(12)
         val edge = activity.resources.getDimensionPixelSize(R.dimen.g_edge)
@@ -647,9 +656,13 @@ class TitleSeries(
         counter.text = counterWords(r.counter(set))
         owedFocus = -1
         if (focusAt >= 0) cards.getChildAt(focusAt.coerceIn(0, cards.childCount - 1))?.let { v ->
+            // At once where the row held the highlight; else once the card is on the screen.
+            if (held && v.requestFocus()) { release(); return }
             owedFocus = focusAt
-            v.post { if (v.isAttachedToWindow) { owedFocus = -1; v.requestFocus() } }
+            v.post { if (v.isAttachedToWindow) { owedFocus = -1; v.requestFocus() }; release() }
         }
+        // Held with no card named: whoever drew gives it to a card ([redrawKeepingFocus]); never left on the row.
+        if (held && (focusAt < 0 || cards.childCount == 0)) cards.post { if (held) { if (cards.isFocused) cards.getChildAt(0)?.requestFocus(); release() } }
     }
 
     private fun pictureKey(url: String) = "episode:$url"
