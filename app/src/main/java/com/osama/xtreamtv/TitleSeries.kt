@@ -113,7 +113,10 @@ class TitleSeries(
 
     private fun storyOf(index: Int, c: EpisodeRow.Card): String? {
         val ep = eps.getOrNull(index) ?: return null
-        val story = (tmdbOf(ep, index)?.story ?: ep.plot)?.trim()?.takeIf { it.length > 20 } ?: return null
+        // The provider's own story where TMDB's episodes are not this copy's, or where it reads as the rest of the
+        // page does: one written in Arabic letters among TMDB's English ones is left out (TV 11 Dec).
+        val own = ep.plot?.takeIf { otherCut(ep.season) || !Versions.hasArabic(it) }
+        val story = (tmdbOf(ep, index)?.story ?: own)?.trim()?.takeIf { it.length > 20 } ?: return null
         return "S${ep.season} · E${c.number}  ·  ${c.title}\n$story"
     }
 
@@ -213,7 +216,19 @@ class TitleSeries(
     private val tmdb = HashMap<Int, List<TitleExtras.Episode>>()
     private val asked = HashSet<Int>()
 
-    private fun tmdbOf(ep: Episode, i: Int): TitleExtras.Episode? = tmdb[ep.season]?.firstOrNull { it.number == (ep.number ?: (i + 1)) }
+    private fun tmdbOf(ep: Episode, i: Int): TitleExtras.Episode? =
+        if (otherCut(ep.season)) null else tmdb[ep.season]?.firstOrNull { it.number == (ep.number ?: (i + 1)) }
+
+    /**
+     * True when this copy cuts the season into other episodes than TMDB's: a dubbed copy's 80 short episodes
+     * of a season TMDB lists as 16 long ones. Episode 3 there is not TMDB's episode 3, so TMDB's names, pictures,
+     * lengths and stories are not put on it (TV 11 Dec: the dubbed copy carried the original's episode stories).
+     */
+    private fun otherCut(season: Int): Boolean {
+        val theirs = tmdb[season]?.size ?: return false
+        val ours = seasons[season]?.size ?: return false
+        return theirs > 0 && ours > theirs + 3 && ours * 2 >= theirs * 3
+    }
 
     /** Asks TMDB for [season] once; the row is drawn again when it answers. [then]: run once its episodes are known. */
     /** Seasons TMDB has answered for (with pictures or not). */
