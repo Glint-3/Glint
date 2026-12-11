@@ -2762,7 +2762,7 @@ class HomeActivity : AppCompatActivity() {
         showExpiryWarning(info.expDate)
     }
 
-    /** Warn when the subscription ends within a week (banner, plus a one-time dialog per launch). */
+    /** Warn when the subscription ends within a week (the line on Home, plus a window once a day). */
     private fun showExpiryWarning(expDate: Long?) {
         if (expDate == null) {
             expiryWarning.visibility = View.GONE
@@ -2782,8 +2782,14 @@ class HomeActivity : AppCompatActivity() {
         // Our info symbol in amber, not the "⚠" glyph (design rule b9, 29 Nov).
         expiryWarning.text = Glint.symbolText(this, R.drawable.ic_g_info, "   $text", (expiryWarning.textSize * 1.05f).toInt(), 0xFFE0A340.toInt())
         expiryWarning.visibility = View.VISIBLE
-        if (!expiryShown) {
+        // The window once a day for a playlist, not at every start (owner, 11 Dec: it came back each
+        // time Glint opened); the amber line above stays as the quiet reminder.
+        val seen = getSharedPreferences("expiry_notice", MODE_PRIVATE)
+        val key = prefs.activeId ?: "playlist"
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        if (!expiryShown && seen.getString(key, null) != today) {
             expiryShown = true
+            seen.edit().putString(key, today).apply()
             GlintWindow.notice(this, "Subscription ending soon", text, symbol = R.drawable.ic_g_info)
         }
     }
