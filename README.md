@@ -6,7 +6,7 @@ A calm, fast media player for Android TV. Your playlist, beautifully organised.
 
 ## Status
 
-Glint 3.0.0 is released: see [Releases](https://github.com/Glint-3/Glint/releases/latest).
+Glint is released, and the newest version is always under [Releases](https://github.com/Glint-3/Glint/releases/latest).
 
 | Check | State |
 |---|---|
@@ -43,7 +43,7 @@ The pictures use films that are free to share: open films made by the Blender Fo
 ## Install On Your TV
 
 1. Get the app file: [Glint.apk](https://github.com/Glint-3/Glint/releases/latest/download/Glint.apk), always the newest version.
-2. Bring it to the TV: copy it to a USB stick and open it with the TV's file manager, or download it on the TV itself. The TV asks once to allow installing from that app; say yes.
+2. Bring it to the TV. The quick way: in the **Downloader** app on the TV, type the code **3157129** and press Go; it downloads the newest Glint. Or copy the file to a USB stick and open it with the TV's file manager. The TV asks once to allow installing from that app; say yes.
 3. Open Glint and add your playlist, with the remote or from your phone. If your family has a library code, type it when Glint asks.
 
 Glint needs Android 6 or newer. After this, Glint tells you on the TV when a newer version is out.
