@@ -1346,8 +1346,10 @@ class TitleActivity : AppCompatActivity() {
             // lines back, so the buttons and rows under them moved from one episode to the next (TV 11 Dec).
             if (!storyPinned && v.height > 0) {
                 storyPinned = true
-                val three = if (v.lineCount >= 3) v.height else v.height + (3 - v.lineCount) * v.lineHeight
-                v.layoutParams = v.layoutParams.apply { height = three }
+                // The lines already keep room for three (minLines, set when the page opens): that height as it
+                // stands. Adding room for a series whose own story is one line made its page 72 px taller on the
+                // first episode story (TV 11 Dec, 3.0.1).
+                v.layoutParams = v.layoutParams.apply { height = v.height }
             }
             // Arabic letters stand lower in their line than the page's own: a third line of them was cut in half at
             // the lines' one height, whatever the lines' measures said (TV 11 Dec, three tries at measuring it). Such
