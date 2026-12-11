@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint design tokens: sizes, spacing, fixed colours and text styles. DESIGN.md explains them. -->
+<resources>
+    <!-- Spacing: steps of 8. The screen edge is always 48. -->
+    <dimen name="g_s6">48dp</dimen>
+    <dimen name="g_edge">48dp</dimen>
+
+    <!-- Corners: pill, 12 (cards, posters), 24 (panels, windows). -->
+    <dimen name="g_corner_card">12dp</dimen>
+    <dimen name="g_corner_panel">24dp</dimen>
+
+    <!-- The four text sizes. Nothing on screen is smaller than Label (the 10-foot rule). -->
+    <dimen name="g_text_display">40sp</dimen>
+    <dimen name="g_text_title">24sp</dimen>
+    <dimen name="g_text_body">16sp</dimen>
+    <dimen name="g_text_label">13sp</dimen>
+
+    <dimen name="g_pill_height">40dp</dimen>
+    <!-- Home: the hero's fixed height. With the bar above it, one row and the top of the next fit below. -->
+    <dimen name="g_home_hero">272dp</dimen>
+    <dimen name="g_symbol">20dp</dimen>
+
+    <!-- Fixed colours (the same in every look). -->
+    <color name="g_royal">#FF2F5BD8</color>
+    <color name="g_near_black">#FF07080B</color>
+    <color name="g_on_white">#FF0B0D12</color>
+    <!-- Scores and awards only. -->
+    <color name="g_imdb">#FFF5C518</color>
+    <color name="g_fresh">#FFFF5A3C</color>
+    <color name="g_rotten">#FF7CC46A</color>
+    <color name="g_champagne">#FFD9C9A0</color>
+    <!-- Top 10 marks: in your playlist (green) / not yet (Live red), white symbol on them. -->
+    <color name="g_mark_have">#A62E9E5B</color>
+    <color name="g_mark_missing">#A6E5484D</color>
+    <!-- TV guide edges by type. -->
+    <!-- Over video (player, trailers): dark glass, readable on any scene. -->
+    <color name="g_video_glass">#D90A0C12</color>   <!-- b22 (TV 4 Dec): 55% let a white picture turn the live panel grey; now as dark as the other player cards -->
+    <color name="g_video_glass_edge">#2EFFFFFF</color>
+
+    <!-- Text: thin only when large, Regular for everything small. -->
+    <style name="GText">
+        <item name="android:textColor">?attr/appText</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="GText.Display">
+        <item name="android:textSize">@dimen/g_text_display</item>
+        <item name="android:fontFamily">@font/glint_sans_extralight</item>
+        <item name="fontFamily">@font/glint_sans_extralight</item>
+    </style>
+    <style name="GText.Title">
+        <item name="android:textSize">@dimen/g_text_title</item>
+        <item name="android:fontFamily">@font/glint_sans_light</item>
+        <item name="fontFamily">@font/glint_sans_light</item>
+    </style>
+    <style name="GText.Body">
+        <item name="android:textSize">@dimen/g_text_body</item>
+        <item name="android:fontFamily">@font/glint_sans_regular</item>
+        <item name="fontFamily">@font/glint_sans_regular</item>
+    </style>
+    <style name="GText.Label">
+        <item name="android:textSize">@dimen/g_text_label</item>
+        <item name="android:fontFamily">@font/glint_sans_regular</item>
+        <item name="fontFamily">@font/glint_sans_regular</item>
+        <item name="android:textColor">?attr/appTextSecondary</item>
+    </style>
+    <!-- Pills written in a layout (Glint.pill makes the same thing in code). -->
+    <style name="GPill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/g_pill_height</item>
+        <item name="android:paddingLeft">20dp</item>
+        <item name="android:paddingRight">20dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">none</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:textSize">@dimen/g_text_body</item>
+        <item name="android:fontFamily">@font/glint_sans_regular</item>
+        <item name="fontFamily">@font/glint_sans_regular</item>
+        <item name="android:textColor">@color/g_pill_text</item>
+        <item name="android:background">@drawable/bg_g_pill</item>
+    </style>
+    <!-- A top-bar tab: no frame until highlighted; the tab of the current screen is a soft pill. -->
+    <style name="GPill.Tab">
+        <item name="android:background">@drawable/bg_g_tab</item>
+        <item name="android:textColor">@color/g_tab_text</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+    </style>
+
+    <!-- Home rows. -->
+    <style name="GRowTitle" parent="GText.Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginBottom">0dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="GRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:clipToPadding">false</item>
+        <!-- Room at the end: the last card stops at the page's edge margin, its highlight ring and growth shown whole
+             (owner, 28 Nov: the last poster's border was cut at the screen edge). -->
+        <item name="android:paddingLeft">2dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:paddingRight">@dimen/g_edge</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

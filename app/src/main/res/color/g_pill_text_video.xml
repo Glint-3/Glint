@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pills over video: dark on the white highlight, white otherwise (never the look's colours). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/g_on_white" android:state_focused="true" />
+    <item android:color="#FFFFFFFF" />
+</selector>

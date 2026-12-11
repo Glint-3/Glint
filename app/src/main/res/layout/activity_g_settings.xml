@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings (Glint 3.0, approved 27 Nov, .uitest/mockups/settings/v3 and v4): Find a setting and the groups on
+     the left, a quiet line, the open group's lines in the middle (a value and an arrow; OK opens a short list),
+     the help panel on the right, a dim Glint glow behind. SettingsActivity fills the groups, lines and help. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <!-- Suggestion 5: the background (a soft colour wash, a fade and the glow) is put in by SettingsBackdrop. -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- The mark, "Settings", and the clock on the right, as on the other pages' top bars. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingTop="18dp"
+            android:paddingRight="@dimen/g_edge">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="left|center_vertical"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginLeft="-8dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/glint_mark" />
+
+                <TextView
+                    style="@style/GText.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="6dp"
+                    android:text="Settings"
+                    android:textColor="?attr/appText" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/settings_clock"
+                style="@style/GText.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="right|center_vertical"
+                android:fontFeatureSettings="tnum"
+                android:gravity="right"
+                android:includeFontPadding="false"
+                android:lineSpacingMultiplier="0.92"
+                android:maxLines="2"
+                android:textColor="?attr/appTileCount" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="14dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingRight="@dimen/g_edge">
+
+            <!-- Find a setting, then the groups, spread down the column (owner, 27 Nov). -->
+            <LinearLayout
+                android:id="@+id/settings_groups"
+                android:layout_width="210dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/settings_find"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_g_search_bar"
+                    android:drawableStart="@drawable/ic_g_search"
+                    android:drawablePadding="10dp"
+                    android:drawableTint="?attr/appTextSecondary"
+                    android:fontFamily="@font/glint_sans_regular"
+                    android:hint="Find a setting"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:inputType="text"
+                    android:minHeight="38dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="6dp"
+                    android:singleLine="true"
+                    android:textColor="?attr/appText"
+                    android:textColorHint="?attr/appTextSecondary"
+                    android:textCursorDrawable="@drawable/g_cursor"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <!-- The quiet line between the groups and the settings (approved 27 Nov). -->
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginLeft="14dp"
+                android:layout_marginBottom="24dp"
+                android:background="@drawable/bg_g_settings_line"
+                android:importantForAccessibility="no" />
+
+            <com.osama.xtreamtv.FocusScrollView
+                android:id="@+id/settings_scroll"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginLeft="14dp"
+                android:layout_weight="1"
+                android:fadingEdgeLength="28dp"
+                android:fillViewport="true"
+                android:requiresFadingEdge="vertical"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/settings_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="160dp" />
+            </com.osama.xtreamtv.FocusScrollView>
+
+            <!-- Suggestion 1: the help panel for the highlighted line. -->
+            <LinearLayout
+                android:id="@+id/settings_help"
+                android:layout_width="182dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="24dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_g_settings_help"
+                android:orientation="vertical"
+                android:padding="12dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

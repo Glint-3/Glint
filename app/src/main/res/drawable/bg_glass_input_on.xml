@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The field Glint's keyboard is typing into (approved 6-14a): the highlight's white outline while the keys have the highlight. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="?attr/appFocusInput" />
+    <stroke android:width="2dp" android:color="#FFFFFFFF" />
+    <corners android:radius="?attr/appCorner10" />
+</shape>

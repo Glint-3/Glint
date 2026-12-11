@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A wide picture tile (Movies and Series): a genre, a language, a film series or a category.
+     The picture of one of its titles, darkened towards the bottom, its name and a small line on it.
+     Its size is set by the row (tiles, banners, category tiles). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="176dp"
+    android:layout_height="107dp"
+    android:layout_marginLeft="2dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginRight="6dp"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_g_poster"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="4dp">
+
+    <FrameLayout
+        android:id="@+id/tile_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_g_tile">
+
+        <ImageView
+            android:id="@+id/image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_g_tile_shade" />
+
+        <!-- A pinned category. -->
+        <ImageView
+            android:id="@+id/pin"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="top|right"
+            android:layout_margin="7dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_g_pin"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingLeft="12dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:id="@+id/title"
+                style="@style/GText.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="left"
+                android:singleLine="true"
+                android:textDirection="ltr"
+                android:textSize="17sp" />
+
+            <TextView
+                android:id="@+id/subtitle"
+                style="@style/GText.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textColor="#D9FFFFFF" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

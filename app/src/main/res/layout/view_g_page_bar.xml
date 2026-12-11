@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bar of a page you go into (title page, person, trailers…; approved 18 Nov, concept rule 1):
+     only our mark, the word Glint and the date. No tabs and no round buttons: INFO opens the quick
+     menu, Back goes up one level. The trail sits under it, in the hero's small line. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="52dp"
+    android:orientation="horizontal"
+    android:paddingLeft="@dimen/g_edge"
+    android:paddingTop="18dp"
+    android:paddingRight="@dimen/g_edge">
+
+    <ImageView
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginLeft="-8dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/glint_mark" />
+
+    <TextView
+        style="@style/GText.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="6dp"
+        android:text="Glint" />
+
+    <TextView
+        android:id="@+id/clock"
+        android:fontFeatureSettings="tnum"
+        style="@style/GText.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="14dp"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:textColor="?attr/appTileCount" />
+</LinearLayout>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint symbol "heart_fill": made by scripts/make_symbols.py, edit it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,19.8C7,15.9 4,13.1 4,9.4A4.3,4.3 0 0 1 12,7.2A4.3,4.3 0 0 1 20,9.4C20,13.1 17,15.9 12,19.8Z" android:fillColor="#FFFFFFFF" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top-bar tab: white when highlighted, Royal for the current screen (the selected tab is one of the three places the accent is used), nothing otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><solid android:color="?attr/appButtonFocus" /><corners android:radius="999dp" /></shape>
+    </item>
+    <item android:state_activated="true">
+        <shape><solid android:color="?attr/appAccent" /><corners android:radius="999dp" /></shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

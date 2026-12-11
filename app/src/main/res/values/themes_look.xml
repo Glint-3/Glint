@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Look > Theme: what makes each theme more than its colours (applied after its
+     palette): corner shapes, highlight style, font and background art. -->
+<resources>
+    <style name="Look" />
+
+</resources>

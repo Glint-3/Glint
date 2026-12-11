@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the TV shows the moment the app is opened, before the app itself is running: the page
+     colour. The Glint word is then drawn letter by letter (see PlaylistsActivity). -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="#FF07080B" />

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV category words: dark on the highlight, white for the category shown, quiet grey for the others. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#FF0B0D12" />
+    <item android:state_activated="true" android:color="#FFFFFFFF" />
+    <item android:color="#FFAEB5C2" />
+</selector>

@@ -1,0 +1,19 @@
+{"q": "name", "key": "MOVIE|dune", "group": 3033, "hits": [{"ref": "tmdb/movie/1001", "year": 1984, "sure": 3, "rating": 63, "minutes": 137}, {"ref": "tmdb/movie/1002", "year": 2021, "sure": 3, "rating": 78, "minutes": 155}]}
+{"q": "name", "key": "MOVIE|dune part one", "group": 3983, "hits": [{"ref": "tmdb/movie/1002", "year": 2021, "sure": 3, "rating": 78, "minutes": 155}]}
+{"q": "name", "key": "MOVIE|der wustenplanet", "group": 3037, "hits": [{"ref": "tmdb/movie/1001", "year": 1984, "sure": 2, "rating": 63, "minutes": 137}]}
+{"q": "name", "key": "MOVIE|كثيب", "group": 196, "hits": [{"ref": "tmdb/movie/1002", "year": 2021, "sure": 3, "rating": 78, "minutes": 155}]}
+{"q": "name", "key": "MOVIE|only one", "group": 17, "hits": [{"ref": "tmdb/movie/1003", "year": 2000, "sure": 3, "rating": 0, "minutes": 0}]}
+{"q": "name", "key": "SERIES|dune", "group": 1744, "hits": [{"ref": "tmdb/show/2001", "year": 2011, "sure": 3, "rating": 85, "minutes": 60}]}
+{"q": "name", "key": "SERIES|mirror noir", "group": 3688, "hits": [{"ref": "tmdb/show/2001", "year": 2011, "sure": 2, "rating": 85, "minutes": 60}]}
+{"q": "name", "key": "SERIES|مسلسل", "group": 2113, "hits": [{"ref": "tmdb/show/2002", "year": 0, "sure": 3, "rating": 0, "minutes": 0}]}
+{"q": "name", "key": "MOVIE|mirror noir", "group": 3812, "hits": []}
+{"q": "name", "key": "MOVIE|nothing", "group": 1280, "hits": []}
+{"q": "poster", "code": "AAAAAAA1", "kind": "m", "group": 3603, "ref": "tmdb/movie/1001"}
+{"q": "poster", "code": "BBBBBBB2", "kind": "m", "group": 3108, "ref": "tmdb/movie/1002"}
+{"q": "poster", "code": "CCCCCCC3", "kind": "s", "group": 2615, "ref": "tmdb/show/2001"}
+{"q": "poster", "code": "CCCCCCC3", "kind": "m", "group": 2615, "ref": null}
+{"q": "poster", "code": "SHARED01", "kind": "m", "group": 3171, "ref": null}
+{"q": "poster", "code": "ZZZZZZZZ", "kind": "m", "group": 2736, "ref": null}
+{"q": "facts", "id": "m1001", "group": 2177, "facts": {"year": 1984, "rating": 63, "minutes": 137, "card": "cc5e22c566780e4d"}}
+{"q": "facts", "id": "m1003", "group": 325, "facts": {"year": 2000, "rating": 0, "minutes": 0, "card": "1433ab4d35f5768f"}}
+{"q": "facts", "id": "s2002", "group": 1369, "facts": {"year": 0, "rating": 0, "minutes": 0, "card": "2b81333e56358cfe"}}

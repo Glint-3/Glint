@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add playlist (approved 6-12c): the field that is wrong keeps a soft red outline until it is changed. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="?attr/appFocusInput" />
+            <stroke android:width="2dp" android:color="#FFFF8A8D" />
+            <corners android:radius="?attr/appCorner10" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="?attr/appChoiceFill" />
+            <stroke android:width="2dp" android:color="#CCFF8A8D" />
+            <corners android:radius="?attr/appCorner10" />
+        </shape>
+    </item>
+</selector>

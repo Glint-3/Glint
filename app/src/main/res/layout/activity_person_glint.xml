@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The person page (Glint 3.0, approved drawing tp-person.png, 20 Nov). A page you go into: the page
+     bar and a trail, the picture of the title they came from (darker), their round photo where a
+     title's logo sits, their name, the chips (known for, titles you have, born), a short bio, the
+     tabs of the kinds they have and a row of their titles in the playlist. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/person_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <ImageView
+        android:id="@+id/person_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.45"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_g_hero_shade" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_g_page_bar" />
+
+        <com.osama.xtreamtv.FocusScrollView
+            android:id="@+id/person_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="@dimen/g_edge"
+                android:paddingTop="10dp"
+                android:paddingRight="0dp"
+                android:paddingBottom="@dimen/g_s6">
+
+                <!-- The trail: "Forrest Gump  ›  Cast & crew". -->
+                <TextView
+                    android:id="@+id/person_trail"
+                    style="@style/GText.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="18dp"
+                    android:singleLine="true" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <!-- The round photo; their initials on a calm dark circle until it comes, or when there is none. -->
+                    <FrameLayout
+                        android:layout_width="96dp"
+                        android:layout_height="96dp"
+                        android:background="@drawable/bg_g_person"
+                        android:padding="3dp">
+
+                        <TextView
+                            android:id="@+id/person_initials"
+                            style="@style/GText.Title"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_g_person_fill"
+                            android:gravity="center"
+                            android:textColor="#FFC9D1DC" />
+
+                        <ImageView
+                            android:id="@+id/person_photo"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/person_name"
+                        style="@style/GText.Display"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="24dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="2" />
+                </LinearLayout>
+
+                <!-- Their big awards in words (PersonAwards), as the title page says a film's. -->
+                <TextView
+                    android:id="@+id/person_awards"
+                    style="@style/GText.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:singleLine="true"
+                    android:textColor="#FFE8D3A2"
+                    android:visibility="gone" />
+
+                <!-- Chips: known for, titles in your playlist, born (a FlowRow, filled in code). -->
+                <FrameLayout
+                    android:id="@+id/person_chips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:minHeight="26dp" />
+
+                <TextView
+                    android:id="@+id/person_bio"
+                    style="@style/GText.Body"
+                    android:layout_width="620dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.15"
+                    android:maxLines="2"
+                    android:textColor="?attr/appTileCount"
+                    android:visibility="gone" />
+
+                <!-- All / Movies / Series with counts: only the kinds they have. -->
+                <LinearLayout
+                    android:id="@+id/person_tabs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:orientation="horizontal" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/person_row"
+                    style="@style/GRow" />
+
+                <!-- While their titles are looked for; when none is in the playlist; when TMDB can't be asked. -->
+                <TextView
+                    android:id="@+id/person_note"
+                    style="@style/GText.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:textColor="?attr/appTileCount"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.osama.xtreamtv.FocusScrollView>
+    </LinearLayout>
+</FrameLayout>

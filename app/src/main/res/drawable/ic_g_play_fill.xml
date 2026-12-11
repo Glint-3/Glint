@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glint symbol "play_fill": made by scripts/make_symbols.py, edit it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M8.2,5.4C8.2,4.7 9,4.3 9.6,4.7L19,10.9C19.6,11.3 19.6,12.7 19,13.1L9.6,19.3C9,19.7 8.2,19.3 8.2,18.6Z" android:fillColor="#FFFFFFFF" />
+</vector>

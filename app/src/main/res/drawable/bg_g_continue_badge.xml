@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Up next" on a Continue card: the accent colour, rounded. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="?attr/appAccent" />
+    <corners android:radius="10dp" />
+</shape>

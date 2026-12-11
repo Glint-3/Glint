@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup (Android 6-11): everything as before, except the family library code
+     (SharedPreferences "library"): it leads to the family's library folder and stays on this TV. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="database" path="." />
+    <include domain="file" path="." />
+    <exclude domain="sharedpref" path="library.xml" />
+        <exclude domain="file" path="library-files/" />
+        <exclude domain="file" path="library-undo.db" />
+</full-backup-content>

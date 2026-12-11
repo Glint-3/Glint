@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV: Glint's own soft navy glow at the top (owner approved, 26 Nov). Still: never the
+     channel's picture or colours, nothing moves when the highlight does. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="radial"
+        android:centerX="0.36"
+        android:centerY="0.0"
+        android:gradientRadius="80%p"
+        android:startColor="#FF18223E"
+        android:centerColor="#8A121A30"
+        android:endColor="#0007080B" />
+</shape>

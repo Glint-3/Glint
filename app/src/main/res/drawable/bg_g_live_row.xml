@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV: a channel line or a category line. White under the highlight (as every list line); the channel in the
+     preview, while the highlight is on its buttons, a soft tone (4 Dec on the TV: nothing in the list was marked); else see-through. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape><solid android:color="#FFFFFFFF" /><corners android:radius="12dp" /></shape></item>
+    <item android:state_activated="true"><shape><solid android:color="#1FFFFFFF" /><corners android:radius="12dp" /></shape></item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The title page (Glint 3.0, approved 18 Nov: tp-movie-first.png). A page you go into: the page
+     bar, the same picture and words as the hero of Home and Movies (so opening a title keeps them
+     where they were: animation 4), then the buttons, the quick choices and the rows. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/home_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <ImageView
+        android:id="@+id/hero_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <com.osama.xtreamtv.TrailerView
+        android:id="@+id/hero_trailer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/hero_shade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_g_hero_shade"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:id="@+id/title_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_g_page_bar" />
+
+        <LinearLayout
+            android:id="@+id/hero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingTop="10dp"
+            android:paddingRight="@dimen/g_edge">
+
+            <!-- The trail: where the title was opened from ("Movies  ›  Drama"). -->
+            <TextView
+                android:id="@+id/hero_reason"
+                style="@style/GText.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="18dp"
+                android:singleLine="true" />
+
+            <!-- The name; in the rows it becomes small, with one line of facts beside it (tp-movie-below). -->
+            <LinearLayout
+                android:id="@+id/title_name_row"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/hero_name"
+                    android:layout_width="520dp"
+                    android:layout_height="64dp"
+                    android:layout_marginTop="2dp">
+
+                    <ImageView
+                        android:id="@+id/hero_logo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="left|center_vertical"
+                        android:adjustViewBounds="true"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitStart"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/hero_title_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="bottom"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/hero_title_small"
+                            style="@style/GText.Label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:singleLine="true"
+                            android:textAllCaps="true"
+                            android:textColor="?attr/appTileCount"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/hero_title"
+                            style="@style/GText.Display"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="none"
+                            android:lineSpacingMultiplier="0.95"
+                            android:maxLines="1" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/title_facts"
+                    style="@style/GText.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="16dp"
+                    android:singleLine="true"
+                    android:textColor="?attr/appTileCount"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- The scores in words and the awards (tp-movie-first): "8.7 IMDb   73% critics   Won 1 Oscar". -->
+            <LinearLayout
+                android:id="@+id/title_scores_row"
+                android:baselineAligned="false"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="6dp">
+
+                <TextView
+                    android:id="@+id/title_scores"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="22dp"
+                    android:singleLine="true"
+                    android:visibility="gone" />
+
+                <!-- The award pill (approved 2 Dec, award_3_B): the biggest prize, on the scores' own line. -->
+                <FrameLayout
+                    android:id="@+id/title_award"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/hero_chips"
+                android:layout_width="720dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="26dp" />
+
+            <TextView
+                android:id="@+id/hero_story"
+                style="@style/GText.Body"
+                android:layout_width="620dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.15"
+                android:maxLines="3"
+                android:textColor="?attr/appTileCount"
+                android:textSize="14sp" />
+
+            <!-- The hero's own buttons (Home's) stay hidden here: the page has its own row below. -->
+            <LinearLayout
+                android:id="@+id/hero_buttons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:visibility="gone" />
+
+            <!-- Quick choices (t2; owner 20 Nov: above the buttons, smaller, Up from Play): the language,
+                 the edition and the quality Play starts, each only when the copies differ in it. -->
+            <LinearLayout
+                android:id="@+id/title_quick"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:visibility="gone" />
+
+            <!-- Play / Continue, Trailer, My list, More (TitlePlan.buttons). -->
+            <LinearLayout
+                android:id="@+id/title_buttons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="horizontal" />
+
+            <!-- Under Continue: a thin Royal bar and the time left (approved picture C, 23 Nov). Kept
+                 invisible, not gone, when nothing is started, so the rows below never move. -->
+            <LinearLayout
+                android:id="@+id/title_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:paddingLeft="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="invisible">
+
+                <FrameLayout
+                    android:id="@+id/title_progress_bar"
+                    android:layout_width="64dp"
+                    android:layout_height="3dp"
+                    android:layout_marginRight="8dp"
+                    android:background="@drawable/bg_g_progress_track">
+
+                    <View
+                        android:id="@+id/title_progress_fill"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_g_progress_fill" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/title_progress_words"
+                    style="@style/GText.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="#FFA9ADB6" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <com.osama.xtreamtv.FocusScrollView
+            android:id="@+id/home_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="2dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/home_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="@dimen/g_edge"
+                android:paddingRight="0dp"
+                android:paddingBottom="@dimen/g_s6" />
+        </com.osama.xtreamtv.FocusScrollView>
+    </LinearLayout>
+
+    <!-- The trailer view inside the page (approved 18 Nov, tp-trailer.png): the page darkened behind,
+         the trail, the video in the middle, its name and "2 of 12", the row of the other videos with
+         "Playing" and "Next". The next one starts by itself; Back closes it. -->
+    <LinearLayout
+        android:id="@+id/trailer_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E6080A0E"
+        android:clickable="true"
+        android:orientation="vertical"
+        android:paddingLeft="@dimen/g_edge"
+        android:paddingTop="22dp"
+        android:paddingRight="@dimen/g_edge"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/trailer_trail"
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textColor="?attr/appTileCount" />
+
+        <FrameLayout
+            android:id="@+id/trailer_frame"
+            android:layout_width="720dp"
+            android:layout_height="405dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
+            android:background="#FF000000"
+            android:focusable="true">
+
+            <com.osama.xtreamtv.TrailerView
+                android:id="@+id/title_trailer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- The video's own picture until it really moves: YouTube's name and buttons never show. -->
+            <ImageView
+                android:id="@+id/trailer_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#FF000000"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+
+            <!-- Its time and a thin line (tp-trailer.png). -->
+            <LinearLayout
+                android:id="@+id/trailer_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_g_tile_shade"
+                android:orientation="vertical"
+                android:paddingLeft="16dp"
+                android:paddingTop="24dp"
+                android:paddingRight="16dp"
+                android:paddingBottom="12dp"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <TextView
+                        android:id="@+id/trailer_now"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        android:id="@+id/trailer_length"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="right" />
+                </FrameLayout>
+
+                <ProgressBar
+                    android:id="@+id/trailer_line"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="6dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/progress_g" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="720dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/trailer_name"
+                style="@style/GText.Title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/trailer_count"
+                style="@style/GText.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="?attr/appTileCount" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/trailer_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:clipToPadding="false" />
+
+        <TextView
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:text="Down: the other videos  ·  OK: pause or play  ·  Back: close"
+            android:textColor="?attr/appTileCount" />
+    </LinearLayout>
+
+    <!-- The muted preview's hint (tp-preview.png), at the lower right of the picture. -->
+    <TextView
+        android:id="@+id/title_preview_hint"
+        style="@style/GText.Label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="right|top"
+        android:layout_marginTop="40dp"
+        android:layout_marginRight="@dimen/g_edge"
+        android:background="@drawable/bg_g_pill"
+        android:paddingLeft="14dp"
+        android:paddingTop="6dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="6dp"
+        android:text="Preview  ·  Trailer for sound"
+        android:visibility="gone" />
+</FrameLayout>

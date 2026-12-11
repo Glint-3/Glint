@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8">
+<script>
+const FPS = 24;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const post = (n, b) => fetch('/out?n=' + n, {method: 'POST', body: b});
+function scene(g, w, h, shift = 0) {
+  const lg = (stops) => { const a = g.createLinearGradient(0, h * .2, w, h * .3); stops.forEach(([p, c]) => a.addColorStop(p, c)); return a; };
+  g.fillStyle = lg([[0, '#000'], [.1, '#05070c'], [.3, '#0d1522'], [.52, '#5d5a66'], [.66, '#e9b98a'], [.82, '#f7ead6'], [1, '#fff']]); g.fillRect(0, 0, w, h);
+  const hill = (fill, pts) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => { const X = x / 100 * w * 1.3 - shift, Y = y / 100 * h; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.lineTo(w, h); g.lineTo(0, h); g.fill(); };
+  hill(lg([[0, '#000'], [.1, '#030408'], [.25, '#030408'], [.5, '#16202c'], [.72, '#8d9aa5'], [1, '#f3f6f8']]), [[0, 62], [14, 48], [27, 60], [41, 36], [55, 58], [70, 30], [84, 52], [100, 40]]);
+  hill(lg([[0, '#000'], [.3, '#020306'], [.48, '#0c1119'], [.74, '#c9d3da'], [1, '#fff']]), [[0, 76], [22, 70], [45, 80], [66, 64], [100, 74]]);
+}
+const grey = v => `rgb(${v},${v},${v})`;
+const text = (g, s, x, y, size, c) => { g.font = size + 'px GS'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); };
+const V = {
+  mode: {w: 1280, h: 720, n: 192, q: 24, draw(g, i, w, h) {
+    const p = i / 192; scene(g, w, h, (1 - Math.cos(p * 2 * Math.PI)) * .13 * w);
+    const x = p * w; g.fillStyle = grey(235); for (const k of [x, x - w]) { g.fillRect(k + 40, h * .1, 12, h * .26); g.beginPath(); g.arc(k + 130, h * .23, 46, 0, 7); g.fill(); } }},
+  black: {w: 1280, h: 720, n: 48, q: 6, bars: [3, 7, 11, 16, 24], draw(g, i, w, h) {
+    scene(g, w, h); g.fillStyle = '#000'; g.fillRect(0, h - 150, 620, 150);
+    this.bars.forEach((v, k) => { g.fillStyle = grey(v); g.fillRect(36 + k * 104, h - 118, 90, 64); text(g, '' + (k + 1), 81 + k * 104, h - 30, 26, grey(130)); }); }},
+  white: {w: 1280, h: 720, n: 48, q: 6, bars: [253, 250, 246, 240, 230], draw(g, i, w, h) {
+    scene(g, w, h); g.fillStyle = '#fff'; g.fillRect(w - 620, h - 150, 620, 150);
+    this.bars.forEach((v, k) => { g.fillStyle = grey(v); g.fillRect(w - 540 + k * 104, h - 118, 90, 64); text(g, '' + (k + 1), w - 495 + k * 104, h - 30, 26, grey(120)); }); }},
+  fit: {w: 1920, h: 1080, n: 48, q: 12, draw(g, i, w, h) {
+    g.fillStyle = grey(16); g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+    g.strokeStyle = grey(110); g.lineWidth = 2; for (const m of [.025, .05]) g.strokeRect(w * m, h * m, w * (1 - 2 * m), h * (1 - 2 * m));
+    g.fillStyle = '#fff'; const t = (x, y, dx, dy) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx - dy / 2, y + dy + dx / 2); g.lineTo(x + dx + dy / 2, y + dy - dx / 2); g.fill(); };
+    t(w / 2, 0, 0, 60); t(w / 2, h, 0, -60); t(0, h / 2, 60, 0); t(w, h / 2, -60, 0);
+    g.lineWidth = 4; g.strokeStyle = grey(200); g.beginPath(); g.arc(w / 2, h / 2, 440, 0, 7); g.stroke(); }},
+  colour: {w: 1280, h: 720, n: 48, q: 8, draw(g, i, w, h) {
+    g.fillStyle = grey(70); g.fillRect(0, 0, w, h);
+    ['#f3d5bf', '#e8b999', '#d19a75', '#b07650', '#855336', '#4f3022'].forEach((c, k) => { const x = 40 + k * 202; g.fillStyle = c; g.beginPath(); g.ellipse(x + 95, 190, 78, 104, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(x + 95, 380, 95, 90, 0, Math.PI, 0); g.fill(); });
+    ['#b3232a', '#d98a1f', '#d8c32b', '#3d8f45', '#2a8f93', '#2b50a8', '#7b3a91'].forEach((c, k) => { g.fillStyle = c; g.fillRect(40 + k * 172, 420, 160, 110); });
+    for (let k = 0; k < 11; k++) { g.fillStyle = grey(Math.round(k * 25.5)); g.fillRect(40 + k * 109, 570, 109, 100); } }},
+  sharp: {w: 1920, h: 1080, n: 48, q: 8, draw(g, i, w, h) {
+    g.fillStyle = grey(128); g.fillRect(0, 0, w, h); g.fillStyle = grey(30);
+    let x = 160; for (const t of [1, 2, 3, 5, 8]) { for (let k = 0; k < 10; k++) g.fillRect(x + k * t * 2, 200, t, 240); x += t * 20 + 60; }
+    let y = 200; for (const t of [1, 2, 3, 5]) { for (let k = 0; k < 8; k++) g.fillRect(900, y + k * t * 2, 240, t); y += t * 16 + 24; }
+    g.lineWidth = 6; g.strokeStyle = grey(30); g.beginPath(); g.arc(330, 690, 150, 0, 7); g.stroke(); g.beginPath(); for (const a of [0, 1, 2, 3, 4, 5, 6, 7]) { g.moveTo(330, 690); g.lineTo(330 + 150 * Math.cos(a * Math.PI / 4), 690 + 150 * Math.sin(a * Math.PI / 4)); } g.stroke();
+    g.fillStyle = grey(30); g.fillRect(620, 570, 240, 240); g.fillStyle = grey(225); g.fillRect(920, 570, 240, 240); }},
+  // The bar meets the line exactly when the beep sounds (second 1 of 2).
+  sync: {w: 1280, h: 720, n: 48, q: 14, sound: 1, draw(g, i, w, h) {
+    g.fillStyle = grey(10); g.fillRect(0, 0, w, h); const hit = i >= 24 && i < 27, x = w / 2 + (i - 24) / 24 * w * .42;
+    g.fillStyle = grey(90); g.fillRect(w / 2 - 2, h * .25, 4, h * .5); for (let k = -4; k <= 4; k++) g.fillRect(w / 2 + k * w * .105 - 1, h * .5 - 14, 2, 28);
+    g.fillStyle = hit ? '#fff' : grey(170); g.beginPath(); g.arc(x, h / 2, hit ? 70 : 34, 0, 7); g.fill(); }},
+  speakers: {w: 1280, h: 720, n: 96, q: 14, sound: 2, draw(g, i, w, h) {
+    g.fillStyle = grey(10); g.fillRect(0, 0, w, h); const s = i % 96, l = s >= 6 && s < 36, r = s >= 54 && s < 84;
+    for (const [x, on, t] of [[.25, l, 'Left'], [.75, r, 'Right']]) { g.fillStyle = on ? '#fff' : grey(48); g.beginPath(); g.arc(x * w, h * .45, 120, 0, 7); g.fill(); text(g, t, x * w, h * .75, 44, on ? '#fff' : grey(120)); } }},
+};
+// BT.709, video range: what films carry. The encoder is given these exact values.
+function i420(d, w, h) {
+  const out = new Uint8Array(w * h * 1.5), cw = w / 2; let o = 0;
+  for (let i = 0; i < w * h; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; out[o++] = Math.round(16 + 219 / 255 * (.2126 * r + .7152 * g + .0722 * b)); }
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+    let r = 0, g = 0, b = 0; for (const k of [0, 1, w, w + 1]) { const p = (y * w + x + k) * 4; r += d[p]; g += d[p + 1]; b += d[p + 2]; } r /= 4; g /= 4; b /= 4;
+    const l = .2126 * r + .7152 * g + .0722 * b, j = (y / 2) * cw + x / 2;
+    out[w * h + j] = Math.round(128 + 224 / 255 * (b - l) / 1.8556); out[w * h * 1.25 + j] = Math.round(128 + 224 / 255 * (r - l) / 1.5748); }
+  return out;
+}
+(async () => { try {
+  const ff = new FontFace('GS', 'url(/font.ttf)'); document.fonts.add(await ff.load());
+  const report = {};
+  for (const [name, v] of Object.entries(V)) {
+    const {w, h, n} = v, c = new OffscreenCanvas(w, h), g = c.getContext('2d', {willReadFrequently: true});
+    const meta = [], chunks = []; let avcc = null, err = null;
+    const enc = new VideoEncoder({output: (ch, m) => { const b = new Uint8Array(ch.byteLength); ch.copyTo(b); chunks.push(b); meta.push({t: ch.timestamp, key: ch.type === 'key', n: b.length}); if (m && m.decoderConfig && m.decoderConfig.description) avcc = new Uint8Array(m.decoderConfig.description.slice ? m.decoderConfig.description.slice(0) : m.decoderConfig.description); }, error: e => err = e});
+    const cs = {primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false};
+    enc.configure({codec: 'avc1.640028', width: w, height: h, framerate: FPS, bitrateMode: 'quantizer', hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', avc: {format: 'avc'}});
+    for (let i = 0; i < n; i++) {
+      v.draw(g, i, w, h); const f = new VideoFrame(i420(g.getImageData(0, 0, w, h).data, w, h), {format: 'I420', codedWidth: w, codedHeight: h, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS), colorSpace: cs});
+      enc.encode(f, {keyFrame: i === 0, avc: {quantizer: v.q}}); f.close(); while (enc.encodeQueueSize > 4) await sleep(5); }
+    await enc.flush(); enc.close(); if (err) throw err;
+    // Read back: the levels the decoder gives.
+    const got = []; const dec = new VideoDecoder({output: async f => { const b = new Uint8Array(f.allocationSize()); const layout = await f.copyTo(b); if (got.length < 3) got.push([f.format, layout[0].stride, b, f.colorSpace.toJSON()]); f.close(); }, error: e => err = e});
+    dec.configure({codec: 'avc1.640028', description: avcc, codedWidth: w, codedHeight: h, hardwareAcceleration: 'prefer-software'});
+    chunks.forEach((b, i) => dec.decode(new EncodedVideoChunk({type: meta[i].key ? 'key' : 'delta', timestamp: meta[i].t, data: b}))); await dec.flush(); await sleep(100);
+    const r = {bytes: chunks.reduce((a, b) => a + b.length, 0), frames: chunks.length, keys: meta.filter(m => m.key).length, ordered: meta.every((m, i) => !i || m.t > meta[i - 1].t), avcc: avcc && avcc.length, err: err && String(err)};
+    const F = got[0]; if (F) { r.fmt = F[0]; r.cs = F[3]; const at = (x, y) => F[2][y * F[1] + x];
+      if (v.bars) r.bars = v.bars.map((b, k) => { const x = (name === 'black' ? 81 : w - 495) + k * 104; return [b, Math.round(16 + b * 219 / 255), at(x, h - 86), at(x - 30, h - 100), at(x + 30, h - 70)]; }), r.ground = at(name === 'black' ? 20 : w - 8, h - 8); }
+    report[name] = r;
+    await post(name + '.bin', new Blob(chunks)); await post(name + '.json', JSON.stringify({w, h, fps: FPS, meta, avcc: [...avcc], sound: v.sound || 0}));
+    g.canvas; v.draw(g, 25, w, h); await post(name + '.png', await c.convertToBlob());
+  }
+  await post('done', JSON.stringify(report, null, 1));
+} catch (e) { await post('done', 'ERR ' + e.stack); } })();
+</script>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make_brand.py (splash): the Glint wordmark (the sparkle as the dot of the i), as
+     a vector. At rest it is the finished wordmark; glint_splash_draw draws it. Its own size is 1dp:
+     it is the background of a view of the right size, so it never sizes anything itself. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="1dp" android:height="1dp"
+    android:viewportWidth="485" android:viewportHeight="228">
+    <path android:name="l0" android:pathData="M90.3 218.6Q72.9 218.6 58.1 212.3Q43.4 206.1 32.4 195.0Q21.5 183.9 15.4 168.8Q9.4 153.7 9.4 136.0Q9.4 118.3 15.4 103.2Q21.5 88.1 32.5 76.8Q43.6 65.5 58.5 59.3Q73.3 53.0 90.8 53.0Q110.4 53.0 126.6 60.9Q142.9 68.8 153.1 83.2L144.3 91.9Q135.4 78.9 121.6 72.0Q107.8 65.0 90.8 65.0Q70.8 65.0 55.3 74.2Q39.9 83.4 31.1 99.5Q22.4 115.5 22.4 136.0Q22.4 156.8 31.0 172.7Q39.6 188.6 54.8 197.6Q70.0 206.5 89.9 206.5Q117.0 206.5 133.7 190.4Q150.5 174.2 152.1 145.0H87.5V133.7H165.1V135.8Q165.1 162.2 155.8 180.7Q146.5 199.2 129.6 208.9Q112.7 218.6 90.3 218.6Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeAlpha="0" />
+    <path android:name="l1" android:pathData="M195.5 216.4V50.9H207.5V216.4Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeAlpha="0" />
+    <path android:name="l2" android:pathData="M242.9 216.4V106.8H255.2V216.4Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeAlpha="0" />
+    <path android:name="l3" android:pathData="M290.6 216.4V106.8H302.6V124.9Q308.5 115.5 318.6 110.0Q328.8 104.4 341.5 104.4Q354.5 104.4 364.3 110.4Q374.0 116.4 379.5 126.8Q384.9 137.2 384.9 149.9V216.4H373.1V151.4Q373.1 135.3 363.7 125.4Q354.2 115.5 338.7 115.5Q322.9 115.5 312.7 125.5Q302.6 135.6 302.6 151.4V216.4Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeAlpha="0" />
+    <path android:name="l4" android:pathData="M435.4 216.4V117.4H407.1V106.8H435.4V60.3H447.4V106.8H475.7V117.4H447.4V216.4Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeAlpha="0" />
+    <group android:name="star" android:pivotX="249.0" android:pivotY="74.6">
+        <path android:name="glow" android:pathData="M183.9,74.6 a65.2,65.2 0 1,0 130.3,0 a65.2,65.2 0 1,0 -130.3,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="249.0" android:centerY="74.6" android:gradientRadius="65.2"
+                    android:startColor="#6E78A0FF" android:endColor="#0078A0FF" />
+            </aapt:attr>
+        </path>
+        <path android:name="sparkle" android:fillColor="#FFFFFFFF" android:pathData="M249.0,36.3 L253.1,70.5 L272.8,74.6 L253.1,78.6 L249.0,112.9 L245.0,78.6 L225.3,74.6 L245.0,70.5 Z" />
+    </group>
+</vector>

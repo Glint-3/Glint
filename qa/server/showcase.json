@@ -1,0 +1,339 @@
+{
+ "movies": [
+  {
+   "name": "Big Buck Bunny",
+   "year": "2008",
+   "tmdb": 10378,
+   "poster": "/i9jJzvoXET4D9pOkoEwncSdNNER.jpg",
+   "backdrop": "/xtdybjRRZ15mCrPOvEld305myys.jpg",
+   "category": "Open films",
+   "rating": 6.5
+  },
+  {
+   "name": "Sintel",
+   "year": "2010",
+   "tmdb": 45745,
+   "poster": "/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg",
+   "backdrop": "/msqeiEyIRpPAtrCeRGFNZQ9tkJL.jpg",
+   "category": "Open films",
+   "rating": 7.3
+  },
+  {
+   "name": "Tears of Steel",
+   "year": "2012",
+   "tmdb": 133701,
+   "poster": "/8qy3jRmaHR7f8VZh3iXCqCWfFsH.jpg",
+   "backdrop": "/fOy6SL5Zs2PFcNXwqEPIDPrLB1q.jpg",
+   "category": "Open films",
+   "rating": 5.7
+  },
+  {
+   "name": "Elephants Dream",
+   "year": "2006",
+   "tmdb": 9761,
+   "poster": "/9zROtU9TkpZQrOuEaMAp68FOWLK.jpg",
+   "backdrop": "/9bJDwuhza19HQcYA99FeslLYmUm.jpg",
+   "category": "Open films",
+   "rating": 5.8
+  },
+  {
+   "name": "Cosmos Laundromat",
+   "year": "2015",
+   "tmdb": 358332,
+   "poster": "/5ZXi0oitpEgAdoJglFTc5SZF9nt.jpg",
+   "backdrop": "/f2wABsgj2lIR2dkDEfBZX8p4Iyk.jpg",
+   "category": "Open films",
+   "rating": 6.4
+  },
+  {
+   "name": "Agent 327: Operation Barbershop",
+   "year": "2017",
+   "tmdb": 457784,
+   "poster": "/tSIMZK9XZSIb1dL3iQeTESEZvHw.jpg",
+   "backdrop": "/aupI9kV5CawUp02XWnI2l7Ym9SH.jpg",
+   "category": "Open films",
+   "rating": 6.9
+  },
+  {
+   "name": "Coffee Run",
+   "year": "2020",
+   "tmdb": 717986,
+   "poster": "/tFaE5KZOzTTTaNAEDD8CY1ZBjei.jpg",
+   "backdrop": "/pUHJzzq6fUowt8NrfDL5JAfjbqR.jpg",
+   "category": "Open films",
+   "rating": 7.6
+  },
+  {
+   "name": "Caminandes: Llamigos",
+   "year": "2016",
+   "tmdb": 406956,
+   "poster": "/753kJbZ5iS7DUomTKX9qF5Cs5NY.jpg",
+   "backdrop": "/tIX2BIhkhoFq1iwtHYzTSbHbe82.jpg",
+   "category": "Open films",
+   "rating": 6.6
+  },
+  {
+   "name": "Wing It!",
+   "year": "2023",
+   "tmdb": 1177628,
+   "poster": "/kVRGAgqUC2u75pLsXgDj14tOsRJ.jpg",
+   "backdrop": "/o2G1kW9pCcRo7NmiZhJBm5LcVpH.jpg",
+   "category": "Open films",
+   "rating": 7.0
+  },
+  {
+   "name": "Nosferatu",
+   "year": "1922",
+   "tmdb": 653,
+   "poster": "/zv7J85D8CC9qYagAEhPM63CIG6j.jpg",
+   "backdrop": "/cA9iGtvjRGJHzDBfrq48l0eyCvA.jpg",
+   "category": "Silent classics",
+   "rating": 7.6
+  },
+  {
+   "name": "The General",
+   "year": "1926",
+   "tmdb": 961,
+   "poster": "/4NmV1Wei4LxT2lpjViCAScgCZLq.jpg",
+   "backdrop": "/mzox4HbcV9W42MH2dB1QsdDVGo3.jpg",
+   "category": "Silent classics",
+   "rating": 7.9
+  },
+  {
+   "name": "Metropolis",
+   "year": "1927",
+   "tmdb": 19,
+   "poster": "/kr9wXRN23zLuWJIelahas1mtnYj.jpg",
+   "backdrop": "/eeMoFKxjjiCi6iep2GEZtSAMYIr.jpg",
+   "category": "Silent classics",
+   "rating": 8.1
+  },
+  {
+   "name": "The Kid",
+   "year": "1921",
+   "tmdb": 10098,
+   "poster": "/drgMcyTsySQBnUPGaBThCHGdlWT.jpg",
+   "backdrop": "/4H81TyAvjt7WOLXl7km34ZZQGl6.jpg",
+   "category": "Silent classics",
+   "rating": 8.1
+  },
+  {
+   "name": "The Cabinet of Dr. Caligari",
+   "year": "1920",
+   "tmdb": 234,
+   "poster": "/myK9DeIsXWGKgUTZyGXg2IfFk0W.jpg",
+   "backdrop": "/sLq72hBx8Xs2IISVsZJqgjOd31b.jpg",
+   "category": "Silent classics",
+   "rating": 7.9
+  },
+  {
+   "name": "Sherlock Jr.",
+   "year": "1924",
+   "tmdb": 992,
+   "poster": "/1G9r3rqtbFAQuyWKOZm4Y5J5s7Q.jpg",
+   "backdrop": "/tSipsYTp565LkopntX1lZNLPYHP.jpg",
+   "category": "Silent classics",
+   "rating": 8.0
+  },
+  {
+   "name": "Steamboat Bill, Jr.",
+   "year": "1928",
+   "tmdb": 25768,
+   "poster": "/zygJMsmXxeyDc1N67OCZc8xtq4I.jpg",
+   "backdrop": "/kmZjw9hbo8ErovofQvPB21HRyRf.jpg",
+   "category": "Silent classics",
+   "rating": 7.6
+  },
+  {
+   "name": "A Trip to the Moon",
+   "year": "1902",
+   "tmdb": 775,
+   "poster": "/9o0v5LLFk51nyTBHZSre6OB37n2.jpg",
+   "backdrop": "/g67r1eiQD3ERSEQFCFkSn7TeGw5.jpg",
+   "category": "Silent classics",
+   "rating": 7.9
+  },
+  {
+   "name": "Safety Last!",
+   "year": "1923",
+   "tmdb": 22596,
+   "poster": "/fEt5HWJ32ek8ibef7zSZnA00Jp0.jpg",
+   "backdrop": "/3zo6ZONR4Mth2nWFbQK9dhCWbVz.jpg",
+   "category": "Silent classics",
+   "rating": 7.7
+  },
+  {
+   "name": "The Phantom of the Opera",
+   "year": "1925",
+   "tmdb": 964,
+   "poster": "/mvaYpAYj957C2tlq3vVJPSzGJXK.jpg",
+   "backdrop": "/6FSs7jMimg1PBYdhZtPNQhtKtEc.jpg",
+   "category": "Silent classics",
+   "rating": 7.1
+  },
+  {
+   "name": "Battleship Potemkin",
+   "year": "1925",
+   "tmdb": 643,
+   "poster": "/hZmsRLsCnE9Zshf1YJONUpCOhds.jpg",
+   "backdrop": "/3RH61Z7BP3f215936PJBEG2qQrT.jpg",
+   "category": "Silent classics",
+   "rating": 7.6
+  },
+  {
+   "name": "Night of the Living Dead",
+   "year": "1968",
+   "tmdb": 10331,
+   "poster": "/cnVAhFo8S8tVQL91RKmK53ZoXUD.jpg",
+   "backdrop": "/5KtmBSqFtHY3I9t8lgH27Mc0bqY.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.6
+  },
+  {
+   "name": "Charade",
+   "year": "1963",
+   "tmdb": 4808,
+   "poster": "/qqaPjC5FQidtKY65jbAKZPiOTaS.jpg",
+   "backdrop": "/1Q1yTxHjadsLMf7yy9xABUH6zaT.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.7
+  },
+  {
+   "name": "Detour",
+   "year": "1945",
+   "tmdb": 20367,
+   "poster": "/gJb9HRAs1V4bA0VKsWpT6mhv2RT.jpg",
+   "backdrop": "/uGOKN4VeCsf249zypWfaAzfTxAB.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.2
+  },
+  {
+   "name": "The Stranger",
+   "year": "1946",
+   "tmdb": 20246,
+   "poster": "/bzjoPScBLUWpSu10m3GbSbSwVhS.jpg",
+   "backdrop": "/osCupz9uxvUoca6aqSSkns1UnlQ.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.2
+  },
+  {
+   "name": "Scarlet Street",
+   "year": "1945",
+   "tmdb": 17058,
+   "poster": "/eGEDor1BWSQGaLtOntPHUSqNzRC.jpg",
+   "backdrop": "/g0phljbAcccz7bkSZpFEPVLuIRP.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.6
+  },
+  {
+   "name": "Carnival of Souls",
+   "year": "1962",
+   "tmdb": 16093,
+   "poster": "/9ddPGH7kMe81xznwIKCt17VFUPi.jpg",
+   "backdrop": "/esIoQw7VaykfHsw6fx2VltZ1R7U.jpg",
+   "category": "Classic thrillers",
+   "rating": 7.0
+  },
+  {
+   "name": "House on Haunted Hill",
+   "year": "1959",
+   "tmdb": 15856,
+   "poster": "/g5kdFt3piV3w1pG65W9sSToJ7HB.jpg",
+   "backdrop": "/nxE4O2EFIOfanWkdaCWiBRfwjrn.jpg",
+   "category": "Classic thrillers",
+   "rating": 6.7
+  },
+  {
+   "name": "His Girl Friday",
+   "year": "1940",
+   "tmdb": 3085,
+   "poster": "/lu86Y9zTPH3neCiUzLzHCEFHf7f.jpg",
+   "backdrop": "/ihoQaiMFAz4YCTAaSIsQjRknsNH.jpg",
+   "category": "Classic comedies",
+   "rating": 7.4
+  },
+  {
+   "name": "The Little Shop of Horrors",
+   "year": "1960",
+   "tmdb": 24452,
+   "poster": "/s9MrumN9oCfv1rFoEvMLwucWD7V.jpg",
+   "backdrop": "/bx0f67nb4VFXAZuIRlz5bG9DTT4.jpg",
+   "category": "Classic comedies",
+   "rating": 6.2
+  },
+  {
+   "name": "My Man Godfrey",
+   "year": "1936",
+   "tmdb": 13562,
+   "poster": "/wtfOW7fIxBZWY78rvUoPpWhMSiR.jpg",
+   "backdrop": "/96cNUk1Uj8fQcmbOTnpBauUdqzC.jpg",
+   "category": "Classic comedies",
+   "rating": 7.6
+  },
+  {
+   "name": "McLintock!",
+   "year": "1963",
+   "tmdb": 15263,
+   "poster": "/qRVKTwagLaJfqODKnCSlHofqMsU.jpg",
+   "backdrop": "/cPAabDXqphKbEa8uCNb4uqATGwP.jpg",
+   "category": "Classic comedies",
+   "rating": 6.6
+  },
+  {
+   "name": "Africa Screams",
+   "year": "1949",
+   "tmdb": 20278,
+   "poster": "/kwG0Zvu99fFerIJv0qnqHXZ5MWt.jpg",
+   "backdrop": "/m07cPVJ2AtpftYIqXVC1GYW3w6E.jpg",
+   "category": "Classic comedies",
+   "rating": 5.7
+  }
+ ],
+ "series": [
+  {
+   "name": "Pioneer One",
+   "year": "2010",
+   "tmdb": 33050,
+   "poster": "/p53wbsukyhJ8TieisoeU1zZr9iA.jpg",
+   "backdrop": "/aMUc1h3nXYZnou7P9HRdJgW2zw2.jpg",
+   "category": "Open series",
+   "rating": 6.2
+  },
+  {
+   "name": "Sherlock Holmes",
+   "year": "1954",
+   "tmdb": 6560,
+   "poster": "/eroaHmsBZXTsL64oo72Yi3eJaiz.jpg",
+   "backdrop": "/AhlihKYnLZmNZiIItB4RBZoJHP8.jpg",
+   "category": "Classic series",
+   "rating": 7.2
+  },
+  {
+   "name": "Flash Gordon",
+   "year": "1954",
+   "tmdb": 15116,
+   "poster": "/nVvlGQP8JW05oOvDj8R6V8HeaHL.jpg",
+   "backdrop": "/zDzdKUq7mi33Rxcs3hOIH3qd2jA.jpg",
+   "category": "Classic series",
+   "rating": 5.9
+  },
+  {
+   "name": "Dragnet",
+   "year": "1951",
+   "tmdb": 3716,
+   "poster": "/oxoWxE4Rh5qJny5H32EJN4ZblyC.jpg",
+   "backdrop": "/rUFm6z6YIJShFg4d23PPh6D2mut.jpg",
+   "category": "Classic series",
+   "rating": 6.6
+  },
+  {
+   "name": "One Step Beyond",
+   "year": "1959",
+   "tmdb": 10377,
+   "poster": "/c0IHtUsTGy2XbAEPuPScwqDdcEB.jpg",
+   "backdrop": "/rYWPWFUF3N8zIEzyH2git8hbXWy.jpg",
+   "category": "Classic series",
+   "rating": 5.8
+  }
+ ]
+}

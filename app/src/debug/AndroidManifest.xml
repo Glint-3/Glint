@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (never in what a TV installs): the design gallery, opened from the computer
+     with: adb shell am start -n <app id>/com.osama.xtreamtv.GlintGalleryActivity -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".GlintGalleryActivity"
+            android:exported="true"
+            android:screenOrientation="landscape" />
+        <!-- StrictMode and LeakCanary (DebugChecks); the walks ask for the leaks by broadcast. -->
+        <provider
+            android:name=".DebugChecks"
+            android:authorities="${applicationId}.debugchecks"
+            android:exported="false" />
+        <receiver
+            android:name=".DebugChecks$Ask"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="glint.test.LEAKS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

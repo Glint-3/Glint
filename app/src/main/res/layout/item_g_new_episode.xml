@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New episodes of your series (Home and the Series page, owner 23 Nov: the same card on both):
+     the series' poster, its logo or name, the episode, how fresh, how many. OK plays the episode.
+     It grows with the text size (the size rule): no fixed height. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="300dp"
+    android:layout_height="wrap_content"
+    android:layout_marginLeft="2dp"
+    android:layout_marginTop="10dp"
+    android:layout_marginRight="14dp"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_g_new_episode"
+    android:clickable="true"
+    android:focusable="true"
+    android:minHeight="140dp">
+
+    <ImageView
+        android:id="@+id/image"
+        android:layout_width="86dp"
+        android:layout_height="130dp"
+        android:layout_marginLeft="5dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="5dp"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="104dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="10dp"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/logo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:adjustViewBounds="true"
+            android:maxWidth="170dp"
+            android:maxHeight="30dp"
+            android:scaleType="fitStart"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/glint_sans_medium"
+            android:maxLines="1"
+            android:textColor="#FFF2F4F8"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="@font/glint_sans_regular"
+            android:maxLines="1"
+            android:textColor="#FFD6DAE4"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/fresh"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="@font/glint_sans_regular"
+            android:maxLines="1"
+            android:textColor="#FFA0A6B2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/glint_sans_regular"
+            android:maxLines="1"
+            android:textColor="#FFA0A6B2"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

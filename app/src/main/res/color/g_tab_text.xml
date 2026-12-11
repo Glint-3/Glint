@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top-bar tabs: dark on the white highlight, white for the current screen, soft grey otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/appButtonFocusText" android:state_focused="true" />
+    <item android:color="?attr/appOnAccent" android:state_activated="true" />
+    <item android:color="?attr/appTileCount" />
+</selector>

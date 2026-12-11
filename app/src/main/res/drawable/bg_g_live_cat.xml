@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV: a category line. White under the highlight; the category shown has a Royal mark on its left. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape><solid android:color="#FFFFFFFF" /><corners android:radius="12dp" /></shape></item>
+    <item android:state_activated="true">
+        <layer-list>
+            <item android:gravity="left|center_vertical" android:width="3dp" android:height="20dp" android:left="2dp">
+                <shape><solid android:color="?attr/appAccent" /><corners android:radius="2dp" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

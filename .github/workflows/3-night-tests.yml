@@ -1,0 +1,148 @@
+name: 3 Night Tests
+
+# The long tests, once a night, on pretend Android TVs, against a made-up playlist (20,500 films and
+# 7,200 series, none of them real: qa/server/big_playlist.py). One pretend TV at a time:
+#   Screens    Home, Movies and Series walked with the remote keys, then the data check
+#   Speed      start time, smoothness frame by frame, memory (red on memory over the limit)
+#   Long Run   hours of use, last in the night: memory, speed and storage at the end against the start
+#   Small TV   the Screens walk again on a TV with 1.5 GB of memory, as many family TVs have
+# Every run is red on a failed check, a crash, a freeze (not responding) or the TV closing the app.
+# They run only if the Test branch changed in the last day, or when started by hand. Results are on
+# the run's Summary page; pictures and videos are kept with the run for a week. Nothing is written
+# to the repository. GUIDE.md explains every workflow.
+on:
+  schedule:
+    - cron: '0 23 * * *'   # 02:00 in Riyadh
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: 'Which tests'
+        type: choice
+        options: [All, Screens, Speed, Small TV, Long Run]
+        default: All
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  changed:
+    name: Anything New Today
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: Test
+      - id: look
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $((now - last)) -lt 90000 ]; then echo "run=yes" >> "$GITHUB_OUTPUT"
+          else echo "run=no" >> "$GITHUB_OUTPUT"; echo "Nothing changed on Test in the last day: no tests tonight." >> "$GITHUB_STEP_SUMMARY"; fi
+
+  tests:
+    name: ${{ matrix.name }}
+    needs: changed
+    if: needs.changed.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { name: Screens, mode: screens, ram: 4096M, pick: Screens, minutes: 90 }
+          - { name: Speed, mode: perf, ram: 4096M, pick: Speed, minutes: 90 }
+          - { name: Small TV, mode: screens, ram: 1536M, pick: Small TV, minutes: 90 }
+          - { name: Long Run, mode: long, ram: 2048M, pick: Long Run, minutes: 240 }
+    steps:
+      - name: Wanted Tonight
+        id: want
+        run: |
+          pick="${{ inputs.tests }}"
+          if [ -z "$pick" ] || [ "$pick" = "All" ] || [ "$pick" = "${{ matrix.pick }}" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v7
+        if: steps.want.outputs.go == 'yes'
+        with:
+          ref: Test
+
+      - uses: actions/setup-java@v6
+        if: steps.want.outputs.go == 'yes'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        if: steps.want.outputs.go == 'yes'
+
+      - name: Build The Test App
+        if: steps.want.outputs.go == 'yes'
+        run: |
+          chmod +x gradlew
+          env -u GITHUB_RUN_NUMBER ./gradlew assembleDebug -PglintTest=999999 -PbuildNumber=999999 --stacktrace
+
+      - name: Start The Made-Up Playlist Server
+        if: steps.want.outputs.go == 'yes'
+        run: |
+          bash qa/server/make_live_ts.sh
+          nohup python3 qa/server/fake_xtream.py > qa-server.log 2>&1 &
+          sleep 2
+          curl -sf http://127.0.0.1:8080/__health
+
+      - name: Enable KVM
+        if: steps.want.outputs.go == 'yes'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run On A Pretend TV
+        if: steps.want.outputs.go == 'yes'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: ${{ matrix.ram }}
+          disk-size: 8G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          disable-animations: false
+          script: bash qa/glint-on-emulator.sh ${{ matrix.mode }}
+
+      - name: Make The Pictures Small
+        if: always() && steps.want.outputs.go == 'yes'
+        run: |
+          mkdir -p pictures
+          cp qa-out/*.txt qa-out/*.md qa-out/*.json pictures/ 2>/dev/null || true
+          for f in qa-out/*.png; do
+            [ -e "$f" ] || continue
+            b=$(basename "$f" .png)
+            if command -v convert >/dev/null 2>&1; then convert "$f" -resize 1280x -quality 82 "pictures/$b.jpg"; else cp "$f" pictures/; fi
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.want.outputs.go == 'yes'
+        with:
+          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick == 'Long Run' && 'Long-Run' || matrix.pick }}-Pictures
+          path: pictures
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.want.outputs.go == 'yes'
+        with:
+          name: ${{ matrix.pick == 'Small TV' && 'Small-TV' || matrix.pick == 'Long Run' && 'Long-Run' || matrix.pick }}-Everything
+          path: |
+            qa-out
+            qa-server.log
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dot on a newly added title's poster (DESIGN.md, Poster marks). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFF2F4F8" />
+    <stroke android:width="1.5dp" android:color="#8007080B" />
+</shape>

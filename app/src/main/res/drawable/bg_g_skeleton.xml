@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A still loading shape (Performance: Light, where the shimmer is off). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#14FFFFFF" />
+    <corners android:radius="@dimen/g_corner_card" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The channel number on its logo (Live TV line): a small dark tag, readable on any logo. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#CC0B0D12" />
+    <corners android:topRightRadius="5dp" android:bottomLeftRadius="8dp" />
+</shape>

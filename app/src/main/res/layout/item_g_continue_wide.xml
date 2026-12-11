@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Continue watching (premium pass pp4, approved 28 Nov): one wide card, the same on Home, Movies and Series
+     (ContinueCard binds it). The title's wide picture, else its poster softly behind and the poster on the right;
+     its name, the episode and time left, the progress line in the accent colour; "Up next" for the next episode. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="200dp"
+    android:layout_height="120dp"
+    android:layout_marginLeft="2dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginRight="8dp"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_g_poster"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="4dp">
+
+    <FrameLayout
+        android:id="@+id/wide_frame"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_g_tile">
+
+        <ImageView
+            android:id="@+id/wide_art"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/image"
+            android:layout_width="44dp"
+            android:layout_height="66dp"
+            android:layout_gravity="top|right"
+            android:layout_margin="8dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_g_continue_shade" />
+
+        <TextView
+            android:id="@+id/wide_badge"
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|left"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_g_continue_badge"
+            android:paddingLeft="8dp"
+            android:paddingTop="2dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="2dp"
+            android:text="Up next"
+            android:textColor="?attr/appOnAccent"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:id="@+id/title"
+                style="@style/GText.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="#FFF2F4F8" />
+
+            <TextView
+                android:id="@+id/subtitle"
+                style="@style/GText.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:singleLine="true"
+                android:textColor="#CCF2F4F8" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/watch_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_gravity="bottom"
+            android:max="1000"
+            android:progressDrawable="@drawable/progress_g"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

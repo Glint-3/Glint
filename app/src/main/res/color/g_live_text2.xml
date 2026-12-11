@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV line's second words (time, count, quality): dark grey on the highlight, else quiet grey. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#FF4A505C" />
+    <item android:color="#FF9AA3B5" />
+</selector>

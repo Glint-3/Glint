@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The player's buttons over the video: Glint's frosted pill and its round symbol button. -->
+    <style name="GVideoPill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/g_pill_height</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">20dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_g_pill_video</item>
+        <item name="android:textColor">@color/g_pill_text_video</item>
+        <item name="android:textSize">@dimen/g_text_body</item>
+        <item name="android:fontFamily">@font/glint_sans_regular</item>
+        <item name="fontFamily">@font/glint_sans_regular</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <style name="GVideoCircle">
+        <item name="android:layout_width">@dimen/g_pill_height</item>
+        <item name="android:layout_height">@dimen/g_pill_height</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/bg_g_pill_video</item>
+        <item name="tint">@color/g_pill_text_video</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+</resources>

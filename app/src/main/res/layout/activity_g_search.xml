@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search (Glint 3.0, approved 27 Nov, .uitest/mockups/search): the top bar, the frosted search bar the width of
+     the page with Speak inside, then what the page holds before typing or the results (SearchActivity fills it). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/search_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="560dp"
+        android:background="@drawable/bg_g_live_glow"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_g_top_bar" />
+
+        <!-- Pinned under the top bar (owner, 27 Nov: the bar was cut half under the top bar when the results
+             scrolled): the bar and the filter pills stay; only what is under them scrolls. -->
+        <LinearLayout
+            android:id="@+id/search_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingTop="16dp"
+            android:paddingRight="@dimen/g_edge">
+
+            <!-- The bar: the field fills it; Speak and Type on phone sit inside its right end. -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <EditText
+                    android:id="@+id/search_query"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_g_search_bar"
+                    android:drawableStart="@drawable/ic_g_search"
+                    android:drawablePadding="14dp"
+                    android:drawableTint="?attr/appTextSecondary"
+                    android:fontFamily="@font/glint_sans_regular"
+                    android:hint="Movies, series, channels, programmes, people"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:inputType="text"
+                    android:minHeight="58dp"
+                    android:paddingStart="24dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="300dp"
+                    android:paddingBottom="12dp"
+                    android:singleLine="true"
+                    android:textColor="?attr/appText"
+                    android:textColorHint="?attr/appTextSecondary"
+                    android:textCursorDrawable="@drawable/g_cursor"
+                    android:textSize="20sp" />
+
+                <LinearLayout
+                    android:id="@+id/search_bar_end"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/voice_bars"
+                        android:layout_width="wrap_content"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="10dp"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+                        <View android:layout_width="3dp" android:layout_height="4dp" android:layout_marginEnd="3dp" android:background="#FFF2F4F8" />
+                        <View android:layout_width="3dp" android:layout_height="4dp" android:layout_marginEnd="3dp" android:background="#FFF2F4F8" />
+                        <View android:layout_width="3dp" android:layout_height="4dp" android:layout_marginEnd="3dp" android:background="#FFF2F4F8" />
+                        <View android:layout_width="3dp" android:layout_height="4dp" android:layout_marginEnd="3dp" android:background="#FFF2F4F8" />
+                        <View android:layout_width="3dp" android:layout_height="4dp" android:background="#FFF2F4F8" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/search_filters"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <com.osama.xtreamtv.FocusScrollView
+            android:id="@+id/search_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fadingEdgeLength="56dp"
+            android:fillViewport="true"
+            android:requiresFadingEdge="vertical"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/search_column"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="@dimen/g_edge"
+                android:paddingTop="4dp"
+                android:paddingRight="@dimen/g_edge"
+                android:paddingBottom="48dp">
+
+                <!-- Filled by SearchActivity: the filters, then before typing or the results. -->
+                <LinearLayout
+                    android:id="@+id/search_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.osama.xtreamtv.FocusScrollView>
+    </LinearLayout>
+</FrameLayout>

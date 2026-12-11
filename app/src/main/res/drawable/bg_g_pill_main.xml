@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one main button of a screen: Royal. Highlighted, it keeps its colour and gains a white ring. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><solid android:color="?attr/appAccent" /><stroke android:width="2dp" android:color="#FFFFFFFF" /><corners android:radius="999dp" /></shape>
+    </item>
+    <item>
+        <shape><solid android:color="?attr/appAccent" /><corners android:radius="999dp" /></shape>
+    </item>
+</selector>

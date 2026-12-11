@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Back from a video brought back from the mini player: return to the app's own screens. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <!-- In-app updates: hand the downloaded APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Ratings fill under the screensaver: a small service with a notice keeps the app alive (FillService). -->
+    <!-- Filling with the screen off: the processor and Wi-Fi stay awake while it works (2026-11-13). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The family library's daily update job is kept across restarts (owner + main, 27 Nov). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Continue watching on the TV home screen ("Play next" row). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
+    <!-- Voice search inside the app (asked the first time the mic is pressed). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Voice search: see whether the TV has speech recognition (Android 11+ package visibility). -->
+    <queries>
+        <!-- Settings > Player > Play movies and series in: VLC, MX Player, Just Player. -->
+        <package android:name="org.videolan.vlc" />
+        <package android:name="com.mxtech.videoplayer.ad" />
+        <package android:name="com.mxtech.videoplayer.pro" />
+        <package android:name="com.brouken.player" />
+        <!-- Moving to 3.0 (fd15): Glint asks the Glint test app on the same TV for its library (LibraryShare). -->
+        <package android:name="com.osama.xtreamtv.glinttest" />
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Picture check: the TV's own settings pages, offered only where the TV has them. -->
+        <intent>
+            <action android:name="android.settings.DISPLAY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SOUND_SETTINGS" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".XtreamApp"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="${appLabel}"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".PlaylistsActivity"
+            android:banner="@drawable/banner"
+            android:theme="@style/AppTheme.Start"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".LoginActivity"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing|stateAlwaysHidden" />
+        <activity android:name=".HomeActivity" android:screenOrientation="landscape" />
+        <activity android:name=".CatalogActivity" android:screenOrientation="landscape" />
+        <activity android:name=".LiveActivity" android:screenOrientation="landscape" />
+        <activity android:name=".HomeRowsActivity" android:screenOrientation="landscape" />
+        <activity android:name=".QuickMenuRowsActivity" android:screenOrientation="landscape" />
+        <!-- Settings > TV guide: the guide addresses (owner approved the picture, 27 Nov). -->
+        <activity android:name=".GuideSettingsActivity" android:screenOrientation="landscape" />
+        <activity android:name=".TitleActivity" android:screenOrientation="landscape" />
+        <activity android:name=".MissingTitleActivity" android:screenOrientation="landscape" />
+        <activity android:name=".GlintPersonActivity" android:screenOrientation="landscape" />
+        <activity android:name=".GlintLibraryActivity" android:screenOrientation="landscape" android:exported="${libraryExported}" />
+        <activity android:name=".GlintNewPlaylistActivity" android:screenOrientation="landscape" android:exported="false" />
+        <activity android:name=".GlintKeysActivity" android:screenOrientation="landscape" android:exported="false" />
+        <activity android:name=".GuideActivity" android:screenOrientation="landscape" />
+        <activity android:name=".SettingsActivity" android:screenOrientation="landscape" />
+        <activity
+            android:name=".PictureCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:screenOrientation="landscape" />
+        <activity
+            android:name=".SearchActivity"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing|stateVisible" />
+        <activity
+            android:name=".PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/AppTheme.Player" />
+        <!-- The family library's daily update while the TV sleeps (LibraryUpdate; owner + main, 27 Nov). -->
+        <service android:name=".LibraryUpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <service
+            android:name=".FillService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <!-- Moving to 3.0 (fd15): the library handed to Glint on the same TV; only apps signed with this app's key (checked on each request). -->
+        <provider
+            android:name=".LibraryShare"
+            android:authorities="${applicationId}.libraryshare"
+            android:exported="true" />
+    </application>
+</manifest>

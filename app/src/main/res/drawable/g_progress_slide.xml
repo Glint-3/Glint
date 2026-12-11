@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A progress line for a step that can't measure itself ("Pictures and scores for Home"): a short
+     Royal piece slides along the faint track. An animated vector, so it moves on the TV's drawing
+     thread and stays smooth while the app is busy building Home (drawn by the app itself, it
+     stuttered: owner, 2026-11-15). Stretched to the line's own size. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="100dp" android:height="2dp"
+            android:viewportWidth="100" android:viewportHeight="2">
+            <path android:fillColor="#1FFFFFFF" android:pathData="M0,0 h100 v2 h-100 Z" />
+            <clip-path android:pathData="M0,0 h100 v2 h-100 Z" />
+            <group android:name="piece" android:translateX="-22">
+                <path android:fillColor="#FF2F5BD8" android:pathData="M0,0 h22 v2 h-22 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="piece">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="translateX" android:valueFrom="-22" android:valueTo="100" android:valueType="floatType"
+                android:duration="1400" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home (Glint 3.0): the picture of the highlighted title fills the top and fades into the page;
+     a bar of pills, the hero (what the highlight is on, with its buttons), then the rows. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/home_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/appBackground">
+
+    <com.osama.xtreamtv.HeroArtView
+        android:id="@+id/hero_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <!-- A muted trailer preview plays here, over the picture and under the shade. -->
+    <com.osama.xtreamtv.TrailerView
+        android:id="@+id/hero_trailer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/hero_shade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_g_hero_shade"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/view_g_top_bar" />
+
+        <TextView
+            android:id="@+id/expiry_warning"
+            style="@style/GText.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="@dimen/g_edge"
+            android:layout_marginTop="6dp"
+            android:textColor="?attr/appGold"
+            android:visibility="gone" />
+
+        <!-- Hero: what the highlight is on. One fixed, generous height (owner, 2026-11-14): its
+             words at the top, the picture showing in the rest; below it one row and the top of
+             the next. It never grows, shrinks or jumps. -->
+        <LinearLayout
+            android:id="@+id/hero"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/g_home_hero"
+            android:orientation="vertical"
+            android:paddingLeft="@dimen/g_edge"
+            android:paddingTop="10dp"
+            android:paddingRight="@dimen/g_edge"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/hero_reason"
+                style="@style/GText.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="18dp"
+                android:singleLine="true" />
+
+            <FrameLayout
+                android:id="@+id/hero_name"
+                android:layout_width="520dp"
+                android:layout_height="64dp"
+                android:layout_marginTop="2dp">
+
+                <ImageView
+                    android:id="@+id/hero_logo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="left|center_vertical"
+                    android:adjustViewBounds="true"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitStart"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/hero_title_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="bottom"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/hero_title_small"
+                        style="@style/GText.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:singleLine="true"
+                        android:textAllCaps="true"
+                        android:textColor="?attr/appTileCount"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/hero_title"
+                        style="@style/GText.Display"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="none"
+                        android:lineSpacingMultiplier="0.95"
+                        android:maxLines="1" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/hero_chips"
+                android:layout_width="620dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="26dp" />
+
+            <TextView
+                android:id="@+id/hero_story"
+                style="@style/GText.Body"
+                android:layout_width="520dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.15"
+                android:maxLines="2"
+                android:textColor="?attr/appTileCount"
+                android:textSize="14sp" />
+
+            <!-- A title being watched (premium pass pp6, approved 28 Nov; the same on Home, Movies and Series):
+                 "S3 · E6 · 23 min left · ends at 22:03" and its progress in the accent colour. -->
+            <LinearLayout
+                android:id="@+id/hero_resume"
+                android:layout_width="260dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/hero_resume_text"
+                    style="@style/GText.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:textColor="?attr/appTileCount" />
+                <ProgressBar
+                    android:id="@+id/hero_resume_bar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="7dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/progress_g" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/hero_buttons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal" />
+        </LinearLayout>
+
+        <!-- Rows -->
+        <com.osama.xtreamtv.FocusScrollView
+            android:id="@+id/home_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/home_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingLeft="@dimen/g_edge"
+                android:paddingRight="0dp"
+                android:paddingBottom="@dimen/g_s6">
+
+            <TextView
+                android:id="@+id/row_continue_title"
+                style="@style/GRowTitle"
+                android:text="Continue watching" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_continue"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_new_title"
+                style="@style/GRowTitle"
+                android:text="New episodes of your series" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_new"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_favorites_title"
+                style="@style/GRowTitle"
+                android:text="My list" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_favorites"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_top_rated_title"
+                style="@style/GRowTitle"
+                android:text="Top rated movies" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_top_rated"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_top_series_title"
+                style="@style/GRowTitle"
+                android:text="Top rated series" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_top_series"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_channels_title"
+                style="@style/GRowTitle"
+                android:text="Favourite channels" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_channels"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_recent_title"
+                style="@style/GRowTitle"
+                android:text="Recently added movies" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_recent"
+                style="@style/GRow" />
+
+            <TextView
+                android:id="@+id/row_recent_series_title"
+                style="@style/GRowTitle"
+                android:text="Recently added series" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/row_recent_series"
+                style="@style/GRow" />
+
+                <!-- Kept for the code that fills them; shown in the quick menu instead. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <TextView android:id="@+id/expiry_chip" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/account" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/refresh_lists" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/check_updates" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/logout" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/version" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/playlist_name" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tile_live_count" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tile_movies_count" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tile_series_count" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.osama.xtreamtv.FocusScrollView>
+    </LinearLayout>
+</FrameLayout>

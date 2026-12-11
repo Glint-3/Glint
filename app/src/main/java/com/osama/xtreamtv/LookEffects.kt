@@ -1,0 +1,266 @@
+package com.osama.xtreamtv
+
+import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import coil.load
+
+/** Settings > Look: background style, text size, and the small visual effects around the app. */
+object Look {
+
+    val BACKGROUND_NAMES = listOf("Glow", "Pure black (OLED)", "Ocean", "Sunset")
+    private val BACKGROUND_STYLES = intArrayOf(R.style.Bg_Glow, R.style.Bg_Black, R.style.Bg_Ocean, R.style.Bg_Sunset)
+
+    /**
+     * One size on every TV (owner, 3 Dec 2026): Normal text, and this many dp across the screen. A size
+     * saved by an older version and the TV's own text size change nothing.
+     */
+    const val WIDTH_DP = 1200
+    const val FONT_SCALE = 1f
+
+    /** The density that puts [WIDTH_DP] across a screen [longSide] pixels wide. */
+    fun densityFor(longSide: Int): Int = longSide * 160 / WIDTH_DP
+
+    /** In onCreate before setContentView (with the theme colour). */
+    fun applyBackground(activity: Activity) {
+        val prefs = Prefs(activity)
+        FocusFx.install(activity)
+        // A palette or theme brings its own background.
+        if (prefs.paletteIndex == 0 && prefs.themeIndex == 0) {
+            val index = prefs.backgroundStyle.coerceIn(0, BACKGROUND_STYLES.size - 1)
+            activity.theme.applyStyle(BACKGROUND_STYLES[index], true)
+        }
+        // Once the screen has its size (after setContentView and the first layout).
+        val decor = activity.window.decorView
+        decor.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            private var titlesDone = false
+            override fun onGlobalLayout() {
+                if (!titlesDone) titlesDone = styleTitles(activity)
+                if (flattenBackground(activity)) decor.viewTreeObserver.removeOnGlobalLayoutListener(this)
+            }
+        })
+    }
+
+    /**
+     * Screen titles (tagged "screen_title") in the theme's title style: Glass slightly
+     * tight medium. True once done.
+     */
+    private fun styleTitles(activity: Activity): Boolean {
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return false
+        if (content.childCount == 0) return false
+        val theme = Prefs(activity).themeIndex
+        if (theme == 0) return true
+        fun walk(v: View) {
+            if (v.tag == "screen_title" && v is android.widget.TextView) {
+                when (theme) {
+                    Appearance.THEME_GLASS -> { v.letterSpacing = -0.02f; v.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+                }
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(content)
+        return true
+    }
+
+    /** The screen background painted once, shared by every screen (same style, colour and size). */
+    private var flatKey: String? = null
+    private var flatBitmap: android.graphics.Bitmap? = null
+
+    /**
+     * The glow backgrounds are three full-screen layers (a fill and two soft gradients) on top of
+     * the window's own fill, all repainted on every frame while a list scrolls: too much for TV
+     * graphics chips. Paint them once into a picture and drop the hidden window fill.
+     */
+    /** True when done (or nothing to do); false to try again after the next layout. */
+    private fun flattenBackground(activity: Activity): Boolean {
+        if (activity.isFinishing) return true
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return false
+        val holder = if (content.background != null) content else content.getChildAt(0) ?: return false
+        val bg = holder.background ?: return true
+        val w = holder.width
+        val h = holder.height
+        if (w <= 0 || h <= 0) return false
+        // Full-screen screens only (not a pop-up window), and only the drawn glow kinds.
+        if (w < activity.resources.displayMetrics.widthPixels / 2) return true
+        if (bg is android.graphics.drawable.ColorDrawable || bg is android.graphics.drawable.BitmapDrawable) {
+            if (bg is android.graphics.drawable.ColorDrawable && bg.alpha == 255) activity.window.setBackgroundDrawable(null)
+            return true
+        }
+        val prefs = Prefs(activity)
+        val key = "${prefs.look}/${prefs.glintAccent}/${prefs.themeIndex}/${prefs.paletteIndex}/${prefs.backgroundStyle}/${prefs.accentIndex}/${prefs.glassScene}/${prefs.glassStyle}/${prefs.movingBackground}/${w}x$h"
+        val bitmap = flatBitmap.takeIf { flatKey == key } ?: try {
+            // Painted at half the size and stretched by the screen: soft glows look the same, the
+            // painting (on the screen's thread, without the graphics chip) is a quarter of the work.
+            // At full size it held Home 1.3 to 3.4 s on the TV (4 Dec); the picture is 2 MB, not 8.
+            android.graphics.Bitmap.createBitmap((w + 1) / 2, (h + 1) / 2, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                bg.setBounds(0, 0, w, h)
+                val canvas = Canvas(b)
+                canvas.scale(0.5f, 0.5f)
+                bg.draw(canvas)
+                flatBitmap = b
+                flatKey = key
+            }
+        } catch (e: OutOfMemoryError) {
+            return true
+        }
+        holder.background = android.graphics.drawable.BitmapDrawable(activity.resources, bitmap).apply { setFilterBitmap(true) }
+        activity.window.setBackgroundDrawable(null)
+        return true
+    }
+
+    /** Glass: a poster behind a screen is always heavily blurred and a little less saturated. */
+    fun blurBackdrop(image: ImageView) {
+        image.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0.7f) })
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            image.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(40f, 40f, android.graphics.Shader.TileMode.CLAMP))
+        }
+    }
+
+    private var light: Boolean? = null
+
+    /**
+     * A TV short of memory (Android's low-RAM flag, or about 1 GB or less): heavier effects start off
+     * there (poster glow, sections prepared from Home); Settings can still turn the glow on.
+     */
+    fun isLightDevice(context: Context): Boolean {
+        // Settings > Look > Performance: Full or Light chosen by hand beats what the TV's memory says.
+        val mode = performance ?: Prefs(context).performance.also { performance = it }
+        if (mode == 1) return false
+        if (mode == 2) return true
+        return weakTv(context)
+    }
+
+    /** What the TV's memory says, whatever Performance is set to (Settings shows it beside Auto). */
+    fun weakTv(context: Context): Boolean = light ?: run {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        (am.isLowRamDevice || info.totalMem < 1100L * 1024 * 1024).also { light = it }
+    }
+
+    private var performance: Int? = null
+
+    /** Performance was changed in Settings: read it again. */
+    fun performanceChanged() { performance = null }
+
+    /** In attachBaseContext: Glint's one size, whatever density or text size the TV reports. */
+    fun wrap(base: Context): Context {
+        val config = Configuration(base.resources.configuration)
+        var changed = false
+        if (config.fontScale != FONT_SCALE) {
+            config.fontScale = FONT_SCALE
+            changed = true
+        }
+        val dm = base.resources.displayMetrics
+        val longSide = maxOf(dm.widthPixels, dm.heightPixels)
+        if (longSide > 0) {
+            val target = densityFor(longSide)
+            if (Math.abs(target - config.densityDpi) > config.densityDpi / 50) {
+                config.densityDpi = target
+                changed = true
+            }
+        }
+        return if (changed) base.createConfigurationContext(config) else base
+    }
+
+}
+
+/** Loading posters: a soft light band moving across instead of a flat grey box. */
+class ShimmerDrawable(private val radius: Float = 0f) : Drawable() {
+    private val base = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF }
+    private val light = LoadingLight()
+    private val rect = RectF()
+    private val again = Runnable { invalidateSelf() }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.isEmpty) return
+        rect.set(b)
+        canvas.drawRoundRect(rect, radius, radius, base)
+        val over = light.over(callback as? View) ?: return
+        canvas.drawRoundRect(rect, radius, radius, over)
+        scheduleSelf(again, SystemClock.uptimeMillis() + LoadingLight.STEP_MS)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * V1: the screen's background becomes a faded copy of the highlighted poster, changing smoothly
+ * as the highlight moves. Off in Settings > Look.
+ */
+class FocusBackdrop private constructor(private val image: ImageView, private val strength: Float = 0.42f, private val blurred: Boolean = false) {
+
+    private var shown: String? = null
+    private val pending = Runnable { load() }
+    private var next: String? = null
+
+    fun show(url: String?) {
+        if (url.isNullOrBlank() || url == shown) return
+        next = url
+        image.removeCallbacks(pending)
+        image.postDelayed(pending, 250)
+    }
+
+    private fun load() {
+        val url = next ?: return
+        shown = url
+        image.animate().cancel()
+        image.animate().alpha(0f).setDuration(GlintMotion.BACKDROP_OUT).withEndAction {
+            image.load(url) {
+                crossfade(false)
+                // Older TVs have no blur: a tiny picture scaled up gives the same softness.
+                if (blurred && android.os.Build.VERSION.SDK_INT < 31) size(32, 48)
+                listener(onSuccess = { _, _ -> image.animate().alpha(strength).setDuration(GlintMotion.BACKDROP_IN).start() })
+            }
+        }.start()
+    }
+
+    companion object {
+        /** Puts the backdrop behind the screen's content (null when turned off). */
+        fun attach(activity: Activity): FocusBackdrop? {
+            if (!Prefs(activity).backdropFollows) return null
+            val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return null
+            val root = content.getChildAt(0) ?: return null
+            // The app background moves behind the picture; the screen itself becomes see-through.
+            content.background = root.background
+            root.background = null
+            val image = ImageView(activity).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                alpha = 0f
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val shade = View(activity).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                setBackgroundResource(R.drawable.shade_details)
+            }
+            content.addView(image, 0)
+            content.addView(shade, 1)
+            if (Prefs(activity).themeIndex == Appearance.THEME_GLASS) {
+                // Subtle, top-right, faded into the scene: never a coloured blob.
+                Look.blurBackdrop(image)
+                image.layoutParams = FrameLayout.LayoutParams((activity.resources.displayMetrics.widthPixels * 0.62f).toInt(), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END)
+                return FocusBackdrop(image, 0.38f, blurred = true)
+            }
+            return FocusBackdrop(image, 0.42f)
+        }
+    }
+}
+
+/** Glass theme: WinDock's on/off switch for settings rows. */
