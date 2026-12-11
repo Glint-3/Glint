@@ -42,6 +42,13 @@ object ChoiceSource {
         if (o.lang == Versions.Lang.ORIGINAL) CopyTracks.known(context, o.item)?.audio?.singleOrNull() else null
     }
 
+    /** What a copy's file says it is heard in, where the rules believe it ([CopyChoice.sounds]); nothing where they take its name's word. */
+    fun believedAudio(context: Context, c: Versions.Copy, set: Versions.CopySet): List<String> {
+        val cc = copy(context, c, set)
+        val file = cc.fileSounds.orEmpty()
+        return if (file.isNotEmpty() && CopyChoice.sounds(cc, own(context, set)) == file) file else emptyList()
+    }
+
     /** [live]: what the player has in front of it for this copy now; it beats what was kept before. */
     fun copy(context: Context, c: Versions.Copy, set: Versions.CopySet, live: CopyTracks.Tracks? = null): CopyChoice.Copy {
         val own = own(context, set)

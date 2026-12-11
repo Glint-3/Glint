@@ -42,7 +42,7 @@ The pictures use films that are free to share: open films made by the Blender Fo
 
 ## Install On Your TV
 
-1. Get the app file: [Glint-3.0.0.apk](https://github.com/Glint-3/Glint/releases/latest) (under **Assets** on the release page).
+1. Get the app file: [Glint.apk](https://github.com/Glint-3/Glint/releases/latest/download/Glint.apk), always the newest version.
 2. Bring it to the TV: copy it to a USB stick and open it with the TV's file manager, or download it on the TV itself. The TV asks once to allow installing from that app; say yes.
 3. Open Glint and add your playlist, with the remote or from your phone. If your family has a library code, type it when Glint asks.
 

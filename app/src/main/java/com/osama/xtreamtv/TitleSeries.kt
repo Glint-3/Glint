@@ -229,15 +229,28 @@ class TitleSeries(
             tmdbAnswered.add(season)
             if (list.isEmpty()) {
                 // TMDB has nothing for this season: the provider's pictures, which waited, are drawn now.
-                if (season == shown) show(season, focusCard = false, keepSet = true)
+                if (season == shown) redrawKeepingFocus(season)
                 return@launch
             }
             tmdb[season] = list
-            if (season == shown) { val focusAt = (0 until cards.childCount).firstOrNull { cards.getChildAt(it).isFocused } ?: -1; show(season, focusCard = false, keepSet = true); if (focusAt >= 0) cards.getChildAt(focusAt)?.requestFocus() }
+            if (season == shown) redrawKeepingFocus(season)
             onMainChanged()
             then?.invoke()
         }
     }
+
+    /**
+     * The season shown is drawn again (its details just arrived) with the highlight where it was, or
+     * where it was about to land: an answer coming between two sets of five left it on Play (TV 11 Dec).
+     */
+    private fun redrawKeepingFocus(season: Int) {
+        val at = (0 until cards.childCount).firstOrNull { cards.getChildAt(it).isFocused } ?: owedFocus
+        show(season, focusCard = false, keepSet = true)
+        if (at >= 0) cards.getChildAt(at.coerceIn(0, (cards.childCount - 1).coerceAtLeast(0)))?.requestFocus()
+    }
+
+    /** The card a set just drawn still owes the highlight to (-1: none). */
+    private var owedFocus = -1
 
     private fun minutes(ep: Episode): Int {
         val parts = ep.duration?.trim()?.split(':')?.map { it.trim().toIntOrNull() ?: -1 }
@@ -529,20 +542,24 @@ class TitleSeries(
      * it reads on the lit tab and on the quiet ones.
      */
     private class Badge(private val d: Float) : android.text.style.ReplacementSpan() {
+        /** The room the line gave it: the box is drawn inside it, whatever the text measures when drawn (TV 11 Dec: its right end was cut). */
+        private var room = 0
         private fun small(p: android.graphics.Paint) = android.graphics.Paint(p).apply { textSize = p.textSize * 0.82f }
         override fun getSize(p: android.graphics.Paint, text: CharSequence, start: Int, end: Int, fm: android.graphics.Paint.FontMetricsInt?): Int =
-            (small(p).measureText(text, start, end) + 16 * d + 8 * d).toInt()
+            kotlin.math.ceil(small(p).measureText(text, start, end) + 16 * d + 8 * d + 4 * d).toInt().also { room = it }
         override fun draw(c: android.graphics.Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, p: android.graphics.Paint) {
             val s = small(p)
-            val w = s.measureText(text, start, end) + 16 * d
+            val left = x + 8 * d
+            // Never past the room it measured, less the line's own thickness.
+            val w = minOf(s.measureText(text, start, end) + 16 * d, room - 8 * d - 2 * d)
             val mid = (top + bottom) / 2f
             val h = s.textSize + 8 * d
-            val left = x + 8 * d
             val box = android.graphics.RectF(left, mid - h / 2, left + w, mid + h / 2)
             val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = p.color; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.2f * d; alpha = 200 }
             c.drawRoundRect(box, h / 2, h / 2, line)
             val fm = s.fontMetrics
-            c.drawText(text, start, end, left + 8 * d, mid - (fm.ascent + fm.descent) / 2, s)
+            s.textAlign = android.graphics.Paint.Align.CENTER
+            c.drawText(text, start, end, left + w / 2, mid - (fm.ascent + fm.descent) / 2, s)
         }
     }
 
@@ -628,7 +645,11 @@ class TitleSeries(
         val tab = tabs.findViewWithTag<View>(shown) ?: tabs.getChildAt(0)
         for (i in 0 until cards.childCount) cards.getChildAt(i).nextFocusUpId = tab?.id ?: View.NO_ID
         counter.text = counterWords(r.counter(set))
-        if (focusAt >= 0) cards.getChildAt(focusAt.coerceIn(0, cards.childCount - 1))?.let { v -> v.post { v.requestFocus() } }
+        owedFocus = -1
+        if (focusAt >= 0) cards.getChildAt(focusAt.coerceIn(0, cards.childCount - 1))?.let { v ->
+            owedFocus = focusAt
+            v.post { if (v.isAttachedToWindow) { owedFocus = -1; v.requestFocus() } }
+        }
     }
 
     private fun pictureKey(url: String) = "episode:$url"

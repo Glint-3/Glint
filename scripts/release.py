@@ -129,6 +129,9 @@ def main():
     os.makedirs(folder)
     apk = f"Glint-{version}.apk"
     shutil.copy2(built[0], os.path.join(folder, apk))
+    # The same file under a name that never changes: releases/latest/download/Glint.apk is always the newest
+    # (the address a short download code points at).
+    shutil.copy2(built[0], os.path.join(folder, "Glint.apk"))
     open(os.path.join(folder, "release-notes.md"), "w", encoding="utf-8").write(notes.stdout)
     tag, title = f"build-{build}", f"Version {version} (build {build})"
     json.dump({"tag_name": tag, "name": title, "body": notes.stdout,
@@ -138,7 +141,7 @@ def main():
     open(os.path.join(folder, "PUBLISH.txt"), "w", encoding="utf-8").write(
         f"The release on GitHub ({REPO}, Releases, Draft a new release):\n\n"
         f"  Tag:    {tag}   (new, on Main)\n  Title:  {title}\n  Text:   the lines of release-notes.md\n"
-        f"  Files:  {apk} and glint-release.json\n  Set as the latest release.\n\n"
+        f"  Files:  {apk}, Glint.apk (the same file) and glint-release.json\n  Set as the latest release.\n\n"
         "Glint's update check reads the tag and the title exactly as written here.\n")
     print(f"\nReady: release-out/{version}/  ({apk}, {os.path.getsize(os.path.join(folder, apk)) // 1024 // 1024} MB, build {build})")
     print("Not published: see PUBLISH.txt in that folder.")
