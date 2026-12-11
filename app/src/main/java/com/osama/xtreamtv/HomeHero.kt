@@ -744,6 +744,14 @@ class HomeHero(
                     story.text = oneParagraph(it)
                     showStory()
                 }
+                // No story yet (a TV without its own TMDB key holds none: the library's files carry posters,
+                // names and scores; borrowed-playlist run, 11 Dec): the family library's page for this one
+                // title, asked once the highlight has rested on it, and kept.
+                if (story.text.isNullOrBlank()) launch {
+                    kotlinx.coroutines.delay(700)
+                    val s = runCatching { TitlePageData.libraryStory(activity, item) }.getOrNull()
+                    if (shown === c && !s.isNullOrBlank() && story.text.isNullOrBlank()) { story.text = oneParagraph(s); showStory() }
+                }
                 if (found == null) { logoSettled = true; return@launch }
                 if (found.logoUrl == null) { logoSettled = true; titleBox.visibility = View.VISIBLE }
                 // Ready in memory meanwhile (prepared just now): in it comes, also after the name was shown

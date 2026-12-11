@@ -107,7 +107,10 @@ object TitlePageData {
     /** The family library's story for [item] (shown when the page had none yet), or null. Off the screen thread. */
     suspend fun libraryStory(context: Context, item: StreamItem): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val ref = refOf(item) ?: return@withContext null
-        LibraryPages.page(context.applicationContext, ref)?.let { LibraryPages.story(it, arabic(item)) }
+        val ar = arabic(item)
+        LibraryPages.page(context.applicationContext, ref)?.let { LibraryPages.story(it, ar) }
+            // Kept, so Home's hero and the next visit have it at once (as the page's extras keep theirs).
+            ?.also { story -> runCatching { Ratings.db.fillArtStory(if (ar) "$ref|ar" else ref, story.replace('|', '/').replace('\n', ' ')) }; runCatching { GlintArt.forget() } }
     }
 
     /** One season's episodes with their own pictures and names (kept a week; a running season a day). */
