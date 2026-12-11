@@ -27,7 +27,16 @@ The night tests show their state here after their first night.
 
 ## Pictures
 
-Pictures of every screen will be added with the first release. They are taken with a made-up playlist, so no real film or channel appears in them.
+![Home: a large picture of the highlighted title, with its scores and story, above rows of posters](Docs/pictures/home.jpg)
+
+| | |
+|---|---|
+| ![A title's page: story, Play, Trailer, My list](Docs/pictures/title-page.jpg) | ![Movies: rows to browse, with a best-rated ten](Docs/pictures/movies.jpg) |
+| **A page for every title** | **Movies and Series in rows** |
+| ![Search: one box for movies, series, channels and people](Docs/pictures/search.jpg) | ![Settings: one list, plain words](Docs/pictures/settings.jpg) |
+| **Search from one place** | **Settings in plain words** |
+
+The pictures use films that are free to share: open films made by the Blender Foundation (Big Buck Bunny, Sintel, Cosmos Laundromat and others, CC BY) and classics whose rights have ended (Metropolis, The Kid, The General, Nosferatu and others). No provider's playlist appears in them.
 
 ## Install On Your TV
 
@@ -39,7 +48,7 @@ Every version's notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## How This Project Is Organised
 
-Two branches only: **Main** holds the clean released app, **Test** holds the work being tested. The four workflows and where to look for what are explained in [GUIDE.md](GUIDE.md).
+Two branches only: **Main** holds the clean released app, **Test** holds the work being tested. The three workflows and where to look for what are explained in [GUIDE.md](GUIDE.md).
 
 ## Privacy And Credits
 

@@ -112,7 +112,8 @@ class AddPlaylistCards(private val a: Activity) {
         box.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(text("Taken from your provider; change it if you like", 13f, SUB, top = 6).apply { gravity = Gravity.START; setPadding(dp(6), dp(6), 0, 0) })
         box.addView(label("Avatar", 18))
-        val avs = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // A row that wraps: "More" was cut to "Mor" at the card's edge (owner, 11 Dec; size rule: short labels in full).
+        val avs = FlowRow(a)
         var chosen: String? = prefs.avatar(p.id)
         val circles = ArrayList<Pair<String?, TextView>>()
         fun mark() = circles.forEach { (k, v) -> v.isActivated = k == chosen }
@@ -148,9 +149,9 @@ class AddPlaylistCards(private val a: Activity) {
                 AvatarPicker.show(a, p.copy(name = name.text.toString().trim().ifEmpty { suggested })) { chosen = prefs.avatar(p.id); mark() }
             }
         }
-        avs.addView(more)
+        avs.addView(more, ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         mark()
-        box.addView(avs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        box.addView(avs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         var atStart = false
         val startPill = if (several) Glint.pill(a, "Open at start: Off").apply {
             setOnClickListener { atStart = !atStart; text = if (atStart) "Open at start: On" else "Open at start: Off" }

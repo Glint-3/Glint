@@ -17,6 +17,8 @@ Accounts (username = password):
   huge      10,000 channels, 50,000 movies, 5,000 series
   big       Glint tests: 20,500 movies, 7,200 series with copies, Arabic and Turkish names,
             a poster of its own for each title (big_playlist.py; Live TV as "demo")
+  showcase  the pictures on the front page: films and series that are free to share (open films made to be
+            shared, classics whose rights have ended), with their TMDB numbers (showcase.json; Live TV as "demo")
   anything else -> wrong username or password
 
 Control endpoints (used by the tests):
@@ -45,7 +47,7 @@ PORT = int(os.environ.get("PORT", "8080"))
 # Address the emulator uses to reach this machine (image URLs must point there).
 PUBLIC = os.environ.get("PUBLIC_BASE", "http://10.0.2.2:%d" % PORT)
 
-ACCOUNTS = {"demo", "second", "expiring", "expired", "banned", "slow", "broken", "tsonly", "huge", "fill", "big"}
+ACCOUNTS = {"demo", "second", "expiring", "expired", "banned", "slow", "broken", "tsonly", "huge", "fill", "big", "showcase"}
 SEG_SECONDS = 4
 SEG_COUNT = 8
 BROKEN_CHANNEL = "13"
@@ -440,6 +442,62 @@ def user_info(user):
     }
 
 
+def _showcase():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "showcase.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def showcase_cats(kind):
+    names = []
+    for t in _showcase()[kind]:
+        if t["category"] not in names:
+            names.append(t["category"])
+    base = 900 if kind == "movies" else 950
+    return [(str(base + i), n) for i, n in enumerate(names)]
+
+
+def showcase_list(kind, cid=None):
+    cat_of = {n: c for c, n in showcase_cats(kind)}
+    out = []
+    for i, t in enumerate(_showcase()[kind]):
+        c = cat_of[t["category"]]
+        if cid and cid != c:
+            continue
+        picture = "https://image.tmdb.org/t/p/w500" + t["poster"] if t["poster"] else ""
+        row = {"num": i + 1, "name": t["name"], "rating": str(t["rating"]), "rating_5based": round(t["rating"] / 2, 1),
+               "category_id": c, "category_ids": [int(c)], "tmdb": str(t["tmdb"]), "year": t["year"], "plot": "",
+               "added": str(int(time.time()) - i * 86400)}
+        if kind == "movies":
+            row.update({"stream_type": "movie", "stream_id": 9000 + i, "stream_icon": picture, "container_extension": "mp4"})
+        else:
+            row.update({"series_id": 9500 + i, "cover": picture, "releaseDate": t["year"] + "-01-01",
+                        "last_modified": row["added"], "backdrop_path": []})
+        out.append(row)
+    return out
+
+
+def showcase_vod_info(vod_id):
+    t = _showcase()["movies"][int(vod_id) - 9000]
+    return {"info": {"tmdb_id": str(t["tmdb"]), "name": t["name"], "releasedate": t["year"] + "-01-01", "rating": str(t["rating"]),
+                     "duration": "00:00:45", "plot": "", "backdrop_path": []},
+            "movie_data": {"stream_id": int(vod_id), "name": t["name"], "container_extension": "mp4"}}
+
+
+def showcase_series_info(series_id):
+    t = _showcase()["series"][int(series_id) - 9500]
+    seasons = {}
+    eid = int(series_id) * 100
+    for s in (1, 2):
+        seasons[str(s)] = []
+        for e in range(1, 7):
+            eid += 1
+            seasons[str(s)].append({"id": str(eid), "episode_num": e, "title": "Episode %d" % e, "container_extension": "mp4",
+                                    "season": s, "info": {"duration": "00:00:45"}})
+    return {"seasons": [{"season_number": int(k), "name": "Season " + k} for k in seasons],
+            "info": {"name": t["name"], "tmdb": str(t["tmdb"]), "releaseDate": t["year"] + "-01-01", "rating": str(t["rating"])},
+            "episodes": seasons}
+
+
 def cats(rows):
     return [{"category_id": cid, "category_name": name, "parent_id": 0} for cid, name in rows]
 
@@ -758,6 +816,22 @@ class Handler(BaseHTTPRequestHandler):
                 if cid and action in ("get_vod_streams", "get_series"):
                     return self.send_json([r for r in json.loads(body) if r["category_id"] == cid])
                 return self.send_bytes(body)
+
+        if user == "showcase":
+            cid = q.get("category_id")
+            if action == "get_vod_categories":
+                return self.send_json(cats(showcase_cats("movies")))
+            if action == "get_series_categories":
+                return self.send_json(cats(showcase_cats("series")))
+            if action == "get_vod_streams":
+                return self.send_json(showcase_list("movies", cid))
+            if action == "get_series":
+                return self.send_json(showcase_list("series", cid))
+            if action == "get_series_info":
+                return self.send_json(showcase_series_info(q.get("series_id") or "9500"))
+            if action == "get_vod_info":
+                return self.send_json(showcase_vod_info(q.get("vod_id") or "9000"))
+            # Live TV and the guide: the demo channels, below.
 
         cid = q.get("category_id")
         if action == "get_live_categories":
