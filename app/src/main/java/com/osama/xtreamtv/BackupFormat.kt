@@ -36,6 +36,13 @@ object BackupFormat {
     private const val APP_SECRET = "xtream-tv-player/backup/v2"
     /** Each locked piece of a v3 file holds this much. */
     const val CHUNK = 1 shl 20
+
+    /**
+     * Free room a backup with the library data needs while it is made: a scrubbed copy of the library
+     * (its full size), then its packed form beside it (about half at worst), and a margin so the TV is
+     * never filled to the last byte (11 Dec: a 260 MB library filled a TV with 300 MB free and failed).
+     */
+    fun roomForLibrary(libraryBytes: Long): Long = if (libraryBytes <= 0) 0 else libraryBytes + libraryBytes / 2 + 50L * 1_048_576
     /** No O/0 or I/1: nothing to mix up when typing the code. */
     private const val CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 

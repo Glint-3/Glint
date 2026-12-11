@@ -121,6 +121,21 @@ object BackupUi {
         }
     }
 
+    /**
+     * Before a backup that carries the library data starts: is there room to make it? When not, says so
+     * with the two numbers and what to do, and nothing is started (11 Dec: the backup used to fill the TV first).
+     */
+    private fun roomFor(a: AppCompatActivity, library: Boolean, libraryOnly: Boolean = false): Boolean {
+        if (!library) return true
+        val (need, free) = Library.backupRoom(a)
+        if (free >= need) return true
+        Diag.log("backup", "not started: needs ${need / 1_048_576} MB, ${free / 1_048_576} MB free")
+        val way = if (libraryOnly) "Free some room in the TV's storage settings, then try again."
+            else "Untick \"Include library data\" to make a small backup of your playlists, lists and settings; the library fills itself again afterwards. Or free some room in the TV's storage settings."
+        failed(a, "Not enough room on this TV", "A backup with the library data needs about ${UpdateWindows.mb(need)} free. This TV has ${UpdateWindows.mb(free)}.\n\n$way")
+        return false
+    }
+
     // ---- Backup ----
 
     /**
@@ -170,9 +185,9 @@ object BackupUi {
             c.title("Backup", R.drawable.ic_g_refresh, c.color(R.attr.appAccent))
             val now = Backup.current(a).only(ids)
             c.line(now.describe() + " (" + now.playlists.joinToString(", ") { it.name } + ")", 13f)
-            focusLater(stacked(c, "Save to this TV / USB", "A locked file you can copy to a USB stick", 14) { c.dialog.dismiss(); protect(a, phone = false) { lock, secret -> saveToFile(a, saver, library, ids, lock, secret) } })
-            stacked(c, "Send to another TV", "Straight over the home Wi-Fi, with a 6-digit code") { c.dialog.dismiss(); sendToTv(a, BACKUP) { out, digits -> Backup.write(a, out, library, ids, Backup.Lock.TRANSFER, digits) } }
-            stacked(c, "Send to my phone", "Scan a code; the phone keeps the file") { c.dialog.dismiss(); protect(a, phone = true) { lock, secret -> sendToPhone(a, library, ids, lock, secret) } }
+            focusLater(stacked(c, "Save to this TV / USB", "A locked file you can copy to a USB stick", 14) { if (!roomFor(a, library)) return@stacked; c.dialog.dismiss(); protect(a, phone = false) { lock, secret -> saveToFile(a, saver, library, ids, lock, secret) } })
+            stacked(c, "Send to another TV", "Straight over the home Wi-Fi, with a 6-digit code") { if (!roomFor(a, library)) return@stacked; c.dialog.dismiss(); sendToTv(a, BACKUP) { out, digits -> Backup.write(a, out, library, ids, Backup.Lock.TRANSFER, digits) } }
+            stacked(c, "Send to my phone", "Scan a code; the phone keeps the file") { if (!roomFor(a, library)) return@stacked; c.dialog.dismiss(); protect(a, phone = true) { lock, secret -> sendToPhone(a, library, ids, lock, secret) } }
             val tick = c.pill(c.row(c.dp(12)), "") { }
             fun show() { tick.text = Glint.symbolText(a, R.drawable.ic_g_check, "  Include library data (scores, cast, matches)", tick.textSize.toInt(), tick.currentTextColor, if (library) 255 else 60) }
             show()
@@ -261,8 +276,8 @@ object BackupUi {
     /** What travels: a backup ("b") or library data ("l"); each kind has its own address, so they never mix. */
     private class Kind(val id: String, val otherTv: String, val oldTv: String)
     private val BACKUP = Kind("b", "On the other TV: Playlists → Restore → Receive from another TV.", "On the old TV choose Backup → Send to another TV and type this code.")
-    private val LIBRARY = Kind("l", "On the other TV: Settings → Ratings → Library data → Restore → Receive from another TV.",
-        "On the old TV choose Settings → Ratings → Library data → Back up → Send to another TV, and type this code.")
+    private val LIBRARY = Kind("l", "On the other TV: Settings → Library and ratings → Restore → Receive from another TV.",
+        "On the old TV choose Settings → Library and ratings → Back up → Send to another TV, and type this code.")
 
     /** Sending TV: the code from the other TV, then [make] writes the file locked with that code, and it goes over. */
     private fun sendToTv(a: AppCompatActivity, kind: Kind, make: (File, String) -> Unit) {
@@ -536,9 +551,10 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
         DiagUi.card(a, 640) { c ->
             c.title("Back up library data", R.drawable.ic_g_download, c.color(R.attr.appAccent))
             c.line("Scores, cast and which title is which. No logins, addresses or keys.", 13f)
-            focusLater(stacked(c, "Save to this TV / USB", "A file you can copy to a USB stick", 14) { c.dialog.dismiss(); saveFile() })
-            stacked(c, "Send to another TV", "Straight over the home Wi-Fi, with a 6-digit code") { c.dialog.dismiss(); sendToTv(a, LIBRARY) { out, digits -> Backup.writeLibrary(a, out, Backup.Lock.TRANSFER, digits) } }
+            focusLater(stacked(c, "Save to this TV / USB", "A file you can copy to a USB stick", 14) { if (!roomFor(a, true, libraryOnly = true)) return@stacked; c.dialog.dismiss(); saveFile() })
+            stacked(c, "Send to another TV", "Straight over the home Wi-Fi, with a 6-digit code") { if (!roomFor(a, true, libraryOnly = true)) return@stacked; c.dialog.dismiss(); sendToTv(a, LIBRARY) { out, digits -> Backup.writeLibrary(a, out, Backup.Lock.TRANSFER, digits) } }
             stacked(c, "Send to my phone", "Scan a code; the phone keeps the file") {
+                if (!roomFor(a, true, libraryOnly = true)) return@stacked
                 c.dialog.dismiss()
                 val w = working(a, "Getting the library data ready")
                 a.lifecycleScope.launch {
@@ -551,7 +567,7 @@ s.innerHTML=t=='ok'?`${PhonePage.result(true, PhonePage.esc(nextStep))}`:`${Phon
                         "No logins, addresses or keys are in this file.") {
                         DiagUi.card(a, 560) { d ->
                             d.title("Saved on your phone", R.drawable.ic_g_download, DiagUi.GREEN)
-                            d.line("On another TV: Settings → Ratings → Library data → Restore → From my phone.", 14f, top = 8)
+                            d.line("On another TV: Settings → Library and ratings → Restore → From my phone.", 14f, top = 8)
                             focusLater(d.pill(d.row(d.dp(16)), "Done") { d.dialog.dismiss() })
                         }
                     }

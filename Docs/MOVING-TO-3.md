@@ -1,27 +1,44 @@
-# Moving to 3.0 (Foundations fd15)
+# Moving to Glint 3.0
 
-What the owner's 2.5 data becomes in 3.0, what Backup and "Send to another TV" carry, and how the
-library filled in the Glint test app gets into the released Glint. Built 2026-11-18 on branch
-`glint-moving`.
+Glint 3.0 is a **new app** (`app.glint.tv`, its own signing key), not an update of the 2.5 app or of
+the Glint test app. It installs beside them and starts empty. Nothing moves over by itself: the
+person's data is carried by a backup file, and the library comes from the family library code.
+(Corrected 11 Dec 2026. The first version of this page, 18 Nov, described 2.5 updating in place;
+that plan was dropped on 29 Nov.)
 
-## The owner's steps at the release (same TV)
+## Steps on a TV that has the old app (2.5) or Glint test
 
-1. Update Glint (the normal app) to 3.0 the usual way. Playlists, favourites, Continue watching,
-   where you stopped, watched marks, settings and the app's own library come over by themselves.
-2. In Glint: **Settings → Ratings → Library data → Restore → From Glint test on this TV**. Wait for
-   "Library data restored" (it can take a minute or two). Then close and open Glint once.
-3. That's it. Glint test can be removed later, once Glint looks right.
+1. In the old app: Settings → Playlists and backup → Back up or move to another TV. Tick the
+   playlists, choose **Save to this TV / USB** (or Send to my phone), and write the code down.
+   On a TV with little free room, untick **Include library data**: the file is then a few KB, and
+   the library is not needed (step 4). From 3.0.0 the app says so before it starts when there is
+   not enough room.
+2. Install Glint 3.0 and open it.
+3. On its first page choose **Restore a backup**, pick the file (or From my phone) and type the code.
+   Playlists and their logins, favourites, My list, Continue watching, where you stopped, watched
+   marks and settings come back.
+4. Type the **family library code** when Glint asks. Posters, names, scores and matches arrive in
+   a few minutes, with no keys. (11 Dec, a new-user run on the test TV: a playlist of 23,656 movies
+   and 7,016 series had 87% and 79% matched one minute after Home first opened; the library was
+   22 MB.)
+5. The old app can be removed once Glint looks right.
 
-Safety copy when the fill is done (before the release): in **Glint test**, Settings → Ratings →
-Library data → Back up → Save to this TV / USB. That file can be restored in Glint the same way
-("From this TV / USB") if step 2 is not possible.
+Not carried by a backup without the library data: "Wrong title" choices and matches picked by hand.
+They travel only inside the library data (a backup with "Include library data", or Settings →
+Library and ratings → Back up).
 
-Other ways still work: Library data → Back up → **Send to another TV** in one app and **Receive from
-another TV** in the other now also works on the same TV (the sending app looks on its own TV first).
+Ways that do **not** work between the old apps and Glint 3.0:
+
+- "From Glint test on this TV" (Library and ratings → Restore): only apps signed with the same key
+  may ask each other, and Glint 3.0 has its own key. The line is only shown where it can work.
+- Updating in place: the app ID is different, so Android treats Glint 3.0 as another app.
+
+Between two TVs that both run Glint 3.0, **Send to another TV** and **Receive from another TV** work
+as before (backup, and library data alone).
 
 ## What there is, and where it goes
 
-"Before" is what 2.5 (and 3.0 before this change) does; "now" is after fd15. Backup = the backup
+What a backup file carries. "Before" is what 2.5 does; "now" is Glint 3.0. Backup = the backup
 file (Playlists → Backup); Transfer = Send to another TV / to the phone (it sends the same file).
 
 | Piece of data | Where it lives | In backup before | In transfer before | Needed in 3.0 | Now |
@@ -57,7 +74,7 @@ file (Playlists → Backup); Transfer = Send to another TV / to the phone (it se
 Never in any file: the MDBList and TMDB keys, problem reports. In the library file: no playlist
 names, logins or server addresses (a playlist is a one-way fingerprint).
 
-## What changed
+## What changed in the code (18 Nov, fd15)
 
 - **`BackupFormat.kt`** (new, no Android in it, so the computer can test it): how a backup is
   locked and laid out.
@@ -107,72 +124,3 @@ written 64 KB at a time, locked 1 MB at a time.
 | 3.0 library file (.xtlib) | "This is not a library data file"; nothing changes. |
 | 3.0 TV sends to a 2.5 TV | a backup without the library is accepted; with the library, or library data alone, the 2.5 TV refuses it ("didn't accept it"). |
 | 2.5 to 3.0 | everything is accepted: 2.5 backups (with their library), 2.5 library files, 2.5 TVs sending. |
-
-## First start of 3.0 over 2.5 (same app, an update)
-
-In order:
-
-1. App start (`XtreamApp`): `WorkKeys.init`, then `Ratings.init` reads the library on a background
-   thread. The first open of `titles.db` calls `RatingsDb.keepCopyBeforeUpgrade` (copies the file to
-   `titles-before-v9.db`), then the upgrade 8 → 9 runs: it only adds tables and columns.
-2. `pinSettings` writes down every setting's current value once, so 3.0's defaults never change what
-   the owner had.
-3. The first screen: `moveToGlint` picks the Glint look from the old theme, once.
-4. Home, after 2.5 s of rest: `Prefs.backfillWorkKeys` adds work keys to the watched marks and
-   places of the playlist in use (only adds; nothing happens until the library is in memory and a
-   title is matched; it runs again later). Favourites need no backfill: "the same film" is worked
-   out each time from the library.
-
-What could lose data, and what was done:
-
-| Risk | Status |
-|---|---|
-| A watched mark made or removed while the backfill ran was overwritten by the backfill's older copy | fixed here (`Prefs`, a lock) |
-| The safety copy before the upgrade skips `titles.db-journal`: if 2.5 was stopped in the middle of a write, the copy may be half a write behind (the live file itself is fine: SQLite finishes or undoes the write when it opens) | main session: hook line 1 |
-| `titles-before-v9.db` is never deleted (as big as the library, about 100 MB) | not a loss; main session: hook line 2 (clean-up r13) |
-| After a library restore, pictures remembered as "none" for a title stay "none" until the app is opened again | main session: hook line 3; owner step 2 says to reopen |
-| Other playlists' old marks get work keys only once that playlist is opened | not a loss: the copy keys still work |
-| A 2.5 safety copy (library Undo, restore Undo) used after the update | works: the old database is brought up to version 9 when opened; the old restore Undo file is still read |
-| The 3.0 fill starts before the owner brings the library from Glint test | not a loss: restore only adds; a title this TV already answered keeps its answer, newer scores win. Doing step 2 first saves MDBList's daily limit. |
-| A library file made by a Glint test app from before this change (unpacked, episodes not per fingerprint) | still restores; its episodes are skipped (they are read again by themselves) |
-
-## Not tested on a device
-
-Nothing here was run on a TV or the emulator (rule for this work). Untested:
-
-- The whole Backup, Restore, Send to another TV, Send to my phone and From my phone flows with the
-  new files (and with a real 30–40 MB library: how long making and opening it takes on the TV).
-- "From Glint test on this TV": the provider, the signature check, Android's package visibility on
-  the TV, and how long the test app takes to make its file (expected 30–90 s).
-- Send to another TV between the two apps on the same TV (the receiving app is in the background
-  while the other one sends).
-- A 3.0 backup restored on a real 2.5 install (worked out from 2.5's code, which is the same as
-  `main`, and checked in `BackupFormatTest`).
-- The first start over a real 2.5 install.
-- Library restore SQL was run against made-up databases with the computer's SQLite (a 2.5-style
-  file and a 3.0 file), not Android's.
-
-## Hook lines for the main session
-
-These files belong to the main session; the exact lines:
-
-1. `RatingsDb.keepCopyBeforeUpgrade`, copy the journal with the file:
-   ```kotlin
-   if (!copy.exists()) runCatching {
-       file.copyTo(copy)
-       java.io.File(file.path + "-journal").takeIf { it.exists() }?.copyTo(java.io.File(copy.path + "-journal"), overwrite = true)
-   }.onSuccess { Diag.log("library", "copy kept before the upgrade from version $now") }
-   ```
-2. Clean-up (r13), at the end of `keepCopyBeforeUpgrade` (or any start-up step): drop the old copy after 30 days:
-   ```kotlin
-   java.io.File(context.filesDir, "titles-before-v$VERSION.db").let { if (it.exists() && System.currentTimeMillis() - it.lastModified() > 30L * 86_400_000) { it.delete(); java.io.File(it.path + "-journal").delete() } }
-   ```
-3. `GlintArt`, so a restored library's pictures show at once:
-   ```kotlin
-   /** After a library restore: what was remembered as "no pictures" is looked up again. */
-   fun forget() = synchronized(memory) { memory.clear() }
-   ```
-   and in `Library.importDb`, right after `Ratings.reload()`: `runCatching { GlintArt.forget() }`.
-4. Any new SharedPreferences store that belongs to the person (not a cache, not this TV's own) joins
-   `BackupFormat.EXTRA_STORES`; a new `titles.db` table is carried by `Library.importDb` only when it
-   is added there (columns of existing tables are carried by themselves).

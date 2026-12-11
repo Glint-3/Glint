@@ -42,10 +42,27 @@ object Problem {
      * it is clean, else [fallback]. Network errors and anything with an address in it are never shown.
      */
     fun own(e: Throwable, fallback: String): String {
+        if (noRoom(e)) return NO_ROOM
         val m = e.message?.trim().orEmpty()
         val network = e is java.net.SocketException || e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is javax.net.ssl.SSLException
         return if (m.isEmpty() || network || ADDRESS.containsMatchIn(m)) fallback else m
     }
+
+    const val NO_ROOM = "There is not enough room on this TV. Free some room in the TV's storage settings, then try again."
+
+    /** The TV's storage filled up: said by the database ("database or disk is full") or by the file system (ENOSPC), anywhere in the chain. */
+    fun noRoom(e: Throwable): Boolean {
+        var t: Throwable? = e
+        var depth = 0
+        while (t != null && depth++ < 8) {
+            val m = t.message.orEmpty()
+            if (t.javaClass.simpleName == "SQLiteFullException" || FULL.containsMatchIn(m)) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    private val FULL = Regex("""disk is full|SQLITE_FULL|ENOSPC|No space left""", RegexOption.IGNORE_CASE)
 
     // An address: with ://, an IP number, a port, a folder of the TV's storage, or a name like server.example.
     private val ADDRESS = Regex("""://|\d{1,3}(\.\d{1,3}){3}|:\d{2,5}\b|/(data|storage|sdcard)/|\b[\w-]+\.[a-z]{2,}\b""", RegexOption.IGNORE_CASE)

@@ -31,5 +31,21 @@ class ProblemTest {
 
     @Test fun ownKeepsGlintsSentences() = assertEquals("That isn't a Glint backup file.", Problem.own(IOException("That isn't a Glint backup file."), "x"))
 
+    @Test fun aFullTvIsSaidInPlainWords() {
+        for (e in listOf(
+            RuntimeException("database or disk is full (code 13 SQLITE_FULL)"),
+            IOException("write failed: ENOSPC (No space left on device)"),
+            IllegalStateException("The backup couldn't be made", IOException("No space left on device")),
+        )) assertEquals(Problem.NO_ROOM, Problem.own(e, "fallback"))
+        assertFalse(Problem.noRoom(IOException("That isn't a Glint backup file.")))
+    }
+
+    @Test fun roomForABackupWithTheLibrary() {
+        val mb = 1_048_576L
+        assertEquals(0L, BackupFormat.roomForLibrary(0))
+        assertEquals(440 * mb, BackupFormat.roomForLibrary(260 * mb))   // the TV of 11 Dec had 300 MB free: refused before it starts
+        assertEquals(83 * mb, BackupFormat.roomForLibrary(22 * mb))
+    }
+
     @Test fun noInternetComesFirst() = assertEquals("No internet on this TV. Check the Wi-Fi.", Problem.words(raw[0], online = false))
 }

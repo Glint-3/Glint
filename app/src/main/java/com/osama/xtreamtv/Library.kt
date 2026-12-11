@@ -96,6 +96,10 @@ object Library {
     /** Indexes the file doesn't need (Restore reads it from start to end): left out to keep it small. */
     private val SPARE_INDEXES = listOf("titles_ref", "titles_name_key", "work_people_pid", "work_genres_gid", "work_keywords_kid", "episodes_series", "person_works_ref")
 
+    /** Free room needed to make a backup of the library now, and the room this TV has. */
+    fun backupRoom(context: Context): Pair<Long, Long> =
+        BackupFormat.roomForLibrary(runCatching { dbFile(context).length() }.getOrDefault(0L)) to runCatching { context.cacheDir.usableSpace }.getOrDefault(Long.MAX_VALUE)
+
     /** The backup, packed, into [out] (the library file of 3.0). Call off the screen's thread. */
     fun writePacked(context: Context, out: File) {
         val tmp = File(context.cacheDir, "library-pack.db")
