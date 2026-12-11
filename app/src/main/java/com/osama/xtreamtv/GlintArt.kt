@@ -70,6 +70,9 @@ object GlintArt {
      * the original audio (also with Arabic subtitles) gets the original's (owner, 2026-11-14).
      * Each language is remembered apart.
      */
+    /** True when [item]'s page reads in Arabic (its story): the same rule for an episode's story (TitlePageData.season). */
+    fun arabicWords(item: StreamItem): Boolean = arabic(item)
+
     private fun arabic(item: StreamItem): Boolean {
         if (!hasArabic(item.name)) return false
         // A subtitled copy ("… مترجم") is the original language with Arabic subtitles: the

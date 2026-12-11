@@ -1349,37 +1349,37 @@ class TitleActivity : AppCompatActivity() {
                 val three = if (v.lineCount >= 3) v.height else v.height + (3 - v.lineCount) * v.lineHeight
                 v.layoutParams = v.layoutParams.apply { height = three }
             }
-            val (words, lines) = fitStory(v, text)
-            v.maxLines = lines
-            v.text = words
+            v.maxLines = 3
+            v.text = text
+            wholeLines(v, text)
         } else storyWas?.let { v.maxLines = 3; v.text = it; storyWas = null }
     }
 
     /**
-     * An episode's words as they fit the story lines' one height: letters that stand taller (Arabic) gave a third
-     * line cut in half with no "…" (TV 11 Dec). Only whole lines are shown, the last ending in "…"; when the
-     * episode's own line ("S1 · E1 · its name") would leave the story one line, the story alone takes the room.
+     * Only whole lines of an episode's words are shown, the last ending in "…": letters that stand taller (Arabic)
+     * left a third line cut in half in the lines' one height (TV 11 Dec). Read from the lines as the view itself
+     * laid them out, before they are drawn. When the episode's own line ("S1 · E1 · its name") is what pushes
+     * the story out, the story alone takes the room.
      */
-    private fun fitStory(v: TextView, text: String): Pair<CharSequence, Int> {
-        val room = (v.layoutParams.height.takeIf { it > 0 } ?: v.height) - v.paddingTop - v.paddingBottom + dp(3)
-        val width = v.width - v.paddingLeft - v.paddingRight
-        if (room <= 0 || width <= 0) return text to 3
-        // Whole lines of [t] that fit, of its first three; and how many of those three it has.
-        fun fits(t: CharSequence): Pair<Int, Int> {
-            val b = android.text.StaticLayout.Builder.obtain(t, 0, t.length, v.paint, width)
-                .setLineSpacing(v.lineSpacingExtra, v.lineSpacingMultiplier).setIncludePad(v.includeFontPadding)
-            if (android.os.Build.VERSION.SDK_INT >= 28) b.setUseLineSpacingFromFallbacks(v.isFallbackLineSpacing)
-            val l = b.build()
-            val has = minOf(l.lineCount, 3)
-            var n = has
-            while (n > 0 && l.getLineBottom(n - 1) > room) n--
-            return n to has
-        }
-        val (whole, has) = fits(text)
-        if (whole == has) return text to 3
-        val story = text.substringAfter('\n')
-        val alone = fits(story).first
-        return if (alone >= 2 && alone >= whole) story to alone else text to whole.coerceAtLeast(1)
+    private fun wholeLines(v: TextView, text: String, alone: Boolean = false) {
+        v.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                v.viewTreeObserver.removeOnPreDrawListener(this)
+                val l = v.layout ?: return true
+                // Another episode's words are in the lines already: theirs is their own check.
+                if (storyWas == null || v.text?.toString() != (if (alone) text.substringAfter('\n') else text)) return true
+                val room = v.height - v.paddingTop - v.paddingBottom + dp(2)
+                val has = minOf(l.lineCount, v.maxLines)
+                var n = has
+                while (n > 1 && l.getLineBottom(n - 1) > room) n--
+                if (n == has) return true
+                if (!alone && n < 3 && '\n' in text) {
+                    v.text = text.substringAfter('\n')
+                    wholeLines(v, text, alone = true)
+                } else v.maxLines = n
+                return false
+            }
+        })
     }
 
     /** True once the story lines were given their one height ([episodeStory]). */
