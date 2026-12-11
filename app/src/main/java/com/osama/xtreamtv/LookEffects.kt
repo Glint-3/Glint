@@ -100,10 +100,6 @@ object Look {
             return true
         }
         val prefs = Prefs(activity)
-        if (GlassDrift.wanted(activity, prefs)) {
-            GlassDrift.attach(activity, content, holder)
-            return true
-        }
         val key = "${prefs.look}/${prefs.glintAccent}/${prefs.themeIndex}/${prefs.paletteIndex}/${prefs.backgroundStyle}/${prefs.accentIndex}/${prefs.glassScene}/${prefs.glassStyle}/${prefs.movingBackground}/${w}x$h"
         val bitmap = flatBitmap.takeIf { flatKey == key } ?: try {
             // Painted at half the size and stretched by the screen: soft glows look the same, the
@@ -265,86 +261,6 @@ class FocusBackdrop private constructor(private val image: ImageView, private va
             return FocusBackdrop(image, 0.42f)
         }
     }
-}
-
-/**
- * Glass theme, Settings > Look > Effects > Moving background: the wallpaper's glows as three small
- * views (scaled up: soft shapes need no detail) that drift on the GPU, so nothing is redrawn.
- */
-object GlassDrift {
-    private const val SCALE = 4f
-
-    fun wanted(activity: Activity, prefs: Prefs): Boolean {
-        if (prefs.themeIndex != Appearance.THEME_GLASS || !prefs.movingBackground) return false
-        if (Look.isLightDevice(activity) || activity is PlayerActivity) return false
-        return PlayerActivity.miniTitle() == null
-    }
-
-    fun attach(activity: Activity, content: ViewGroup, holder: View) {
-        holder.background = null
-        content.setBackgroundColor(activity.themeColor(R.attr.appBg))
-        activity.window.setBackgroundDrawable(null)
-        val w = activity.resources.displayMetrics.widthPixels.toFloat()
-        val h = activity.resources.displayMetrics.heightPixels.toFloat()
-        val d = activity.resources.displayMetrics.density
-        val glows = listOf(
-            glow(activity, R.attr.appGlowC, w, h, 0.70f, 1.00f, 0.32f, -0.72f, 0f),
-            glow(activity, R.attr.appGlowB, w, h, 1.25f, 1.50f, 0.20f, 0.40f, 0f),
-            glow(activity, R.attr.appGlowA, w, h, 1.10f, 1.35f, -0.45f, -0.80f, -25f),
-        )
-        glows.forEach { content.addView(it, 0) }
-        val anims = listOf(
-            drift(glows[2], 90 * d, 50 * d, -25f, -18f),
-            drift(glows[1], -110 * d, -60 * d, 0f, 0f),
-        )
-        (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
-            when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> anims.forEach { if (PlayerActivity.miniTitle() == null) it.resume() }
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> anims.forEach { it.pause() }
-                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> anims.forEach { it.cancel() }
-                else -> {}
-            }
-        })
-    }
-
-    private fun glow(activity: Activity, colorAttr: Int, w: Float, h: Float, sizeX: Float, sizeY: Float, left: Float, top: Float, rotation: Float): View {
-        val vw = (w * sizeX / SCALE).toInt()
-        val vh = (h * sizeY / SCALE).toInt()
-        val color = activity.themeColor(colorAttr)
-        return View(activity).apply {
-            layoutParams = FrameLayout.LayoutParams(vw, vh)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = maxOf(vw, vh) * 0.42f
-                colors = intArrayOf(color, color and 0x00FFFFFF)
-            }
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            pivotX = vw / 2f
-            pivotY = vh / 2f
-            scaleX = SCALE
-            scaleY = SCALE
-            // Laid out in the top-left corner: move its centre to where the recipe puts it.
-            translationX = w * (left + sizeX / 2) - vw / 2f
-            translationY = h * (top + sizeY / 2) - vh / 2f
-            this.rotation = rotation
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-    }
-
-    /** About 6 seconds there and back. */
-    private fun drift(v: View, dx: Float, dy: Float, fromRotation: Float, toRotation: Float): android.animation.Animator =
-        android.animation.ObjectAnimator.ofPropertyValuesHolder(
-            v,
-            android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_X, v.translationX, v.translationX + dx),
-            android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, v.translationY, v.translationY + dy),
-            android.animation.PropertyValuesHolder.ofFloat(View.ROTATION, fromRotation, toRotation),
-        ).apply {
-            duration = GlintMotion.SCENE_DRIFT
-            repeatCount = android.animation.ValueAnimator.INFINITE
-            repeatMode = android.animation.ValueAnimator.REVERSE
-            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-            start()
-        }
 }
 
 /** Glass theme: WinDock's on/off switch for settings rows. */

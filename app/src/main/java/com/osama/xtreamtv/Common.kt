@@ -807,11 +807,12 @@ class Prefs(context: Context) {
     fun setPinnedCategories(type: ContentType, ids: List<String>) =
         sp.edit().putString("cat_pinned_${type.name}", ids.joinToString("\n")).apply()
 
-    fun hiddenCategories(type: ContentType): Set<String> =
-        sp.getStringSet("cat_hidden_${type.name}", null)?.toSet() ?: emptySet()
-
-    fun setHiddenCategories(type: ContentType, ids: Set<String>) =
-        sp.edit().putStringSet("cat_hidden_${type.name}", ids).apply()
+    /**
+     * Glint 3.0 hides no category: 2.x could, and a TV restored from a 2.x backup kept them hidden with no
+     * screen to show them again (owner, 11 Dec). The old choice stays saved, unread.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun hiddenCategories(type: ContentType): Set<String> = emptySet()
 
     fun continueWatching(type: ContentType): List<WatchEntry> =
         readList("continue").mapNotNull { watchEntryFromJson(it) }.filter { it.type == type }.sortedByDescending { it.updated }

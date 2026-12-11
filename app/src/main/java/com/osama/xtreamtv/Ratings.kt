@@ -173,9 +173,11 @@ object Ratings {
     /** False once MDBList refused the key (401); true after a test or an answer that worked. */
     val keyWorks get() = sp.getBoolean("key_ok", true)
 
-    var showOnPosters: Boolean
-        get() = sp.getBoolean("posters", true)
-        set(value) = sp.edit().putBoolean("posters", value).apply()
+    /**
+     * Scores on posters: always, in Glint 3.0. (2.x had a switch; a TV restored from a 2.x backup with it off
+     * would hide every score with no screen to bring them back: owner, 11 Dec.)
+     */
+    val showOnPosters: Boolean get() = true
 
     var findByName: Boolean
         get() = sp.getBoolean("by_name", true)
