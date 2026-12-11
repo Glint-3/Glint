@@ -1340,19 +1340,22 @@ class TitleActivity : AppCompatActivity() {
     private fun episodeStory(text: String?) {
         val v = findViewById<TextView>(R.id.hero_story)
         if (text != null) {
-            if (storyWas == null) {
-                storyWas = v.text
-                // The lines keep their height: an episode's story in Arabic letters stood 20 px taller than the
-                // series' own, and the buttons and rows under it moved at every episode (TV 11 Dec).
-                if (v.height > 0) { v.layoutParams = v.layoutParams.apply { height = maxOf(v.height, v.lineHeight * 3 + v.paddingTop + v.paddingBottom) } }
+            if (storyWas == null) storyWas = v.text
+            // From the first episode's story on, the lines keep one height: three lines as the series' own story
+            // stands. An episode's story in Arabic letters stood taller, and an episode with no story gave the
+            // lines back, so the buttons and rows under them moved from one episode to the next (TV 11 Dec).
+            if (!storyPinned && v.height > 0) {
+                storyPinned = true
+                val three = if (v.lineCount >= 3) v.height else v.height + (3 - v.lineCount) * v.lineHeight
+                v.layoutParams = v.layoutParams.apply { height = three }
                 if (android.os.Build.VERSION.SDK_INT >= 28) v.isFallbackLineSpacing = false
             }
             v.text = text
-        } else storyWas?.let {
-            v.text = it; storyWas = null
-            v.layoutParams = v.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
-        }
+        } else storyWas?.let { v.text = it; storyWas = null }
     }
+
+    /** True once the story lines were given their one height ([episodeStory]). */
+    private var storyPinned = false
 
     private var seriesExtras: TitleExtras.Extras? = null
 
