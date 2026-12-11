@@ -2,6 +2,10 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.0.2
+
+- A series page keeps one height on every series: it no longer moves down when you rest on an episode.
+
 ## Glint 3.0.1
 
 - On a series page, the "New" mark beside a season is shown whole.
