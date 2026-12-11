@@ -33,10 +33,12 @@ The night tests show their state here after their first night.
 |---|---|
 | ![A title's page: story, Play, Trailer, My list](Docs/pictures/title-page.jpg) | ![Movies: rows to browse, with a best-rated ten](Docs/pictures/movies.jpg) |
 | **A page for every title** | **Movies and Series in rows** |
+| ![Live TV: channels on the left, a preview and what is on now and next](Docs/pictures/live-tv.jpg) | ![The player on a channel: what is on now, next and later](Docs/pictures/player.jpg) |
+| **Live TV with a preview and a guide** | **The player** |
 | ![Search: one box for movies, series, channels and people](Docs/pictures/search.jpg) | ![Settings: one list, plain words](Docs/pictures/settings.jpg) |
 | **Search from one place** | **Settings in plain words** |
 
-The pictures use films that are free to share: open films made by the Blender Foundation (Big Buck Bunny, Sintel, Cosmos Laundromat and others, CC BY) and classics whose rights have ended (Metropolis, The Kid, The General, Nosferatu and others). No provider's playlist appears in them.
+The pictures use films that are free to share: open films made by the Blender Foundation (Big Buck Bunny, Sintel, Cosmos Laundromat and others, CC BY) and classics whose rights have ended (Metropolis, The Kid, The General, Nosferatu and others). The channels and programmes are invented, and the video in them is the Sintel trailer (© Blender Foundation, CC BY). No provider's playlist appears in them.
 
 ## Install On Your TV
 

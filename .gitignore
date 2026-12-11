@@ -28,3 +28,4 @@ keeper/
 
 # A release built on the owner's computer (scripts/release.py)
 release-out/
+qa/server/media/showcase.mp4

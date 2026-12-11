@@ -18,7 +18,7 @@ Accounts (username = password):
   big       Glint tests: 20,500 movies, 7,200 series with copies, Arabic and Turkish names,
             a poster of its own for each title (big_playlist.py; Live TV as "demo")
   showcase  the pictures on the front page: films and series that are free to share (open films made to be
-            shared, classics whose rights have ended), with their TMDB numbers (showcase.json; Live TV as "demo")
+            shared, classics whose rights have ended), with their TMDB numbers (showcase.json); invented channels and guide
   anything else -> wrong username or password
 
 Control endpoints (used by the tests):
@@ -428,7 +428,7 @@ def user_info(user):
         status = "Expired"
     if user == "banned":
         status = "Banned"
-    formats = ["ts"] if user == "tsonly" else ["m3u8", "ts", "rtmp"]
+    formats = ["ts"] if user in ("tsonly", "showcase") else ["m3u8", "ts", "rtmp"]
     return {
         "user_info": {
             "username": user, "password": user, "message": "Welcome to the fake test server",
@@ -496,6 +496,52 @@ def showcase_series_info(series_id):
     return {"seasons": [{"season_number": int(k), "name": "Season " + k} for k in seasons],
             "info": {"name": t["name"], "tmdb": str(t["tmdb"]), "releaseDate": t["year"] + "-01-01", "rating": str(t["rating"])},
             "episodes": seasons}
+
+
+# The showcase's Live TV: invented channels and programmes, nothing real.
+SHOW_LIVE_CATS = [("801", "News"), ("802", "Films"), ("803", "Nature"), ("804", "Kids"), ("805", "Music")]
+SHOW_CHANNELS = [("Harbour News", "801"), ("Morning Wire", "801"), ("The Daily Desk", "801"), ("Open Cinema", "802"),
+                 ("Silent Screen", "802"), ("Midnight Classics", "802"), ("Wild Rivers", "803"), ("Far Horizons", "803"),
+                 ("Garden Hour", "803"), ("Paper Planes", "804"), ("Little Lanterns", "804"), ("Blue Note", "805"),
+                 ("Strings and Keys", "805")]
+SHOW_PROGRAMMES = {
+    "801": ["The Morning Briefing", "World at Noon", "Market Hour", "The Long View", "Evening Report", "Late Edition"],
+    "802": ["Matinee: The Lighthouse Keeper", "Behind the Lens", "Short Film Hour", "Feature: Paper Moonlight",
+            "The Projection Room", "Late Feature: North Road"],
+    "803": ["Rivers of the North", "The Quiet Forest", "Tides", "Mountain Light", "Night Garden", "Islands"],
+    "804": ["Story Corner", "The Paper Boat", "Count With Me", "Little Explorers", "Drawing Time", "Goodnight Tales"],
+    "805": ["Morning Strings", "Studio Session", "Jazz at Noon", "The Listening Room", "Evening Concert", "Night Notes"],
+}
+
+
+def showcase_channels(cid=None):
+    out = []
+    for i, (name, cat) in enumerate(SHOW_CHANNELS, start=1):
+        if cid and cid != cat:
+            continue
+        out.append({"num": i, "name": name, "stream_type": "live", "stream_id": 8000 + i, "stream_icon": img("logo", i),
+                    "epg_channel_id": "show%d" % i, "added": str(1700000000 + i * 1000), "category_id": cat,
+                    "category_ids": [int(cat)], "custom_sid": "", "tv_archive": 0, "direct_source": "",
+                    "tv_archive_duration": 0})
+    return out
+
+
+def showcase_epg(stream_id, full):
+    n = int(stream_id) - 8000
+    names = SHOW_PROGRAMMES[SHOW_CHANNELS[(n - 1) % len(SHOW_CHANNELS)][1]]
+    now = int(time.time())
+    base = now - now % 3600 - (12 * 3600 if full else 0)
+    out = []
+    for i in range(24 if full else 2):
+        st = base + i * 3600
+        title = names[(st // 3600 + n) % len(names)]
+        out.append({"id": str(i), "epg_id": "1", "title": b64(title), "lang": "en",
+                    "description": b64("An invented programme, made up for Glint's pictures."),
+                    "start": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(st)),
+                    "end": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(st + 3600)),
+                    "channel_id": "show%d" % n, "start_timestamp": str(st), "stop_timestamp": str(st + 3600),
+                    "now_playing": 1 if st <= now < st + 3600 else 0, "has_archive": 0})
+    return {"epg_listings": out}
 
 
 def cats(rows):
@@ -688,6 +734,9 @@ class Handler(BaseHTTPRequestHandler):
     def stream(self, kind, user, rest):
         name = os.path.basename(rest)
         sid, _, ext = name.partition(".")
+        clip = os.path.join(MEDIA, "showcase.mp4")  # a free film clip, kept on this computer only
+        if user == "showcase" and os.path.exists(clip):
+            return self.send_file(clip, "video/mp4")
         if kind == "live":
             if sid == BROKEN_CHANNEL:
                 return self.send_bytes(b"<html>404 Not Found</html>", "text/html", 404)
@@ -831,7 +880,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(showcase_series_info(q.get("series_id") or "9500"))
             if action == "get_vod_info":
                 return self.send_json(showcase_vod_info(q.get("vod_id") or "9000"))
-            # Live TV and the guide: the demo channels, below.
+            if action == "get_live_categories":
+                return self.send_json(cats(SHOW_LIVE_CATS))
+            if action == "get_live_streams":
+                return self.send_json(showcase_channels(cid))
+            if action == "get_short_epg":
+                return self.send_json(showcase_epg(q.get("stream_id", "8001"), False))
+            if action == "get_simple_data_table":
+                return self.send_json(showcase_epg(q.get("stream_id", "8001"), True))
+            return self.send_json([])
 
         cid = q.get("category_id")
         if action == "get_live_categories":
