@@ -2,6 +2,13 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.0.1
+
+- On a series page, the "New" mark beside a season is shown whole.
+- The languages line of a title agrees with its Sound list.
+- The highlight stays on the episodes while their details are still arriving.
+- The page stays still when you rest on an episode that has its own story.
+
 ## Glint 3.0.0
 
 The first release of Glint, a player for Android TV that opens your Xtream Codes playlist.
