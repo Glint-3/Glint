@@ -710,7 +710,11 @@ class HomeHero(
                 launch {
                     val set = withContext(Dispatchers.IO) { runCatching { Session.api(activity)?.let { Versions.of(activity, it, item) } }.getOrNull() }
                     if (shown === c && set != null) {
-                        languages = Versions.languagesLine(set) { cp -> CopyTracks.known(activity, cp.item)?.audio.orEmpty() }
+                        // The same word as the Sound list: a file's label the rules do not believe is not said here either
+                        // (TV 11 Dec: "Turkish, English" above a list of Turkish and Arabic).
+                        val line = withContext(Dispatchers.IO) { runCatching { Versions.languagesLine(set) { cp -> ChoiceSource.believedAudio(activity, cp, set) } }.getOrNull() }
+                        if (shown !== c) return@launch
+                        languages = line
                         // What playing a copy has shown counts before what its name says.
                         val best = set.copies.maxOfOrNull { cp -> Versions.height(cp, set.learned) } ?: 0
                         quality = Versions.qualityLabel(best)

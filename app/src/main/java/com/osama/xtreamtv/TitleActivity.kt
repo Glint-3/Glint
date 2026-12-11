@@ -1339,8 +1339,19 @@ class TitleActivity : AppCompatActivity() {
     /** Resting on an episode shows that episode's story in the lines above (null: the series' own again). */
     private fun episodeStory(text: String?) {
         val v = findViewById<TextView>(R.id.hero_story)
-        if (text != null) { if (storyWas == null) storyWas = v.text; v.text = text }
-        else storyWas?.let { v.text = it; storyWas = null }
+        if (text != null) {
+            if (storyWas == null) {
+                storyWas = v.text
+                // The lines keep their height: an episode's story in Arabic letters stood 20 px taller than the
+                // series' own, and the buttons and rows under it moved at every episode (TV 11 Dec).
+                if (v.height > 0) { v.layoutParams = v.layoutParams.apply { height = maxOf(v.height, v.lineHeight * 3 + v.paddingTop + v.paddingBottom) } }
+                if (android.os.Build.VERSION.SDK_INT >= 28) v.isFallbackLineSpacing = false
+            }
+            v.text = text
+        } else storyWas?.let {
+            v.text = it; storyWas = null
+            v.layoutParams = v.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+        }
     }
 
     private var seriesExtras: TitleExtras.Extras? = null
