@@ -75,9 +75,16 @@ object LiveChannels {
         other?.let { return it.await() }
         val began = android.os.SystemClock.uptimeMillis()
         var from = "file"
-        val list = runCatching { read(playlist, m, all) }.getOrNull() ?: run {
-            from = "grouped"
-            group(all).also { g -> runCatching { write(playlist, m, g) } }
+        val list = try {
+            runCatching { read(playlist, m, all) }.getOrNull() ?: run {
+                from = "grouped"
+                group(all).also { g -> runCatching { write(playlist, m, g) } }
+            }
+        } catch (e: Throwable) {
+            // Review 10 Dec: a failed grouping left everyone who waited for it waiting for ever.
+            synchronized(lock) { if (running?.second === mine) running = null }
+            mine.completeExceptionally(e)
+            throw e
         }
         synchronized(lock) {
             kept = Triple(playlist, m, list)

@@ -506,6 +506,8 @@ object Diag {
 
     // ---- Sharing over the home Wi-Fi ----
 
+    private const val MAX_WRONG_CODES = 8
+
     class Share(val name: String, val address: String, val code: String, @Volatile var endsAt: Long)
 
     /** "+15 min" on the share screen. */
@@ -536,13 +538,14 @@ object Diag {
         if (BuildConfig.DEBUG) Log.d("DiagShare", "code $code")
         Thread {
             var sent = false
+            var wrong = 0
             while (server === socket && SystemClock.elapsedRealtime() < share.endsAt) {
                 val client = try { socket.accept() } catch (e: SocketTimeoutException) { continue } catch (e: Exception) { break }
                 runCatching {
                     client.soTimeout = 5000
                     val request = client.getInputStream().bufferedReader().readLine() ?: ""
                     val path = request.split(' ').getOrNull(1) ?: ""
-                    val ok = (path.startsWith("/report") || path.startsWith("/shot/")) && path.contains("code=$code")
+                    val ok = (path.startsWith("/report") || path.startsWith("/shot/")) && path.substringAfter('?', "").split('&').any { it == "code=$code" }
                     val body: ByteArray
                     val head: String
                     val shot = if (ok && path.startsWith("/shot/")) File(shotsDir, path.removePrefix("/shot/").substringBefore('?').substringAfterLast('/')) else null
@@ -565,6 +568,8 @@ object Diag {
                     } else {
                         body = "Wrong code".toByteArray()
                         head = "HTTP/1.0 403 Forbidden\r\nContent-Type: text/plain\r\n"
+                        // A four-digit code is short: after a few wrong ones the sharing ends (review 10 Dec).
+                        if (++wrong >= MAX_WRONG_CODES) share.endsAt = 0L
                     }
                     client.getOutputStream().apply {
                         write((head + "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray())

@@ -46,8 +46,12 @@ object HeavyGate {
 
     /** The same for a coroutine job (the pages made ahead): waits on an IO thread, holds the turn while [block] runs. */
     suspend fun <T> runSuspending(name: String, block: suspend () -> T): T {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { await(name) }
-        try { return block() } finally { now = null; turn.release() }
+        // Review 10 Dec: a caller cancelled while it waited still got the turn afterwards and never gave it back.
+        val mine = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { await(name); mine.set(true) }
+            return block()
+        } finally { if (mine.get()) { now = null; turn.release() } }
     }
 
     private fun await(name: String) {

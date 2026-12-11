@@ -1400,7 +1400,9 @@ class TitleActivity : AppCompatActivity() {
             if (better == null) return@launch
             Diag.log("match", "a series' match was corrected: its seasons could not be the title it had")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintTitle", "match: corrected to ${better.ref} (${better.year})")
-            if (isFinishing) return@launch
+            // Only while this page is the one in front: opened over the player it covered the video (review 10 Dec).
+            // The corrected match is saved either way, and the page shows it the next time it opens.
+            if (isFinishing || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@launch
             // The page again, as the title it is.
             startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
             finish()

@@ -5,18 +5,21 @@ tracked file for the general shapes of such things. It names the file and the ki
 never the text itself.
 
     python scripts/public_scan.py              every tracked file
-    python scripts/public_scan.py --allow-key  the release run, after the signing key was put in place
+
+The signing keys are never in the project (a release is built on the owner's computer), so a key file
+is always a finding.
 """
 import re
 import subprocess
 import sys
 
-ALLOW_KEY = "--allow-key" in sys.argv
+ALLOW_KEY = False
 KEY_FILES = re.compile(r"\.(keystore|jks|p12|pfx|pem|key)$", re.I)
 SKIP = re.compile(r"\.(png|jpg|jpeg|webp|gif|ttf|otf|jar|bin|db|ts|mp4|ico|zip|gz)$", re.I)
 PATTERNS = [
     ("a private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("an API key in an address", re.compile(r"api_?key=[0-9a-fA-F]{24,}")),
+    ("a Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
     ("a GitHub token", re.compile(r"gh[opsu]_[A-Za-z0-9]{30,}")),
     ("a Cloudflare or bearer token", re.compile(r"Bearer [A-Za-z0-9_\-]{30,}")),
     ("a signing password in the build file", re.compile(r"(storePassword|keyPassword)\s*=\s*\"[^\"$]+\"")),

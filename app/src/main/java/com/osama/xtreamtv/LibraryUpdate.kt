@@ -516,7 +516,7 @@ object LibraryUpdate {
         val i = ln.indexOf("\"id\":\"")
         if (i < 0 || !(ln.startsWith("{\"card\"") || ln.startsWith("{\"score\""))) null else {
             val end = ln.indexOf('"', i + 6)
-            ln.substring(i + 6, end).takeIf { it.length > 1 && (it[0] == 'm' || it[0] == 's') }?.let { LibraryImport.refOf(it) }
+            if (end < 0) null else ln.substring(i + 6, end).takeIf { it.length > 1 && (it[0] == 'm' || it[0] == 's') }?.let { LibraryImport.refOf(it) }
         }
     }
 
