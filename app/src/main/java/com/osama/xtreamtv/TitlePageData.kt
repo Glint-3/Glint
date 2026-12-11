@@ -187,13 +187,19 @@ object TitlePageData {
 
     private suspend fun seasonOff(item: StreamItem, season: Int): List<TitleExtras.Episode> {
         val ref = refOf(item)?.takeIf { it.startsWith("tmdb/show/") } ?: return emptyList()
-        val kept = runCatching { Ratings.db.seasonEpisodes(ref, season) }.getOrNull()
+        // The episodes' stories in the language of the page's own story (TV 11 Dec: a Turkish series the provider
+        // names in Arabic showed its own story in English and its episodes' in Arabic). Each language is kept apart;
+        // an answer kept in Arabic under the plain name, from before, is asked again.
+        val ar = runCatching { GlintArt.arabicWords(item) }.getOrDefault(false)
+        val keep = if (ar) "$ref|ar" else ref
+        val kept = runCatching { Ratings.db.seasonEpisodes(keep, season) }.getOrNull()
+            ?.takeIf { ar || !Versions.hasArabic(it.first) }
         val running = known(item)?.next?.season == season
         val maxAge = if (running) 86_400_000L else 7 * 86_400_000L
         if (kept != null && System.currentTimeMillis() - kept.second < maxAge) return TitleExtras.parseSeason(kept.first, season)
         val body = try {
             Jobs.run("tmdb season", Jobs.Priority.ON_SCREEN, Jobs.Service.TMDB) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tmdb.seasonEpisodes(ref, season, arabic(item)) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tmdb.seasonEpisodes(ref, season, ar) }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -202,7 +208,7 @@ object TitlePageData {
         } ?: LibraryPages.season(Ratings.appContext, ref, season)
             ?: return kept?.let { TitleExtras.parseSeason(it.first, season) }.orEmpty()
         val compact = runCatching { TitleExtras.compactSeason(body) }.getOrNull() ?: return emptyList()
-        runCatching { Ratings.db.putSeasonEpisodes(ref, season, compact, System.currentTimeMillis()) }
+        runCatching { Ratings.db.putSeasonEpisodes(keep, season, compact, System.currentTimeMillis()) }
         return TitleExtras.parseSeason(compact, season)
     }
 }
