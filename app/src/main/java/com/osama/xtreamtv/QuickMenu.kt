@@ -141,10 +141,8 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
             private val api get() = Session.api(activity)
             override fun resume(entry: WatchEntry) { api?.let { activity.resumeWatching(entry, it) } }
             override fun refreshLists() {
-                api?.clearListCache()
-                Session.streamCache.clear()
-                Session.categoryCache.clear()
-                showToast(activity, "Lists will reload from the provider", android.widget.Toast.LENGTH_SHORT)
+                api?.refreshListsNow()
+                showToast(activity, "Checking the provider for newer lists", android.widget.Toast.LENGTH_SHORT)
             }
             override fun openGuide() {
                 val api = api ?: return
@@ -556,16 +554,20 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
                 val was = Session.listsVersion
                 host.refreshLists()
                 val says = row.findViewWithTag<TextView>("status")
-                if (activity is HomeActivity) {
-                    says?.text = "Refreshing\u2026"
-                    val watch = object : Runnable {
-                        override fun run() {
-                            if (!isOpen || says == null || !says.isAttachedToWindow) return
-                            if (Session.listsVersion != was) says.text = "Just now" else says.postDelayed(this, 700)
+                says?.text = "Checking\u2026"
+                val began = android.os.SystemClock.uptimeMillis()
+                val watch = object : Runnable {
+                    override fun run() {
+                        if (!isOpen || says == null || !says.isAttachedToWindow) return
+                        // A newer list arrived; or every check ended with nothing newer (or no answer: the saved lists stay).
+                        when {
+                            Session.listsVersion != was -> says.text = "Just now"
+                            android.os.SystemClock.uptimeMillis() - began > 3_000 && !XtreamApi.refreshingLists() -> says.text = "Nothing newer"
+                            else -> says.postDelayed(this, 700)
                         }
                     }
-                    says?.postDelayed(watch, 700)
-                } else says?.text = "On next open"
+                }
+                says?.postDelayed(watch, 700)
             }
             "updates" -> { close(); Updates.checkNow(activity, activity.lifecycleScope) }
             "mark" -> { close(); DiagUi.mark("the quick menu", activity) }

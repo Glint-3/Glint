@@ -57,7 +57,9 @@ object TitleFilter {
     }
 
     const val NOT_WATCHED = "Not watched yet"
-    val YEARS = listOf("2025 and newer", "2020 and newer", "2010s", "Older")
+    private val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    /** The first choice is "last year and this one": its words come from the year the test uses (review 10 Dec: "2025 and newer" would have meant 2026 from January). */
+    val YEARS = listOf("${thisYear - 1} and newer", "2020 and newer", "2010s", "Older")
     val SCORES = listOf("6 and up", "7 and up", "8 and up")
     val TOMATOES = listOf("Fresh", "Rotten")
     val LENGTHS = listOf("Under 90 min", "90 to 120 min", "Over 2 hours")
@@ -126,8 +128,6 @@ object TitleFilter {
     }
 
     // ---- Matching and counting ----
-
-    private val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
 
     private fun matchOne(s: Section, v: String, f: Fact?, watched: Boolean): Boolean {
         if (v.isEmpty()) return true

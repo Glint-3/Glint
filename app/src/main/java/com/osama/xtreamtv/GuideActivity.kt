@@ -56,8 +56,12 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
     private lateinit var grid: GuideGridView
     private lateinit var channels: List<Channels.Channel>
     private val guide by lazy { GuideStore.get(this) }
-    private val logos = HashMap<Int, Drawable>()
+    // The last 120 only (review 10 Dec: every logo ever shown was kept for the whole visit, tens of MB on a long list).
+    private val logos = object : android.util.LruCache<Int, Drawable>(120) {
+        override fun entryRemoved(evicted: Boolean, key: Int, old: Drawable, new: Drawable?) { if (new == null) logoAsked.remove(key) }
+    }
     private val asked = HashSet<Int>()
+    private val logoAsked = HashSet<Int>()
     private val categoryNames by lazy { Session.categoryCache[ContentType.LIVE].orEmpty().associate { it.id to it.name } }
     private var fromPlayer = false
 
@@ -203,9 +207,9 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
     private val clock get() = Clock.fmt()
 
     private fun dayWord(t: Long): String {
-        val a = Calendar.getInstance(); val b = Calendar.getInstance().apply { timeInMillis = t * 1000 }
-        val diff = (b.get(Calendar.DAY_OF_YEAR) - a.get(Calendar.DAY_OF_YEAR) + 366) % 366
-        return when (diff) { 0 -> "Today"; 1 -> "Tomorrow"; 365 -> "Yesterday"; else -> SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(t * 1000)) }
+        // Whole local days apart (review 10 Dec: counted by day of the year, 31 December's "Tomorrow" was a weekday).
+        fun day(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms }.let { (ms + it.get(Calendar.ZONE_OFFSET) + it.get(Calendar.DST_OFFSET)) / 86_400_000L }
+        return when (day(t * 1000) - day(System.currentTimeMillis())) { 0L -> "Today"; 1L -> "Tomorrow"; -1L -> "Yesterday"; else -> SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(t * 1000)) }
     }
 
     private fun showTop(row: Int, p: Guide.Programme?) {
@@ -320,15 +324,16 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
         val wanted = rows.filter { it !in asked && it in channels.indices }
         if (wanted.isEmpty()) return
         asked += wanted
-        for (i in wanted) loadLogo(i)
+        for (i in wanted) if (logoAsked.add(i)) loadLogo(i)
         lifecycleScope.launch {
             for (i in wanted) {
                 val ch = channels[i]
+                var failed = false
                 val list = withContext(Dispatchers.IO) {
                     runCatching {
                         // The provider's own guide, asked when stale (guide addresses are read by GuideSources).
                         if (!ch.guideId.startsWith("name:") && !GuideSources.owns(this@GuideActivity, ch.guideId) && guide.needsFetch(ch.guideId, 24)) {
-                            val got = runCatching { api.fullEpg(ch.best.id) }.getOrDefault(emptyList())
+                            val got = runCatching { api.fullEpg(ch.best.id) }.onFailure { failed = true }.getOrDefault(emptyList())
                             if (got.isNotEmpty()) guide.put(ch.guideId, got.map { Guide.Programme(it.start, it.end, it.title, it.description, it.startText, it.hasArchive) })
                         }
                         guide.listing(ch.guideId, now() - 6 * 3600, now() + 3 * 86_400L)
@@ -336,6 +341,8 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
                 }
                 grid.rows.getOrNull(i)?.programmes = list
                 grid.invalidate()
+                // No answer: asked again in a minute when the row is still wanted (review 10 Dec: "No guide" stayed for the visit).
+                if (failed) grid.postDelayed({ asked -= i }, 60_000)
                 // The top follows the highlight, wherever it is (review 27 Nov: it showed "now" after a jump).
                 if (i == grid.focusRow) grid.report()
             }
@@ -344,10 +351,11 @@ class GuideActivity : AppCompatActivity(), GuideGridView.Host {
 
     private fun loadLogo(i: Int) {
         val url = channels.getOrNull(i)?.let { itemOf(it)?.image }?.takeIf { it.isNotBlank() } ?: return
-        coil.Coil.imageLoader(this).enqueue(coil.request.ImageRequest.Builder(this).data(url).size(dp(96), dp(54)).target { d -> logos[i] = d; grid.invalidate() }.build())
+        coil.Coil.imageLoader(this).enqueue(coil.request.ImageRequest.Builder(this).data(url).size(dp(96), dp(54)).target { d -> logos.put(i, d); grid.invalidate() }.build())
     }
 
-    override fun logo(row: Int): Drawable? = logos[row]
+    /** A logo that left the memory (only the last 120 are kept) is asked for again when its row comes back. */
+    override fun logo(row: Int): Drawable? = logos.get(row) ?: run { if (logoAsked.add(row)) loadLogo(row); null }
 
     override fun kind(row: Int, p: Guide.Programme): GuideGridView.Kind? {
         val ch = channels.getOrNull(row) ?: return null

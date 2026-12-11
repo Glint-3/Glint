@@ -1381,11 +1381,11 @@ class SettingsActivity : AppCompatActivity() {
         add(lockItem())
         add(Head(R.drawable.ic_g_backup, "Backup"))
         add(Open("backup_all", "Back up or move to another TV", "Playlists, My list, favourites, settings and the library", { null },
-            Help("A copy of everything to this TV or a USB stick, straight to another TV on the same Wi-Fi, or to your phone; locked with a code.")) { _ -> backUpAll() })
+            Help("A copy of everything to this TV or a USB stick, straight to another TV on the same Wi-Fi, or to your phone; locked with a code.")) { _ -> PinLock.guardBackup(this@SettingsActivity) { backUpAll() } })
         add(Open("restore_all", "Restore", "From a backup on the TV, a USB stick or a 2.5 backup", { null },
-            Help("Brings everything back from a backup. You choose which playlists to bring.")) { _ -> restoreAll() })
+            Help("Brings everything back from a backup. You choose which playlists to bring.")) { _ -> PinLock.guardBackup(this@SettingsActivity) { restoreAll() } })
         if (Backup.hasUndo(this@SettingsActivity)) add(Open("undo_restore", "Undo the last restore", null, { null }, Help("Puts everything back as it was before the last restore.")) { _ ->
-            BackupUi.confirmUndo(this@SettingsActivity) { Session.clear(); reshow() }
+            PinLock.guardBackup(this@SettingsActivity) { BackupUi.confirmUndo(this@SettingsActivity) { Session.clear(); reshow() } }
         })
     }
 

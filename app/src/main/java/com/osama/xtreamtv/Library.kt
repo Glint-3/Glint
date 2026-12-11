@@ -505,10 +505,15 @@ object Library {
             for (t in listOf("titles", "works", "people", "work_people", "genres", "work_genres", "keywords", "work_keywords", "work_seasons", "playlists", "person_works", "person_asked", "poster_clue", "name_clue", "art", "episodes", "picture_health", "extras", "season_episodes")) {
                 if (hasTable(db, "main", t)) db.execSQL("DELETE FROM $t")
             }
+            // The two search lists go with what they list (review 10 Dec: the people one stayed, and after the
+            // library filled again a search for one actor showed another). Both are made again from what comes in.
+            if (hasTable(db, "main", "people_fts")) db.execSQL("DELETE FROM people_fts")
+            if (hasTable(db, "main", "meta")) db.execSQL("DELETE FROM meta WHERE k IN ('names_fts_mine', 'names_fts_v2')")
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+        Ratings.db.peopleIndexed = false
         sp(context).edit().remove("last_restore").apply()
         LibraryList.forget(context)   // the complete name list goes too (the next daily update takes it again)
         Ratings.reload()

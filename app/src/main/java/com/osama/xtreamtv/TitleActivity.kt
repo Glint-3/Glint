@@ -1110,7 +1110,9 @@ class TitleActivity : AppCompatActivity() {
             // The whole story, when three lines cut it (owner, 21 Nov: as Apple TV lets you read the rest).
             (Triple(R.drawable.ic_g_info, "Full story", null) to { openStory(anchor) }).takeIf { storyCut() },
             Triple(R.drawable.ic_g_search, "Find this title", "wrong match?") to {
-                WrongTitleUi.show(this, lifecycleScope, item.type, item.ratingId ?: item.id, Versions.shownName(item), onChosen = { _ -> recreate() }, onNone = { recreate() })
+                WrongTitleUi.show(this, lifecycleScope, item.type, item.ratingId ?: item.id, Versions.shownName(item), // Review 10 Dec: the choice was not saved (the saving went with the 2.x page), so the page came back unchanged.
+                    onChosen = { ref -> Ratings.chooseMatch(item.type, item.ratingId ?: item.id, ref); recreate() },
+                    onNone = { Ratings.markWrong(item.type, item.ratingId ?: item.id); recreate() })
             },
             Triple(R.drawable.ic_g_flag, "Problem with this title", null) to { DiagUi.mark("title page", this, Versions.shownName(item)) },
         )

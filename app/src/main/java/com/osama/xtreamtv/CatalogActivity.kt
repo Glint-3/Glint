@@ -920,7 +920,11 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
     private fun pageKey() = keyOf(prefs, type)
     private var loadedBackKey = ""
 
+    /** The load that is filling the page: a newer one stops it (review 10 Dec: two at once wrote into the same page). */
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     private fun load() {
+        loadJob?.cancel()
         loadStartedAt = android.os.SystemClock.uptimeMillis()
         readMarks()
         loadedLists = Session.listsVersion
@@ -938,7 +942,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         }
         showSkeleton()
         if (!scope.none) {
-            lifecycleScope.launch {
+            loadJob = lifecycleScope.launch {
                 try {
                     val started = android.os.SystemClock.uptimeMillis()
                     val all = Session.all(api, type)
@@ -975,7 +979,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             }
             return
         }
-        lifecycleScope.launch {
+        loadJob = lifecycleScope.launch {
             try {
                 val started = android.os.SystemClock.uptimeMillis()
                 fun took() = android.os.SystemClock.uptimeMillis() - started

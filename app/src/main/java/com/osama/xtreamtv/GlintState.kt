@@ -59,7 +59,11 @@ object GlintState {
 
     fun problem(c: Context, head: String, line: String?, onAgain: () -> Unit): LinearLayout = box(c, R.drawable.ic_g_wifi_off, head, line, listOf(
         Glint.pill(c, "Try again", R.drawable.ic_g_refresh, main = true).apply { setOnClickListener { onAgain() } },
-        Glint.pill(c, "Connection check").apply { setOnClickListener { c.startActivity(SettingsActivity.openAt(c, "help", "connection")) } },
+        Glint.pill(c, "Connection check").apply { setOnClickListener {
+            // It opens Settings: the Settings PIN first (review 10 Dec).
+            val open = { c.startActivity(SettingsActivity.openAt(c, "help", "connection")) }
+            (c as? android.app.Activity)?.let { PinLock.guardSettings(it, open) } ?: open()
+        } },
     ))
 
     /** The first pill of a box, for the highlight. */

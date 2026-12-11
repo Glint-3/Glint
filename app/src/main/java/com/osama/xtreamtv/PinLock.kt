@@ -102,6 +102,14 @@ object PinLock {
 
     fun guardSettings(a: Activity, onOk: () -> Unit) = guard(a, "to open Settings", a.pinSettings, onOk)
     fun guardPlaylists(a: Activity, onOk: () -> Unit) = guard(a, "to change playlists", a.pinPlaylists, onOk)
+    /**
+     * Backup, Restore and Undo restore carry or replace every playlist's login, the locked ones too (review 10 Dec:
+     * they were open with a PIN set). Asked like a playlist change, and every time while a playlist is locked.
+     */
+    fun guardBackup(a: Activity, onOk: () -> Unit) {
+        val locked = isSet(a) && store(a).getStringSet("pin_locked", emptySet()).orEmpty().isNotEmpty()
+        if (locked) ask(a, "to back up or restore", onOk) else guard(a, "to back up or restore", a.pinPlaylists || a.pinSettings, onOk)
+    }
     /** A locked playlist always asks (no grace: someone else may be at the TV). */
     fun guardPlaylist(a: Activity, p: Playlist, onOk: () -> Unit) {
         if (!isLocked(a, p.id)) onOk() else ask(a, "to open ${p.name}", onOk)

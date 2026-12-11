@@ -678,7 +678,15 @@ object Diag {
         else -> keyName(code).lowercase().replaceFirstChar { it.uppercase() }.take(20)
     }
 
-    private fun keyName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("DPAD_")
+    /**
+     * A key's name for the trail and the reports. Keys that type something (a keyboard remote, a USB keyboard)
+     * are only "key": what was typed is never written (review 10 Dec: a typed password could reach a report).
+     */
+    private fun keyName(code: Int) = if (typed(code)) "key" else KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("DPAD_")
+
+    private fun typed(code: Int) = code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_POUND || code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_PERIOD ||
+        code == KeyEvent.KEYCODE_SPACE || code in KeyEvent.KEYCODE_GRAVE..KeyEvent.KEYCODE_AT || code == KeyEvent.KEYCODE_PLUS ||
+        code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_RIGHT_PAREN
 
     private object Screens : Application.ActivityLifecycleCallbacks {
         private var frames: Choreographer.FrameCallback? = null

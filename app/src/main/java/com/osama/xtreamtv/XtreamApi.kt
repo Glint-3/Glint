@@ -306,10 +306,21 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
         )
     }
 
-    /** Drop the saved lists for this account so the next load comes from the server. */
+    /** Drops this account's saved lists (a test tool's "real first run"; Refresh lists uses [refreshListsNow]). */
     fun clearListCache() {
         val dir = listCacheDir() ?: return
         dir.listFiles()?.forEach { it.delete() }
+    }
+
+    /**
+     * Refresh lists: every saved list counts as old and is checked now. Each stays until its newer copy
+     * is saved (review 10 Dec: they were deleted first, so with the provider down the app had nothing).
+     */
+    fun refreshListsNow() {
+        backgroundScope.launch {
+            listCacheDir()?.listFiles()?.forEach { if (it.name.endsWith(".json")) it.setLastModified(1L) }
+            refreshOldLists()
+        }
     }
 
     /**

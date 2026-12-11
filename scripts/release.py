@@ -78,10 +78,18 @@ def main():
         branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
         if branch != "Main":
             stop(f"This is the branch {branch}; a release is made from Main.")
+        # The released app is the code everyone can read: Main here is Main on GitHub.
+        if run(["git", "fetch", "origin", "Main"]).returncode != 0:
+            stop("GitHub could not be reached to compare Main.")
+        if run(["git", "rev-parse", "HEAD"]).stdout.strip() != run(["git", "rev-parse", "origin/Main"]).stdout.strip():
+            stop("Main on this computer is not the Main on GitHub (push first).")
 
     step("the key")
-    if run([sys.executable, "scripts/make_key.py", "check"]).returncode != 0:
+    key = run([sys.executable, "scripts/make_key.py", "check"])
+    key_print = re.search(r"SHA256:\s*([0-9A-Fa-f:]{95})", key.stdout)
+    if key.returncode != 0 or not key_print:
         stop("Glint's signing key is not ready on this computer (python scripts/make_key.py check).")
+    key_print = key_print.group(1).replace(":", "").lower()
 
     step("nothing private, the highlight rule")
     for check in (["scripts/public_scan.py"], ["scripts/check_focus.py"]):
@@ -110,8 +118,10 @@ def main():
     if not m or m.group(1) != APP_ID or m.group(2) != str(build) or m.group(3) != version:
         stop(f"The built file is not {APP_ID} {version} build {build}: {m.groups() if m else 'unreadable'}.")
     signer = build_tool("apksigner")
-    certs = subprocess.run([signer, "verify", "--print-certs", built[0]], capture_output=True, text=True, shell=os.name == "nt").stdout
-    if "CN=Glint" not in certs or "Android Debug" in certs:
+    verify = subprocess.run([signer, "verify", "--print-certs", built[0]], capture_output=True, text=True, shell=os.name == "nt")
+    signed_by = re.findall(r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", verify.stdout)
+    # The very key on this computer, by its fingerprint (a name alone could be any key called Glint), and one signer only.
+    if verify.returncode != 0 or [s.lower() for s in signed_by] != [key_print]:
         stop("The built file is not signed with Glint's key.")
 
     folder = os.path.join(ROOT, "release-out", version)

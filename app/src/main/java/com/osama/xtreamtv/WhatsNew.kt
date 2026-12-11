@@ -50,6 +50,10 @@ object WhatsNew {
         // A fresh install: nothing is "new" yet. A TV coming from a build before What's new has playlists already:
         // that is an update (30 Nov: the owner's TV took it for a fresh install and showed nothing).
         if (seen == 0 && Prefs(a).playlists().isEmpty()) return
+        // The released app (app.glint.tv) is a new app: its first Home is always a fresh install, and the lines
+        // above carry test-build numbers (review 10 Dec: every new TV would have opened on "What's new").
+        // A line for a release carries that release's build number (1001 and up).
+        if (seen == 0 && !BuildConfig.GLINT_TEST) return
         val fresh = NOTES.filter { it.build > seen }.take(3)
         if (fresh.isEmpty()) return
         Diag.log("start", "what's new shown (from build $seen to $now, ${fresh.size} lines)")

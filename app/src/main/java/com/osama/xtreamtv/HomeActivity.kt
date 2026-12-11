@@ -1015,7 +1015,7 @@ class HomeActivity : AppCompatActivity() {
             }
         }
         val other = Glint.pill(this, "Choose another playlist", R.drawable.ic_g_user).apply { setOnClickListener { startActivity(PlaylistsActivity.manageIntent(this@HomeActivity)) } }
-        val check = Glint.pill(this, "Connection check").apply { setOnClickListener { startActivity(SettingsActivity.openAt(this@HomeActivity, "help", "connection")) } }
+        val check = Glint.pill(this, "Connection check").apply { setOnClickListener { PinLock.guardSettings(this@HomeActivity) { startActivity(SettingsActivity.openAt(this@HomeActivity, "help", "connection")) } } }
         val why = Problem.state(this, java.io.IOException())
         val box = if (have) GlintState.box(this, R.drawable.ic_g_movies, "This playlist is empty", "Your provider sends no channels, movies or series.", listOf(again, other))
             else GlintState.box(this, R.drawable.ic_g_wifi_off, why.first, why.second, listOf(again, check, other))
@@ -2742,15 +2742,16 @@ class HomeActivity : AppCompatActivity() {
         resumeWatching(entry, api, withList = true)
     }
 
-    /** Throw away the lists saved on the device so everything reloads from the server. */
+    override fun onDestroy() {
+        // Closed before the library finished loading: it does not keep this page (review 10 Dec).
+        Ratings.onLoaded.remove(scoresLoaded)
+        super.onDestroy()
+    }
+
+    /** Asks the provider for newer lists; the saved ones stay until a newer one is here (then [takeNewLists]). */
     private fun refreshLists() {
-        api.clearListCache()
-        Session.streamCache.clear()
-        Session.categoryCache.clear()
-        allLists.clear()
-        showToast(this, "Lists will reload from the provider", Toast.LENGTH_SHORT)
-        loadCounts()
-        loadRecentlyAdded()
+        api.refreshListsNow()
+        showToast(this, "Checking the provider for newer lists", Toast.LENGTH_SHORT)
     }
 
     private fun showAccount() {

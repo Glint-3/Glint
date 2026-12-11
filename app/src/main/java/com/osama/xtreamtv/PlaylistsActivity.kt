@@ -131,9 +131,9 @@ class PlaylistsActivity : AppCompatActivity() {
         listView.adapter = adapter
         listView.itemAnimator = null
 
-        findViewById<View>(R.id.backup).setOnClickListener { backUp() }
-        findViewById<View>(R.id.restore).setOnClickListener { restore() }
-        findViewById<View>(R.id.undo_restore).setOnClickListener { BackupUi.confirmUndo(this) { afterRestore() } }
+        findViewById<View>(R.id.backup).setOnClickListener { PinLock.guardBackup(this) { backUp() } }
+        findViewById<View>(R.id.restore).setOnClickListener { PinLock.guardBackup(this) { restore() } }
+        findViewById<View>(R.id.undo_restore).setOnClickListener { PinLock.guardBackup(this) { BackupUi.confirmUndo(this) { afterRestore() } } }
         findViewById<View>(R.id.edit).setOnClickListener {
             val playlists = prefs.playlists()
             (lastFocused ?: playlists.firstOrNull { it.id == prefs.activeId } ?: playlists.firstOrNull())?.let { showOptions(it) }
@@ -384,6 +384,7 @@ class PlaylistsActivity : AppCompatActivity() {
     private fun confirmDelete(p: Playlist) {
         GlintWindow.confirm(this, "Remove ${p.name}?", "Its My list, favourites and Continue watching go with it. Your other playlists stay as they are.", "Remove", danger = true) {
             prefs.deletePlaylist(p.id)
+            runCatching { Ratings.forgetPlaylist(p.id) }
             showList(prefs.playlists())
         }
     }
@@ -508,7 +509,7 @@ class PlaylistsActivity : AppCompatActivity() {
                     GlintWindow.problem(this@PlaylistsActivity, R.drawable.ic_g_wifi_off, "Can't reach ${p.name}",
                         "The provider didn't answer. Check the TV's internet, or try again in a moment.",
                         "Try again", { openNow(p, resumeKey) },
-                        if (failures >= 2) "Connection check" else null, { startActivity(SettingsActivity.openAt(this@PlaylistsActivity, "help", "connection")) })
+                        if (failures >= 2) "Connection check" else null, { PinLock.guardSettings(this@PlaylistsActivity) { startActivity(SettingsActivity.openAt(this@PlaylistsActivity, "help", "connection")) } })
                 }
             }
         }

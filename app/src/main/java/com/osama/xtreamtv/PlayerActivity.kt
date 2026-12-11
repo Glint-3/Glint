@@ -683,8 +683,14 @@ class PlayerActivity : AppCompatActivity() {
             p.playWhenReady = false
             showResumeCard()
         } else {
-            p.playWhenReady = true
+            // Back after Home or standby: a paused film stays paused, and nothing plays behind the end screen
+            // (review 10 Dec: a finished film began again from 0:00 with sound under "You finished").
+            p.playWhenReady = !pausedAtStop
         }
+        pausedAtStop = false
+        // Once per video (review 10 Dec: with "From the start" every return to the player began at 0:00 again,
+        // and a film begun at 0 showed the Continue card after Picture check).
+        resumeAsked = true
         // Opened ahead and already playable: it said READY before this screen was listening, so the
         // start is marked now (review 24 Nov: else stuck detection and the stop count stayed off).
         if (ahead && p.playbackState == Player.STATE_READY) playerListener.onPlaybackStateChanged(Player.STATE_READY)
@@ -844,11 +850,15 @@ class PlayerActivity : AppCompatActivity() {
 
     private var holdsStream = false
 
+    /** The viewer had paused, or the video had ended, when the screen went away (Home, standby): it comes back paused. */
+    private var pausedAtStop = false
+
     private fun releasePlayer() {
         if (::playerView.isInitialized) { playerView.removeCallbacks(stuckCheck); playerView.removeCallbacks(liveNeverStarted); playerView.removeCallbacks(retryVod) }
         if (holdsStream) { Streams.close(Streams.Kind.PLAYER); holdsStream = false }
         writeHealth()
         val p = player ?: return
+        pausedAtStop = !isLive && (!p.playWhenReady || p.playbackState == Player.STATE_ENDED)
         if (diagDropped > 0) Diag.log("video", "dropped $diagDropped frames while playing")
         diagDropped = 0
         // A jump still waiting: save the place it was going to.
@@ -907,8 +917,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun playedSoFar() = playedMs + if (playingSince > 0) android.os.SystemClock.elapsedRealtime() - playingSince else 0
 
+    /** Another version is opening with this one's place: this copy is not saved behind it (review 10 Dec: it came back into Continue watching). */
+    private var switching = false
+
     private fun saveVodPosition(p: Player) {
-        if (isCatchup) return
+        if (isCatchup || switching) return
         val pos = p.currentPosition
         val duration = p.duration
         // "Finished" (owner, 23 Nov: choice A): the Next episode card or the end screen has come, or 95% is
@@ -1148,6 +1161,8 @@ class PlayerActivity : AppCompatActivity() {
             val lostConnection = isLive && (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
+            // A copy the provider refuses (404, 403): the channel's next copy first (review 10 Dec: it stayed on the dead one).
+            if (isLive && error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && tryNextCopy()) return
             showPlaybackError(describe(error), retrying = lostConnection)
             // x3: a refused channel may be the account (expired, or every connection in use): say so in words.
             if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) lifecycleScope.launch {
@@ -1165,6 +1180,8 @@ class PlayerActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val probe = probeStream(url)
             Log.w(TAG, "Unrecognized stream format; probe: ${probe?.summary() ?: "failed"}")
+            // The viewer moved on while it was asked (up to 15 s): not played under another channel's name (review 10 Dec).
+            if (url != currentUrl || isFinishing) return@launch
             when {
                 probe != null && probe.isHls -> {
                     if (isLive) {
@@ -1434,7 +1451,7 @@ class PlayerActivity : AppCompatActivity() {
         progress.visibility = View.GONE
         notePill.show("This version didn't play", "Trying " + (line ?: "another version") + "\u2026")
         Diag.log("play", "a copy did not play; trying another (${triedCopies.size} tried)")
-        playerView.postDelayed({ if (!isFinishing) switchTo(copy, sound, subs) }, 1_200)
+        playerView.postDelayed({ if (!isFinishing) switchTo(copy, sound, subs, auto = true) }, 1_200)
         return true
     }
 
@@ -2613,7 +2630,13 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /** Another copy of the same title, from the same minute. Its place in Continue watching replaces this one's. */
-    private fun switchTo(copy: Versions.Copy, sound: String? = null, subtitles: String? = null, panelFocus: String? = null) {
+    private fun switchTo(copy: Versions.Copy, sound: String? = null, subtitles: String? = null, panelFocus: String? = null, auto: Boolean = false) {
+        // Tried by itself after a failure and this copy can't be opened: the next one, or the error card
+        // (review 10 Dec: the "Trying…" pill stayed for ever).
+        fun notThisOne() {
+            triedCopies += copy.item.id
+            if (!tryAnotherCopy()) showNothingPlays("No other version of it could be opened.")
+        }
         fun Intent.picks() = apply {
             if (sound != null) putExtra(EXTRA_AUDIO, sound); if (subtitles != null) putExtra(EXTRA_SUBS, subtitles)
             if (panelFocus != null) putExtra(EXTRA_PANEL_FOCUS, panelFocus)
@@ -2633,21 +2656,22 @@ class PlayerActivity : AppCompatActivity() {
             val entry = WatchEntry(key, ContentType.MOVIE, copy.item.id, copy.item.ext, title, null, old.image)
             prefs.removeProgress(old.key)
             prefs.saveProgress(entry.copy(position = pos, duration = dur, updated = System.currentTimeMillis()))
+            switching = true
             val url = api.movieUrl(copy.item.id, copy.item.ext)
             lifecycleScope.launch {
                 learnKind(key, url)
-                startActivity(vodIntent(this@PlayerActivity, url, title, key, pos, entry, askResume = false).picks())
+                startActivity(vodIntent(this@PlayerActivity, url, title, key, pos, entry, askResume = false).picks().addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
             }
             return
         }
         // A series: the same season and episode in the other copy.
-        val ep = episodes.getOrNull(episodeIndex) ?: return
+        val ep = episodes.getOrNull(episodeIndex) ?: return if (auto) notThisOne() else Unit
         lifecycleScope.launch {
             val info = runCatching { api.seriesInfo(copy.item.id) }.getOrNull()
             val list = info?.playOrder().orEmpty()
             val same = list.firstOrNull { it.season == ep.season && it.number == ep.number }
             if (same == null) {
-                showToast(this@PlayerActivity, "This episode is not in that version", Toast.LENGTH_SHORT)
+                if (auto) notThisOne() else showToast(this@PlayerActivity, "This episode is not in that version", Toast.LENGTH_SHORT)
                 return@launch
             }
             Session.seriesQueue = SeriesQueue(copy.item.id, title, old.image ?: info?.cover, list)
@@ -2655,9 +2679,10 @@ class PlayerActivity : AppCompatActivity() {
             val entry = WatchEntry(key, ContentType.SERIES, same.id, same.ext, title, same.label(), old.image, seriesId = copy.item.id)
             prefs.removeProgress(old.key)
             prefs.saveProgress(entry.copy(position = pos, duration = dur, updated = System.currentTimeMillis()))
+            switching = true
             val url = api.episodeUrl(same.id, same.ext)
             learnKind(key, url)
-            startActivity(vodIntent(this@PlayerActivity, url, "$title  ·  ${same.label()}", key, pos, entry, askResume = false).picks())
+            startActivity(vodIntent(this@PlayerActivity, url, "$title  ·  ${same.label()}", key, pos, entry, askResume = false).picks().addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
         }
     }
 
@@ -4380,7 +4405,8 @@ class PlayerActivity : AppCompatActivity() {
     /** The Picture check (approved 3 Dec): the video stops and goes on from its place after it. */
     private fun checkLine() = Line(R.drawable.ic_g_sparkle, "Picture check", null) { _ ->
         closeSettingsList()
-        startActivity(Intent(this, PictureCheckActivity::class.java))
+        // Not "the viewer left": no corner video over the test pictures (review 10 Dec).
+        startActivity(Intent(this, PictureCheckActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION))
     }
 
     private fun nightLine() = Line(R.drawable.ic_g_moon, "Night comfort", NightComfort.NAMES[NightComfort.active(prefs)]) { _ -> settingsPage = 2; fillSettings(0) }

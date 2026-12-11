@@ -79,7 +79,10 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // The Glint test app's debug build keeps its key (it installs over the test app on a TV). A debug build of
+            // the released app never carries Glint's own key (review 10 Dec: it would install over the family's Glint
+            // with the test doors open).
+            signingConfig = (if (glintTest != null) signingConfigs.findByName("release") else null) ?: signingConfigs.getByName("debug")
         }
     }
 

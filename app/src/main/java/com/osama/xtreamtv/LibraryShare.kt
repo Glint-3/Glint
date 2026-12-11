@@ -20,8 +20,9 @@ import java.io.IOException
  * the test app makes it (as for a library backup: playlists as fingerprints, no logins, addresses or
  * keys) and hands it over, and Glint adds it with the usual Restore (only adds; Undo puts it back).
  *
- * Only an app signed with this app's own key may ask (the two apps share the key): the door checks
- * who is asking on every request. Nothing leaves the TV.
+ * Only an app signed with this app's own key may ask: the door checks who is asking on every request.
+ * Nothing leaves the TV. Since 3.0 has its own key (10 Dec) this works only between builds signed alike;
+ * otherwise the library moves with a library data file (Settings, Library data).
  */
 class LibraryShare : ContentProvider() {
 
@@ -36,8 +37,13 @@ class LibraryShare : ContentProvider() {
         private fun authority(pkg: String) = "$pkg.libraryshare"
 
         /** The released app on a TV that also has the Glint test app. */
-        fun canBring(context: Context): Boolean = !BuildConfig.GLINT_TEST &&
-            runCatching { context.packageManager.resolveContentProvider(authority(TEST_PACKAGE), 0) != null }.getOrDefault(false)
+        fun canBring(context: Context): Boolean = !BuildConfig.GLINT_TEST && runCatching {
+            val pm = context.packageManager
+            // And signed with this app's key: the door refuses anyone else. Glint 3.0 has its own key (10 Dec), so
+            // beside a test app signed with the older one the line is not offered (it could only fail).
+            pm.resolveContentProvider(authority(TEST_PACKAGE), 0) != null &&
+                pm.checkSignatures(context.packageName, TEST_PACKAGE) == PackageManager.SIGNATURE_MATCH
+        }.getOrDefault(false)
 
         /** Asks the Glint test app for its library and returns it as a file here. Off the screen's thread (it can take a minute). */
         fun bring(context: Context): File {

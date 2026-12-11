@@ -90,7 +90,8 @@ class GlintPersonActivity : AppCompatActivity() {
         api = Session.api(this) ?: return goToLogin()
         prefs = Prefs(this)
         name = intent.getStringExtra(EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: return finish()
-        cardPhoto = intent.getStringExtra(EXTRA_PHOTO)
+        // Search hands over the library's own form ("/x.jpg"); title pages a full address (review 10 Dec: no photo from Search).
+        cardPhoto = TitleRows.personPhoto(intent.getStringExtra(EXTRA_PHOTO))
         from = intent.getStringExtra(EXTRA_FROM_ID)?.let { id ->
             StreamItem(
                 type = if (intent.getStringExtra(EXTRA_FROM_TYPE) == ContentType.SERIES.name) ContentType.SERIES else ContentType.MOVIE,

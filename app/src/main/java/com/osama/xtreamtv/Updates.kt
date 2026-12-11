@@ -66,6 +66,14 @@ object Updates {
     }
 
     private fun ask(url: String, github: Boolean): Release? {
+        // The second source sits on the library's site: asked with the library's trust, which TVs before
+        // Android 14 need for that site (review 10 Dec: asked plainly, it could only fail on them).
+        if (!github) {
+            val request = okhttp3.Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+            return LibraryTrust.secure(Http.withTimeouts(15_000, 20_000)).newCall(request).execute().use { r ->
+                if (!r.isSuccessful) null else parse(JSONObject(Http.text(r)))
+            }
+        }
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
@@ -138,7 +146,21 @@ object Updates {
         (if (release.version != null && release.version != currentVersion) "You have version $currentVersion. " else "") +
             "Your playlists, My list, favourites and progress are kept."
 
-    private fun updatesDir(activity: Activity) = if (Build.VERSION.SDK_INT >= 24) File(activity.cacheDir, "updates") else activity.getExternalFilesDir(null)!!
+    private fun updatesDir(activity: Activity) = if (Build.VERSION.SDK_INT >= 24) File(activity.cacheDir, "updates")
+        else activity.getExternalFilesDir(null) ?: File(activity.cacheDir, "updates")   // (no shared storage on this TV: no crash)
+
+    /**
+     * Is [apk] this app, and not older than the one installed? Asked of every file before the installer sees it
+     * (review 10 Dec: only a file from USB was checked; a download, or a file found under the build's name, was not).
+     * Android itself still refuses a file signed with another key.
+     */
+    private fun isThisApp(activity: Activity, apk: File): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        val info = activity.packageManager.getPackageArchiveInfo(apk.path, 0) ?: return@runCatching false
+        @Suppress("DEPRECATION")
+        val build = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
+        info.packageName == activity.packageName && build >= currentBuild
+    }.getOrDefault(false)
     private fun apkFile(activity: Activity, build: Int) = File(updatesDir(activity), "xtream-tv-player-$build.apk")
 
     /** Test builds only: a made-up room need (MB) so the "not enough room" window can be checked on a TV with room. */
@@ -230,6 +252,10 @@ object Updates {
         val target = File(dir, "xtream-tv-player-$build.apk")
         // Older builds' files (and the old single name) are no longer needed.
         dir.listFiles()?.filter { it.name.endsWith(".apk") && it.name != target.name }?.forEach { it.delete() }
+        if (target.length() > 0 && !withContext(Dispatchers.IO) { isThisApp(activity, target) }) {
+            Diag.log("update", "the saved file for build $build is not a good Glint file: downloaded again")
+            target.delete()
+        }
         if (target.length() > 0) {
             Diag.log("update", "build $build already downloaded, opening the installer again")
             withContext(Dispatchers.Main) { onProgress(target.length(), target.length()) }
@@ -270,6 +296,7 @@ object Updates {
             }
             // Only a complete download takes the build's name (a cut one is never reused).
             if (!partial.renameTo(target)) throw IOException("couldn't save the update")
+            if (!isThisApp(activity, target)) { target.delete(); throw IOException("the downloaded file is not this app") }
         }
         return target
     }

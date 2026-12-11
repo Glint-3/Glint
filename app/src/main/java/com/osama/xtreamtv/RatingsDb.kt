@@ -712,11 +712,12 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
             while (android.os.SystemClock.uptimeMillis() - Diag.lastKeyAt < 3_000) Thread.sleep(500)
             val w0 = android.os.SystemClock.elapsedRealtime()
             db.beginTransaction()
-            // Waiting for another writer (the library update) is not this piece's own time.
-            db.execSQL("UPDATE meta SET v = v WHERE k = 'names_fts_mine'")
-            val p0 = android.os.SystemClock.elapsedRealtime()
-            longestWait = maxOf(longestWait, p0 - w0)
+            var p0 = w0
             try {
+                // Waiting for another writer (the library update) is not this piece's own time.
+                db.execSQL("UPDATE meta SET v = v WHERE k = 'names_fts_mine'")
+                p0 = android.os.SystemClock.elapsedRealtime()
+                longestWait = maxOf(longestWait, p0 - w0)
                 val marks = piece.joinToString(",") { "?" }
                 val args = piece.toTypedArray()
                 db.execSQL("INSERT INTO names_fts (name, ref) SELECT substr(k, instr(k, '|') + 1), ref FROM name_clue WHERE ref IN ($marks)", args)
@@ -1687,11 +1688,17 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         db.execSQL("UPDATE titles SET at = 0 WHERE how IS NOT NULL AND how != 'WRONG'")
     }
 
+    /** A removed playlist: what the library knew of its titles goes (review 10 Dec: it stayed, was read at every start and kept its films from expiring). */
+    fun forgetPlaylist(pl: String) {
+        writableDatabase.execSQL("DELETE FROM titles WHERE pl = ?", arrayOf(pl))
+    }
+
     /** Remove key: every saved score goes. Which title is which work, and what the provider said about it, stay. */
     fun clearRatings() {
         val db = writableDatabase
         db.execSQL("UPDATE works SET imdb = NULL, rt = NULL, at = 0, trailer = NULL, trailer_ok = 0, award = NULL, award_ok = 0, poster = NULL, poster_ok = 0")
-        db.execSQL("UPDATE titles SET how = NULL, at = 0")
+        // The owner's own answers stay (review 10 Dec: "wrong title" marks and hand-picked matches were wiped too).
+        db.execSQL("UPDATE titles SET how = NULL, at = 0 WHERE how IS NULL OR how NOT IN ('WRONG', 'CHOSEN')")
     }
 
     // ---- Details (ids, cast, director, genre, year, length) ----
@@ -1758,11 +1765,11 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         }
         if (d.full) db.execSQL("UPDATE works SET full = 1, coll = ?, name = ?, orig = ? WHERE ref = ?", arrayOf<Any>(d.coll, d.name?.take(200) ?: "", d.orig?.take(200) ?: "", ref))
         if (!d.lang.isNullOrBlank()) db.execSQL("UPDATE works SET lang = ? WHERE ref = ?", arrayOf(d.lang.take(8), ref))
+        // Asked, and TMDB said no language: "" (not NULL), so it is not asked again.
+        else if (d.full) db.execSQL("UPDATE works SET lang = '' WHERE ref = ? AND lang IS NULL", arrayOf(ref))
         for ((name, path) in d.photos) if (path.startsWith("/") && path.length < 80) {
             db.execSQL("UPDATE people SET photo = ? WHERE name = ? AND (photo IS NULL OR photo = '')", arrayOf(path, name))
         }
-        // Asked, and TMDB said no language: "" (not NULL), so it is not asked again.
-        else if (d.full) db.execSQL("UPDATE works SET lang = '' WHERE ref = ? AND lang IS NULL", arrayOf(ref))
         if (d.year > 0) db.execSQL("UPDATE works SET year = ? WHERE ref = ? AND year = 0", arrayOf<Any>(d.year, ref))
         if (d.minutes > 0) db.execSQL("UPDATE works SET minutes = ? WHERE ref = ? AND minutes = 0", arrayOf<Any>(d.minutes, ref))
         for ((names, role) in listOf(d.actors to Detail.ACTOR, d.director to Detail.DIRECTOR)) {

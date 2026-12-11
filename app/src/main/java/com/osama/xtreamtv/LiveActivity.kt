@@ -177,8 +177,11 @@ class LiveActivity : AppCompatActivity() {
         // Back from the player: the highlight on the channel watched last (zapping may have moved it).
         val back = Session.lastLiveId?.let { id -> channels.indexOfFirst { ch -> ch.copies.any { it.id == id } } }?.takeIf { it >= 0 }
         Session.lastLiveId = null
-        if (back != null) { chFocusAt = back; previewed = null; showPreview(channels[back], video = true); focusChannel(back) }
-        else previewed?.let { showPreview(it, video = true) }
+        if (back != null) { chFocusAt = back; previewed = null; showPreview(channels[back], video = false); focusChannel(back) }
+        else previewed?.let { showPreview(it, video = false) }
+        // The video a moment later: inside onResume the page does not count as "in front" yet, and playVideo
+        // refuses then (review 10 Dec: back from the guide or Settings the preview stayed a still picture).
+        chList.post { previewed?.let { if (prefs.channelPreview) playVideo(it) } }
     }
 
     override fun onPause() {
@@ -673,7 +676,8 @@ class LiveActivity : AppCompatActivity() {
             val at = channels.indexOf(ch)
             // With a payload: the row itself stays, and the highlight on it.
             if (at >= 0) chList.adapter?.notifyItemChanged(at, "fav")
-            if (previewed === ch) showPreview(ch, video = false)
+            // And its button: the heart turns at once (review 10 Dec: it changed only at the next channel).
+            if (previewed === ch) { showPreview(ch, video = false); buttons(ch) }
         }
         follow()
         FavouriteHold.tell(this, prefs, ContentType.LIVE, now, before) { follow() }
@@ -824,6 +828,8 @@ class LiveActivity : AppCompatActivity() {
         val made = isFavourite(ch) to GuideSources.addresses(this).isNotEmpty()
         if (made == buttonsMade && box.childCount > 0 && box.findFocus() == null) return
         buttonsMade = made
+        // Made again under the highlight (Favourite pressed): it returns to the same button.
+        val focusAt = box.findFocus()?.let { f -> (f.parent as? ViewGroup)?.indexOfChild(f) } ?: -1
         box.removeAllViews()
         val row = FlowRow(this)
         val gap = (10 * resources.displayMetrics.density).toInt()
@@ -853,6 +859,7 @@ class LiveActivity : AppCompatActivity() {
             }
         }
         box.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (focusAt >= 0) row.getChildAt(focusAt)?.requestFocus()
     }
 
     private var comingJob: kotlinx.coroutines.Job? = null

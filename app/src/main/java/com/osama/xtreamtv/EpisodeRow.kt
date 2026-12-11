@@ -84,8 +84,9 @@ object EpisodeRow {
         val out = episodes.sortedBy { it.number }
         val style = if (out.isNotEmpty() && out.count { it.picture != null } * 2 > out.size) Style.PICTURES else Style.NUMBERS
         // The episode to continue: a started one; else the one after the last watched; else the first.
-        val started = out.indexOfFirst { it.minutesLeft > 0 && !it.watched }
+        // A started one after the last watched (review 10 Dec: E1 left after 5 minutes and E2 to E8 watched said "Continue E1").
         val lastWatched = out.indexOfLast { it.watched }
+        val started = (lastWatched + 1 until out.size).firstOrNull { out[it].minutesLeft > 0 && !out[it].watched } ?: -1
         val upNext = when {
             started >= 0 -> -1
             lastWatched >= 0 && lastWatched + 1 < out.size -> lastWatched + 1

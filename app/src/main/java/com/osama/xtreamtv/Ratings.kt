@@ -184,6 +184,11 @@ object Ratings {
     /** A key typed or pasted: letters, digits, - and _. */
     fun looksLikeKey(text: String): Boolean = text.trim().length in 10..80 && text.trim().all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
+    /** A playlist was removed: its titles leave the library (behind the screen), and the memory is read again. */
+    fun forgetPlaylist(id: String) {
+        saver.execute { runCatching { db.forgetPlaylist(id) }; reload() }
+    }
+
     /** Remove key: ratings off, the key and every saved score gone. */
     fun removeKey(keepTmdb: Boolean = false) {
         // Both keys live in this file: the TMDB key is put back when only the MDBList key goes.
@@ -194,7 +199,8 @@ object Ratings {
         synchronized(cache) { cache.clear(); dirty.clear(); nextBest = null; best = ScoreKeep.Best() }
         scoresVersion++
         cacheFile.delete()
-        saver.execute { runCatching { db.clearRatings() } }
+        // Read again after: the marks the owner made by hand are still in the library.
+        saver.execute { runCatching { db.clearRatings() }; reload() }
         RatingsFill.reset()
         RatingsExtras.clear()
     }

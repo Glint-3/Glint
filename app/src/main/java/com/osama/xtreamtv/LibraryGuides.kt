@@ -103,7 +103,7 @@ object LibraryGuides {
         }
     }
 
-    fun forget(c: Context) = prefs(c).edit().remove("family_guides").remove("guide_offers").remove("guide_fix_out").apply()
+    fun forget(c: Context) = prefs(c).edit().remove("family_guides").remove("family_guides_made").remove("guide_offers").remove("guide_fix_out").apply()
 
     private fun pendingFixes(c: Context): List<JSONObject> =
         runCatching { JSONArray(prefs(c).getString("guide_fix_out", "[]")).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } }.getOrDefault(emptyList())

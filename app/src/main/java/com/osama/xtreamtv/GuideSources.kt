@@ -299,7 +299,8 @@ object GuideSources {
         // The channels the guide files and hand fixes speak for: the provider's own guide does not overwrite them.
         if (anyAnswer) saveOwned(app, taken + fixes.keys)
         log("run ($reason): ${channels.size} channels, $kept with a guide, ${android.os.SystemClock.uptimeMillis() - began} ms")
-        if (kept > 0) android.os.Handler(android.os.Looper.getMainLooper()).post { watchers.forEach { it() } }
+        // Always: a page waiting on "reading now…" must hear that an address could not be read too (review 10 Dec).
+        android.os.Handler(android.os.Looper.getMainLooper()).post { watchers.forEach { it() } }
     }
 
     /** One address: download, read, link, keep. Returns our guide ids that got programmes (null: file unchanged). */
