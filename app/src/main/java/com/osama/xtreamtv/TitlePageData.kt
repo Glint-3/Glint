@@ -183,14 +183,16 @@ object TitlePageData {
     }
 
     /** Off the screen's thread: the library is read and written here (code review, 21 Nov). */
-    suspend fun season(item: StreamItem, season: Int): List<TitleExtras.Episode> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { seasonOff(item, season) }
+    suspend fun season(item: StreamItem, season: Int, arabic: Boolean? = null): List<TitleExtras.Episode> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { seasonOff(item, season, arabic) }
 
-    private suspend fun seasonOff(item: StreamItem, season: Int): List<TitleExtras.Episode> {
+    private suspend fun seasonOff(item: StreamItem, season: Int, arabic: Boolean?): List<TitleExtras.Episode> {
         val ref = refOf(item)?.takeIf { it.startsWith("tmdb/show/") } ?: return emptyList()
         // The episodes' stories in the language of the page's own story (TV 11 Dec: a Turkish series the provider
         // names in Arabic showed its own story in English and its episodes' in Arabic). Each language is kept apart;
         // an answer kept in Arabic under the plain name, from before, is asked again.
-        val ar = runCatching { GlintArt.arabicWords(item) }.getOrDefault(false)
+        // [arabic]: said by the series page from the version chosen there (its sound); else by the card's own rule.
+        val ar = arabic ?: runCatching { GlintArt.arabicWords(item) }.getOrDefault(false)
         val keep = if (ar) "$ref|ar" else ref
         val kept = runCatching { Ratings.db.seasonEpisodes(keep, season) }.getOrNull()
             ?.takeIf { ar || !Versions.hasArabic(it.first) }

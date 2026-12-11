@@ -104,9 +104,18 @@ class TitleSeries(
     /** Another copy chosen (another language): its episodes, from the start of the same season. */
     fun useCopy(id: String) {
         if (id == copyId && (loaded || loading)) return
+        // Another version may read in another language: its episodes' details are asked for again.
+        if (id != copyId) { tmdb.clear(); asked.clear(); tmdbAnswered.clear() }
         copyId = id
         load()
     }
+
+    /**
+     * True when the version chosen on the page is heard in Arabic, false when in another language, null when the
+     * page does not know: the episodes' stories are asked for in that language (TV 11 Dec: the Turkish version of a
+     * series whose card has an Arabic name showed Arabic episode stories).
+     */
+    var arabicStories: () -> Boolean? = { null }
 
     /** The story to show while the highlight rests on an episode (null: the series' own again). */
     var onEpisode: (String?) -> Unit = {}
@@ -240,7 +249,7 @@ class TitleSeries(
     private fun askTmdb(season: Int, then: (() -> Unit)? = null) {
         if (!asked.add(season)) return
         activity.lifecycleScope.launch {
-            val list = runCatching { TitlePageData.season(item, season) }.getOrDefault(emptyList())
+            val list = runCatching { TitlePageData.season(item, season, arabicStories()) }.getOrDefault(emptyList())
             tmdbAnswered.add(season)
             if (list.isEmpty()) {
                 // TMDB has nothing for this season: the provider's pictures, which waited, are drawn now.
