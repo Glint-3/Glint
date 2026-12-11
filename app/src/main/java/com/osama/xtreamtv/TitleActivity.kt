@@ -190,7 +190,7 @@ class TitleActivity : AppCompatActivity() {
             }
             schedulePreview()
         }
-        if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.onSeasonHold = ::openSeasonList }
+        if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.arabicStories = { copies?.let { set -> playCopy()?.let { c -> audioOf(c, set) == "Arabic" } } }; it.onSeasonHold = ::openSeasonList }
         showLoadingRows()
         loadDetails()
         loadCopies()
@@ -1349,37 +1349,13 @@ class TitleActivity : AppCompatActivity() {
                 val three = if (v.lineCount >= 3) v.height else v.height + (3 - v.lineCount) * v.lineHeight
                 v.layoutParams = v.layoutParams.apply { height = three }
             }
-            v.maxLines = 3
-            v.text = text
-            wholeLines(v, text)
+            // Arabic letters stand lower in their line than the page's own: a third line of them was cut in half at
+            // the lines' one height, whatever the lines' measures said (TV 11 Dec, three tries at measuring it). Such
+            // a story is shown alone, on two lines, the second ending in "…"; the episode's name is on its card.
+            val arabic = Versions.hasArabic(text)
+            v.maxLines = if (arabic) 2 else 3
+            v.text = if (arabic) text.substringAfter('\n') else text
         } else storyWas?.let { v.maxLines = 3; v.text = it; storyWas = null }
-    }
-
-    /**
-     * Only whole lines of an episode's words are shown, the last ending in "…": letters that stand taller (Arabic)
-     * left a third line cut in half in the lines' one height (TV 11 Dec). Read from the lines as the view itself
-     * laid them out, before they are drawn. When the episode's own line ("S1 · E1 · its name") is what pushes
-     * the story out, the story alone takes the room.
-     */
-    private fun wholeLines(v: TextView, text: String, alone: Boolean = false) {
-        v.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                v.viewTreeObserver.removeOnPreDrawListener(this)
-                val l = v.layout ?: return true
-                // Another episode's words are in the lines already: theirs is their own check.
-                if (storyWas == null || v.text?.toString() != (if (alone) text.substringAfter('\n') else text)) return true
-                val room = v.height - v.paddingTop - v.paddingBottom + dp(2)
-                val has = minOf(l.lineCount, v.maxLines)
-                var n = has
-                while (n > 1 && l.getLineBottom(n - 1) > room) n--
-                if (n == has) return true
-                if (!alone && n < 3 && '\n' in text) {
-                    v.text = text.substringAfter('\n')
-                    wholeLines(v, text, alone = true)
-                } else v.maxLines = n
-                return false
-            }
-        })
     }
 
     /** True once the story lines were given their one height ([episodeStory]). */
