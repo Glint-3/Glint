@@ -22,6 +22,7 @@ touches the start or scrolling, the checks run on the TV with the speed check. E
 | Search | `glint_more_check.py search` | `test.py more` | yes (since 5 Dec) |
 | Settings | `glint_more_check.py settings` | `test.py more` | yes (since 5 Dec) |
 | The library's data | `glint_data_check.py` | `test.py data` | yes, after the walks |
+| Tablet (taps and swipes, on a pretend tablet) | `glint_tablet_check.py` | `test.py tablet` | yes (**Tablet**, once the Tablet branch is on Test) |
 | Speed, smoothness, memory | `glint_perf_check.py` | `test.py perf` | yes, its own run |
 | Hours of use | `glint_long_run.py` | by hand | yes, its own run |
 | Name rules, backup format, library upgrade, report cleaning | unit tests in `app/src/test` | `test.py golden`, `./gradlew testDebugUnitTest` | yes, on every push (`1 Check`) |
@@ -37,6 +38,7 @@ and removed in the clean-up before the release (plan item r13).
 | Every push (`1 Check`) | Nothing private in the files, the highlight rule (`check_focus.py`), the unit tests | the run's page |
 | Every push to `Test` (`2 Test Build`) | Builds the test app; the file stays with the run, no release | the run's page, "Artifacts" |
 | Every night, if `Test` changed that day (`3 Night Tests`) | **Screens** and **Small TV** (1.5 GB of memory): Home, Movies, Series, Live TV, Search and Settings with the remote keys, then the **data check** (`qa/glint-on-emulator.sh screens`); about 30 min each | the run's Summary page |
+| The same night | **Tablet**: a pretend tablet with taps and swipes: full screen, Home rests on a whole row, Live TV chooses then plays, the player answers a tap, the tablet's words, and the same device asked to be a TV gets none of it (`qa/glint-on-emulator.sh tablet`); about 10 min | the run's Summary page |
 | The same night | **Speed**: start, first rows, page switch, memory read all through with the screen it peaked on (`qa/glint-on-emulator.sh perf`); red on memory over 400 MB; frames are written down, never judged; about 12 min | the run's Summary page |
 | The same night, last | **Long Run** (`glint_long_run.py`, 150 min, 2 GB of memory): the same round over and over; memory at rest, Movies' opening time and storage, last quarter against the first; trends are told, not red, until enough nights are known; nightly until one week after the first release | the run's Summary page |
 | All four night runs | Red on: a failed check, a check that did not run to its end, a crash, a freeze (not responding: the stall gate), or the TV closing the app while it is on screen | "Red: what needs fixing", first on the Summary page |

@@ -21,7 +21,7 @@ A release is not made on GitHub: it is built and signed on the owner's computer 
 |---|---|---|---|
 | **1 Check** | After every push | Looks for anything private, checks every screen works with the remote, runs the unit tests | About 5 minutes |
 | **2 Test Build** | After every push to Test | Builds the test app, to prove it still builds | About 5 minutes |
-| **3 Night Tests** | Once a night, only if Test changed that day | Walks the app on pretend TVs: screens, speed, a small TV with little memory, and a long run of hours | 4 to 5 hours |
+| **3 Night Tests** | Once a night, only if Test changed that day | Walks the app on pretend TVs: screens, speed, a small TV with little memory, a pretend tablet with taps and swipes, and a long run of hours | 4 to 5 hours |
 
 ## Where To Look
 

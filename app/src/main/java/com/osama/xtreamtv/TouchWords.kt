@@ -18,6 +18,7 @@ object TouchWords {
         Regex("\\bpress OK\\b") to "tap",
         Regex("\\(OK undoes\\)") to "(tap to undo)",
         Regex("\\bUp / Down: next channel\\b") to "Swipe sideways: next channel",
+        Regex("\\bMove, OK, Back and end of row\\b") to "Taps, Back and end of row",
         Regex("\\bOK to\\b") to "Tap to",
         Regex("\\bOK (picks|goes|types|opens)\\b") to "a tap $1",
         Regex("\\bRemote: arrows pick a letter, a tap types it, Back deletes\\b") to "Tap a letter to type it",

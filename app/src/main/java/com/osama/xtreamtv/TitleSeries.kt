@@ -630,8 +630,29 @@ class TitleSeries(
     }
 
     /** The five cards of the set shown; [focusAt] gets the highlight (-1: none). */
+    /**
+     * Under a finger (a tablet or a phone) a swipe along the episodes brings the next five or the five before:
+     * what Right on the last card and Left on the first do with a remote.
+     */
+    private val swipe by lazy {
+        android.view.GestureDetector(activity, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val r = row ?: return false
+                val dx = e2.rawX - (e1?.rawX ?: return false)
+                val dy = e2.rawY - e1.rawY
+                if (kotlin.math.abs(dx) < dp(60) || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.5f) return false
+                if (dx < 0 && set < r.sets - 1) { set++; drawSet(0); return true }
+                if (dx > 0 && set > 0) { set--; drawSet(0); return true }
+                return false
+            }
+        })
+    }
+    private val swipeTouch = View.OnTouchListener { _, e -> swipe.onTouchEvent(e) }
+
     private fun drawSet(focusAt: Int) {
         val r = row ?: return
+        val touch = Device.isTouch(activity)
+        if (touch) { cards.isClickable = true; cards.setOnTouchListener(swipeTouch) }
         // The highlight is in the cards about to be replaced: the row itself holds it meanwhile, so it never
         // leaves for the Play button and back (TV 11 Dec: it travelled for a moment at every next five).
         if (cards.hasFocus()) { cards.setTag(R.id.focus_fx, true); cards.isFocusable = true; held = cards.requestFocus() }
@@ -647,6 +668,7 @@ class TitleSeries(
             v.layoutParams = LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = if (i < EpisodeRow.SET - 1) gap else 0; leftMargin = 0 }
             dress(v, c, w)
             TitleRows.roundPicture(v)
+            if (touch) v.setOnTouchListener(swipeTouch)
             v.setOnFocusChangeListener { fv, has ->
                 scaleOnFocus.onFocusChange(fv, has)
                 if (has) onEpisode(storyOf(index, c)) else cards.post { if (cards.findFocus() == null) onEpisode(null) }

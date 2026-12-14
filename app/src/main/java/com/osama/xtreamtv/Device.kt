@@ -27,8 +27,20 @@ object Device {
         // The screen as Android reports it, not as Glint resizes it ([Look.wrap]).
         val dm = Resources.getSystem().displayMetrics
         val shortDp = if (dm.density > 0f) (minOf(dm.widthPixels, dm.heightPixels) / dm.density).toInt() else 0
-        kindOf(television, pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK), pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN), shortDp)
+        (asked() ?: kindOf(television, pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK), pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN), shortDp))
             .also { known = it }
+    }
+
+    /**
+     * Test builds only: a check may ask for a kind (`adb shell setprop debug.glint.device tv`), so one pretend
+     * device can show that a TV gets none of what a tablet gets. A released app never reads it.
+     */
+    private fun asked(): Kind? {
+        if (!BuildConfig.GLINT_TEST) return null
+        return try {
+            val v = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.device") as? String
+            Kind.values().firstOrNull { it.name.equals(v, ignoreCase = true) }
+        } catch (e: Exception) { null }
     }
 
     fun isTv(context: Context) = kind(context) == Kind.TV

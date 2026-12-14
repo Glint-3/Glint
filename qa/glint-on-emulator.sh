@@ -5,6 +5,9 @@
 #   bash qa/glint-on-emulator.sh screens   Home, Movies and Series with the remote keys, then the data
 #                                          check (fd14, DATA-CHECK.md); red on a failed check
 #   bash qa/glint-on-emulator.sh perf      speed, smoothness and memory (red on memory over 400 MB)
+#   bash qa/glint-on-emulator.sh tablet    on a pretend tablet, with taps and swipes: full screen, rows that rest
+#                                          whole, Live TV and the player under a finger, the tablet's words, and
+#                                          that a TV gets none of it (scripts/uitest/glint_tablet_check.py)
 #   bash qa/glint-on-emulator.sh long      hours of use: memory, speed and storage at the end against the
 #                                          start (told, not red, until enough nights are known)
 #
@@ -79,7 +82,9 @@ run_check() {
 # The first opening reads the whole playlist ("Getting Home ready"). The perf test measures it
 # itself; the screens test waits for it here, then lets the pages be worked out behind Home.
 first_start() {
-  adb shell monkey -p "$PKG" -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1
+  # (A tablet has no TV launcher.)
+  local launcher=LEANBACK_LAUNCHER; [ "$MODE" = "tablet" ] && launcher=LAUNCHER
+  adb shell monkey -p "$PKG" -c android.intent.category.$launcher 1 >/dev/null 2>&1
   for _ in $(seq 150); do
     if adb logcat -d -s GlintSpeed:I | grep -q ' home [0-9]'; then break; fi
     sleep 2
@@ -92,6 +97,9 @@ first_start() {
 : > "$OUT/red.txt"
 if [ "$MODE" = "perf" ]; then
   run_check perf python3 scripts/uitest/glint_perf_check.py --first --night
+elif [ "$MODE" = "tablet" ]; then
+  first_start
+  run_check tablet python3 scripts/uitest/glint_tablet_check.py
 elif [ "$MODE" = "long" ]; then
   first_start
   run_check long python3 scripts/uitest/glint_long_run.py --minutes "${GLINT_LONG_MINUTES:-150}"
