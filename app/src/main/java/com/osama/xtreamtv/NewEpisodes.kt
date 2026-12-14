@@ -30,6 +30,8 @@ object NewEpisodes {
         val since: Long,
         /** Every new episode, oldest first (saved with the list; empty when read back). */
         val all: List<Ep> = emptyList(),
+        /** The ids of the new episodes the card stands for (as read back by [cached]): what [hide] takes away. */
+        val ids: List<String> = emptyList(),
     ) {
         val label get() = "S$season · E${number ?: "?"}"
     }
@@ -65,28 +67,52 @@ object NewEpisodes {
         android.util.Log.i("GlintData", "new episodes for tests: ${Versions.shownName(s)} S${season}E$number")
     }
 
-    /** What the last look found, for the playlist in use; nothing watched since. */
+    // ---- Taken off by hand (Hold OK on Home's row, owner 14 Dec) ----
+
+    private const val HIDDEN_MAX = 400
+
+    private fun hidden(context: Context, pl: String): Set<String> =
+        store(context).getString("hidden_$pl", null)?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    /**
+     * These new episodes are shown as new no more (the viewer took their card off the row). Only these: an
+     * episode that comes later is new again. The newest [HIDDEN_MAX] are remembered.
+     */
+    fun hide(context: Context, episodeIds: List<String>) {
+        val pl = Prefs(context).activeId ?: return
+        val now = (hidden(context, pl).toList() - episodeIds.toSet() + episodeIds).takeLast(HIDDEN_MAX)
+        store(context).edit().putString("hidden_$pl", now.joinToString(",")).apply()
+    }
+
+    /** Undo of [hide]. */
+    fun unhide(context: Context, episodeIds: List<String>) {
+        val pl = Prefs(context).activeId ?: return
+        store(context).edit().putString("hidden_$pl", (hidden(context, pl).toList() - episodeIds.toSet()).joinToString(",")).apply()
+    }
+
+    /** What the last look found, for the playlist in use; nothing watched or taken off since. */
     fun cached(context: Context): List<Fresh> {
         val pl = Prefs(context).activeId ?: return emptyList()
         val raw = store(context).getString("list_$pl", null) ?: return emptyList()
         val prefs = Prefs(context)
+        val hidden = hidden(context, pl)
         return runCatching {
             val a = JSONArray(raw)
             (0 until a.length()).mapNotNull { i ->
                 val o = a.getJSONObject(i)
-                fun seen(id: String) = prefs.isWatched("ep_$id") || prefs.position("ep_$id") > 0
+                fun seen(id: String) = id in hidden || prefs.isWatched("ep_$id") || prefs.position("ep_$id") > 0
                 val all = o.optJSONArray("all")
                 if (all != null && all.length() > 0) {
                     // The new episodes not seen yet, oldest first: the card plays the first and counts them all.
                     val left = (0 until all.length()).map { all.getJSONObject(it) }.filter { !seen(it.getString("id")) }
                     val e = left.firstOrNull() ?: return@mapNotNull null
                     Fresh(o.getString("sid"), o.getString("name"), o.optString("image").ifEmpty { null }, e.getString("id"), e.optString("ext", "mp4"),
-                        e.optInt("season"), e.optInt("num", -1).takeIf { it >= 0 }, e.optString("title"), left.size, o.optLong("since"))
+                        e.optInt("season"), e.optInt("num", -1).takeIf { it >= 0 }, e.optString("title"), left.size, o.optLong("since"), ids = left.map { it.getString("id") })
                 } else {
                     val ep = o.getString("ep")
                     if (seen(ep)) null
                     else Fresh(o.getString("sid"), o.getString("name"), o.optString("image").ifEmpty { null }, ep, o.optString("ext", "mp4"),
-                        o.optInt("season"), o.optInt("num", -1).takeIf { it >= 0 }, o.optString("title"), o.optInt("count", 1), o.optLong("since"))
+                        o.optInt("season"), o.optInt("num", -1).takeIf { it >= 0 }, o.optString("title"), o.optInt("count", 1), o.optLong("since"), ids = listOf(ep))
                 }
             }
         }.getOrDefault(emptyList())

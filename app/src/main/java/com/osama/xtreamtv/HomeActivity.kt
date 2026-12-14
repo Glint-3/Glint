@@ -213,7 +213,7 @@ class HomeActivity : AppCompatActivity() {
         newAdapter = row(R.id.row_new, R.layout.item_g_new_episode, { _, item ->
             val e = freshById[item.id] ?: return@row openTitle(item)
             resumeWatching(WatchEntry("ep_${e.episodeId}", ContentType.SERIES, e.episodeId, e.ext, e.name, e.label, e.image, seriesId = e.seriesId), api)
-        }, onLongClick = ::toggleHomeFavorite, onBindExtra = ::bindNewEpisode)
+        }, onLongClick = ::hideNewEpisode, onBindExtra = ::bindNewEpisode)
         topRatedAdapter = row(R.id.row_top_rated, R.layout.item_g_poster, { _, item -> openTitleOrMore(item) }, onLongClick = ::toggleHomeFavorite)
         topSeriesAdapter = row(R.id.row_top_series, R.layout.item_g_poster, { _, item -> openTitleOrMore(item) }, onLongClick = ::toggleHomeFavorite)
         freshAdapter = row(R.id.row_fresh, R.layout.item_g_poster, { _, item ->
@@ -360,6 +360,26 @@ class HomeActivity : AppCompatActivity() {
         FavouriteHold.tell(this, prefs, item.type, added, before, gone) { follow(); window.decorView.postDelayed({ MessagePill.returnTo(place) }, GlintMotion.PILL_OUT) }
         follow()
         if (gone) window.decorView.post { if (generateSequence(currentFocus) { it.parent as? View }.none { it.id == R.id.home_rows }) MessagePill.returnTo(place) }
+    }
+
+    /**
+     * Hold OK in New episodes: the card leaves the row at once, with a message and Undo (owner, 14 Dec). Only the
+     * episodes it stood for: the series stays in My list, and a later episode shows again.
+     */
+    private fun hideNewEpisode(@Suppress("UNUSED_PARAMETER") position: Int, item: StreamItem) {
+        val ids = freshById[item.id]?.ids?.takeIf { it.isNotEmpty() } ?: return
+        val place = MessagePill.place(currentFocus)
+        MessagePill.leaveLast(place)
+        fun redraw() { askedByUser(); loadNewEpisodes() }
+        NewEpisodes.hide(this, ids)
+        redraw()
+        Diag.log("lists", "new episodes: a card taken off by hand (${ids.size} episodes)")
+        MessagePill.showWithUndo(this, "Removed from New episodes", R.drawable.ic_g_eye_off) {
+            NewEpisodes.unhide(this, ids)
+            redraw()
+            window.decorView.postDelayed({ MessagePill.returnTo(place) }, GlintMotion.PILL_OUT)
+        }
+        window.decorView.post { if (generateSequence(currentFocus) { it.parent as? View }.none { it.id == R.id.home_rows }) MessagePill.returnTo(place) }
     }
 
     /** The favorite star on every Home poster row, from the saved favorites. */

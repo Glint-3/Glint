@@ -184,7 +184,7 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             "time" -> if (started) value.split('|').let { p -> p.getOrNull(0)?.toFloatOrNull()?.let { c -> moved(c); listener?.onTime(c, p.getOrNull(1)?.toFloatOrNull() ?: 0f) } }
             "resume" -> if (started) listener?.onResume()
             // 101 and 150: the uploader doesn't allow the video outside YouTube. 100: removed.
-            "error" -> fail(if (value == "101" || value == "150" || value == "152" || value == "153") "embed" else "error $value")
+            "error" -> { failCode = value.take(6); fail(if (value == "101" || value == "150" || value == "152" || value == "153") "embed" else "error $value") }
         }
     }
 
@@ -199,9 +199,13 @@ class TrailerView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         armStuck()
     }
 
+    private var failCode: String? = null
+
     private fun fail(reason: String) {
         // In the problem report (r16): the reason only, never the title or the address.
-        Diag.log("trailer", "did not play: ${reason.take(80)}")
+        // With YouTube's own number when it gave one (101/150: the uploader's choice; 152/153: the player's set-up).
+        Diag.log("trailer", "did not play: ${reason.take(80)}" + (failCode?.takeIf { reason == "embed" }?.let { " ($it)" } ?: ""))
+        failCode = null
         val l = listener
         stop()
         l?.onFailed(reason)

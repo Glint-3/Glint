@@ -1036,7 +1036,9 @@ object Diag {
         val card = place(focus)
         activity.window.decorView.postDelayed({
             when {
-                MessagePill.lastShownAt >= at -> Unit                        // a message: it did something
+                // A message: it did something. On some remotes the hold is answered a moment before the
+                // key's first repeat reaches here (owner's TV, 12 Dec: 5 false alarms right after the message).
+                MessagePill.lastShownAt >= at - 1200 -> Unit
                 screen != where -> log("ui", "long-press OK on $where ($card) has no action of its own: it opened $screen like a normal OK")
                 !activity.isFinishing && activity.hasWindowFocus() -> log("ui", "long-press OK did nothing on $where ($card)")
             }

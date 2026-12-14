@@ -171,7 +171,7 @@ object Taste {
     /** A title in Picked for You, and why it is there ("Because you watched Interstellar"), when known. */
     class Pick(val item: StreamItem, val because: String?)
 
-    /** [personal] false: fewer than 3 titles watched yet, so the row shows the best rated ("Top picks for you"). */
+    /** [personal] false: fewer than 3 titles watched or in My list yet, so the row shows the best rated ("Top picks for you"). */
     class Picks(val personal: Boolean, val list: List<Pick>)
 
     @Volatile private var memo: Pair<String, Picks>? = null
@@ -209,7 +209,9 @@ object Taste {
         for (id in seriesWatched) byIdSeries[id]?.let { likes.add(Triple(it, 1.0, true)) }
         for (id in favMovies) byIdMovie[id]?.let { likes.add(Triple(it, 2.0, false)) }
         for (id in favSeries) byIdSeries[id]?.let { likes.add(Triple(it, 2.0, false)) }
-        val watchedCount = (watchedMovies + farMovies).distinct().size + seriesWatched.size
+        // What the row may be made from: titles watched AND titles in My list (owner's TV, 14 Dec: with a full My list
+        // and little watched to the end, the row stayed "Top picks for you", the same best-rated titles every day).
+        val watchedCount = likes.map { "${it.first.type.name}:${it.first.id}" }.distinct().size
 
         val d = data(pl)
         val pool = when (kind) { ContentType.MOVIE -> movies; ContentType.SERIES -> series; else -> movies + series }
