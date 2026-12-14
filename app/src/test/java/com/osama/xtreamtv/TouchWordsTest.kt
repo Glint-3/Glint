@@ -32,4 +32,13 @@ class TouchWordsTest {
         assertEquals("or tap the letters", t("or pick the letters with the remote"))
         assertEquals("paused while you use the screen", t("paused while you use the remote"))
     }
+
+    @Test
+    fun okBecomesATap() {
+        assertEquals("Tap to continue", TouchWords.say("OK to continue", "tablet"))
+        assertEquals("Removed · Tap to undo", TouchWords.say("Removed · OK to undo", "tablet"))
+        assertEquals("No guide for this channel  ·  Tap to watch", TouchWords.say("No guide for this channel  ·  OK to watch", "tablet"))
+        assertEquals("Go back to cancel", TouchWords.say("Press Back to cancel", "tablet"))
+        assertEquals("Tap a letter to type it", TouchWords.say("Remote: arrows pick a letter, OK types it, Back deletes", "tablet"))
+    }
 }

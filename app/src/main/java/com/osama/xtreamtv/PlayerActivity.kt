@@ -1835,6 +1835,12 @@ class PlayerActivity : AppCompatActivity() {
             android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { rightMargin = edge; bottomMargin = dp(44) })
         rootFrame().addView(view, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         screensaver = view
+        // Under a finger a tap continues, as OK does on the remote (owner, 14 Dec: the screen said "OK to continue").
+        if (Device.isTouch(this)) view.setOnClickListener {
+            hideScreensaver()
+            player?.playWhenReady = true
+            showPlayPauseFlash(true)
+        }
         fun tick() {
             clock.text = Clock.fmt().format(java.util.Date())
             date.text = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date())
