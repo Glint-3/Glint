@@ -137,9 +137,16 @@ object NewEpisodes {
         // (owner, 4 Dec: Game of Thrones and Chernobyl each twice on Home).
         val refs = Taste.refs(pl)
         val works = HashSet<String>()
-        for ((sid, info) in mine.entries.take(MAX_SERIES)) {
-            val work = refs?.refOf?.get("${ContentType.SERIES.name}:$sid")
+        val watching = prefs.continueWatching(ContentType.SERIES).mapNotNull { it.seriesId }.toSet()
+        for ((listed, info) in mine.entries.take(MAX_SERIES)) {
+            val work = refs?.refOf?.get("${ContentType.SERIES.name}:$listed")
             if (work != null && !works.add(work)) continue
+            // The version the viewer watches (owner, 14 Dec: a series in Turkish and dubbed shows the new episode of
+            // the one watched last). Being watched: that entry is the newest of its work in [mine] already. Only in
+            // My list: the version chosen on the series' page, when it is still a copy of this work.
+            val sid = if (work == null || listed in watching) listed
+                else prefs.chosenCopy(StreamItem(ContentType.SERIES, listed, info.first, null, null, null, null, null))
+                    ?.takeIf { it != listed && refs?.refOf?.get("${ContentType.SERIES.name}:$it") == work } ?: listed
             // A series that has ended has no new episodes (owner, 4 Dec): what the provider adds to it is an upload.
             if (work != null && Ratings.db.workStatus(work).let { it == "Ended" || it == "Canceled" }) continue
             // Background work: it waits for the screen at the provider's door (ProviderGate).
