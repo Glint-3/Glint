@@ -2472,6 +2472,9 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val of = HashMap<View, Pair<String, Choice>>()
         var current: View? = null
         var previewJob: kotlinx.coroutines.Job? = null
+        // Under a finger nothing is highlighted: the line a tap chose stands in for it (large, its best on the right).
+        val touch = Device.isTouch(this)
+        var chosen: View? = null
 
         // The names: the one under the highlight large and white, the others fading with their distance.
         fun style(focused: View?) {
@@ -2563,6 +2566,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                         true
                     }
                     setOnClickListener {
+                        // A finger's first tap chooses the line (what a TV's highlight does), a tap on the chosen one opens it.
+                        if (touch && chosen !== this) { chosen = this; style(this); preview(section.first, c); return@setOnClickListener }
                         // The highlight goes back to where the list was opened from first, so that is the
                         // place this page returns to (it fell on the Home tab: owner, 2026-11-16).
                         val sameAsHere = c.id == when { scope.none -> CAT_ALL; scope.cat != null -> scope.cat; scope.genre != null -> "genre:${scope.genre}"; scope.lang != null -> "lang:${scope.lang}"; else -> null }
@@ -2589,7 +2594,9 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
           style(null)
           scroller.scrollTo(0, 0)
           (current ?: stops.firstOrNull())?.requestFocus()
+          if (touch) (current ?: stops.firstOrNull())?.let { v -> chosen = v; style(v); of[v]?.let { preview(it.first, it.second) } }
         }
+        if (touch) for ((i, t) in tabViews.withIndex()) { t.isClickable = true; t.setOnClickListener { showGroup(i, null) } }
         panel = sheet
         panelStops = stops
         panelPrev = { if (group > 0) showGroup(group - 1, null) }

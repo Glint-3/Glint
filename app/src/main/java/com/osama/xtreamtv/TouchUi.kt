@@ -40,20 +40,31 @@ object TouchUi {
         hide()
         // A list, the keyboard or another app in front brings the bars back: they go again when this screen is in front.
         decor.viewTreeObserver.addOnWindowFocusChangeListener { has -> if (has) hide() }
-        // The TV's words in this device's own ([TouchWords]), a moment after each time the screen is laid out.
+        // The TV's words in this device's own ([TouchWords]): looked at a moment after the screen draws something
+        // new, at most once in that moment (waiting for the screen to settle left a line unchanged for seconds on a
+        // page that keeps moving, such as the guide: 14 Dec).
         val device = if (Device.kind(activity) == Device.Kind.PHONE) "phone" else "tablet"
-        val words = Runnable { words(decor, device) }
-        decor.viewTreeObserver.addOnGlobalLayoutListener { decor.removeCallbacks(words); decor.postDelayed(words, 40) }
+        var waiting = false
+        val words = Runnable { waiting = false; words(decor, device) }
+        decor.viewTreeObserver.addOnPreDrawListener {
+            if (!waiting) { waiting = true; decor.postDelayed(words, 60) }
+            true
+        }
     }
 
     private fun words(view: View, device: String) {
         if (view is android.widget.EditText) return
         if (view is android.widget.TextView) {
             val text = view.text
-            // (A text with its own marks, such as a symbol inside it, is left alone.)
-            if (text.isNotEmpty() && TouchWords.mayApply(text) && !(text is android.text.Spanned && text.getSpans(0, text.length, Any::class.java).isNotEmpty())) {
-                val said = TouchWords.say(text.toString(), device)
-                if (said != text.toString()) view.text = said
+            if (text.isNotEmpty() && TouchWords.mayApply(text)) {
+                if (text is android.text.Spanned) {
+                    // A text with marks in it (the guide's red LIVE, a symbol): only the words change, in place.
+                    val changes = TouchWords.changes(text.toString(), device)
+                    if (changes.isNotEmpty()) view.text = android.text.SpannableStringBuilder(text).apply { for ((from, to, words) in changes) replace(from, to, words) }
+                } else {
+                    val said = TouchWords.say(text.toString(), device)
+                    if (said != text.toString()) view.text = said
+                }
             }
             return
         }

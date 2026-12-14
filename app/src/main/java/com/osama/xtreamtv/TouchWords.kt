@@ -17,6 +17,7 @@ object TouchWords {
         Regex("\\bPress OK\\b") to "Tap",
         Regex("\\bpress OK\\b") to "tap",
         Regex("\\(OK undoes\\)") to "(tap to undo)",
+        Regex("\\bUp / Down: next channel\\b") to "Swipe sideways: next channel",
         Regex("\\bOK to\\b") to "Tap to",
         Regex("\\bOK (picks|goes|types|opens)\\b") to "a tap $1",
         Regex("\\bRemote: arrows pick a letter, a tap types it, Back deletes\\b") to "Tap a letter to type it",
@@ -32,7 +33,23 @@ object TouchWords {
     )
 
     /** True when [text] may hold one of the TV's words (a quick look before the rules). */
-    fun mayApply(text: CharSequence): Boolean = text.contains("TV") || text.contains("OK") || text.contains("remote")
+    fun mayApply(text: CharSequence): Boolean = text.contains("TV") || text.contains("OK") || text.contains("remote") || text.contains("Back") || text.contains("Up / Down")
+
+    /**
+     * The changes that turn [text] into what a [device] says, as (start, end, new words) from the last to the first,
+     * so a text with marks in it (a coloured word, a symbol) keeps them: each stretch is replaced where it stands.
+     */
+    fun changes(text: String, device: String): List<Triple<Int, Int, String>> {
+        val out = ArrayList<Triple<Int, Int, String>>()
+        val taken = ArrayList<IntRange>()
+        fun add(range: IntRange, to: String) {
+            if (taken.any { it.first <= range.last && range.first <= it.last }) return
+            taken.add(range); out.add(Triple(range.first, range.last + 1, to))
+        }
+        tv.findAll(text).forEach { add(it.range, "${it.groupValues[1]} $device") }
+        for ((rule, to) in rules) rule.findAll(text).forEach { m -> add(m.range, rule.replace(m.value, to)) }
+        return out.sortedByDescending { it.first }
+    }
 
     /** [text] as a [device] says it ("tablet" or "phone"). */
     fun say(text: String, device: String): String {

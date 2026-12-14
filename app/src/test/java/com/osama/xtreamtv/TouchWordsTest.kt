@@ -41,4 +41,13 @@ class TouchWordsTest {
         assertEquals("Go back to cancel", TouchWords.say("Press Back to cancel", "tablet"))
         assertEquals("Tap a letter to type it", TouchWords.say("Remote: arrows pick a letter, OK types it, Back deletes", "tablet"))
     }
+
+    @Test
+    fun changesInPlaceGiveTheSameWords() {
+        for (text in listOf("LIVE  ·  Today 19:00 – 20:00  ·  OK to watch", "Hold OK on this TV, then press OK", "Live TV", "Press Back to cancel")) {
+            val b = StringBuilder(text)
+            for ((from, to, words) in TouchWords.changes(text, "tablet")) b.replace(from, to, words)
+            assertEquals(TouchWords.say(text, "tablet"), b.toString())
+        }
+    }
 }

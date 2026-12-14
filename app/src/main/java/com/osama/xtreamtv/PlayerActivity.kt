@@ -664,7 +664,7 @@ class PlayerActivity : AppCompatActivity() {
         PlayerTouch(this, playerView, object : PlayerTouch.Actions {
             override val live get() = isLive
             override fun tap() {
-                if (isLive) return toggleOverlay()
+                if (isLive) return if (channelsPanel.visibility == View.VISIBLE) closeChannels() else toggleOverlay()
                 lastMouseClick = SystemClock.uptimeMillis()
                 when {
                     shelfOpen -> closeShelf()
