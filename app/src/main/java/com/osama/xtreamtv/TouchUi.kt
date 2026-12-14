@@ -1,0 +1,115 @@
+package com.osama.xtreamtv
+
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.os.Build
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ScrollView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.recyclerview.widget.RecyclerView
+
+/**
+ * What a tablet or a phone needs on top of the TV screens (started 14 Dec 2026). Everything here asks
+ * [Device] first and does nothing on a TV.
+ */
+object TouchUi {
+
+    /**
+     * In onCreate of every screen ([Look.applyBackground]): the whole glass is Glint's, as on a TV. Android's
+     * status bar and its app bar come back with a swipe from the edge and leave again by themselves.
+     */
+    fun screen(activity: Activity) {
+        if (!Device.isTouch(activity)) return
+        // Either way up, never upright (the screens are the TV's).
+        runCatching { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
+        val window = activity.window
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val decor = window.decorView
+        fun hide() = WindowInsetsControllerCompat(window, decor).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        hide()
+        // A list, the keyboard or another app in front brings the bars back: they go again when this screen is in front.
+        decor.viewTreeObserver.addOnWindowFocusChangeListener { has -> if (has) hide() }
+    }
+
+    /**
+     * Home's rows under a finger: when the finger lets go and the page has come to rest, it glides the last bit so a
+     * row's title sits at the top, as the remote leaves it (never half a row cut by the hero: owner, 14 Dec). While
+     * it moves, the rows fade out under the hero over a short distance.
+     */
+    fun settleOnRows(scroll: ScrollView, column: ViewGroup) {
+        if (!Device.isTouch(scroll.context)) return
+        scroll.isVerticalFadingEdgeEnabled = true
+        scroll.setFadingEdgeLength((28 * scroll.resources.displayMetrics.density).toInt())
+        var last = -1
+        var still = 0
+        val watch = object : Runnable {
+            override fun run() {
+                if (scroll.scrollY != last) { last = scroll.scrollY; still = 0; scroll.postDelayed(this, 60); return }
+                if (++still < 2) { scroll.postDelayed(this, 60); return }
+                val max = (column.height - scroll.height).coerceAtLeast(0)
+                val to = nearest(tops(column), scroll.scrollY, max)
+                if (to != scroll.scrollY) scroll.smoothScrollTo(0, to)
+            }
+        }
+        scroll.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { scroll.removeCallbacks(watch); roomForLast(scroll, column) }
+                MotionEvent.ACTION_MOVE -> scroll.removeCallbacks(watch)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { scroll.removeCallbacks(watch); last = -1; still = 0; scroll.postDelayed(watch, 60) }
+            }
+            false
+        }
+    }
+
+    /**
+     * Room under the last row, so it too can come up to the top like every other row (the remote's own rule in
+     * HomeActivity): without it the page ends with a row cut in half under the hero.
+     */
+    private fun roomForLast(scroll: ScrollView, column: ViewGroup) {
+        var last: View? = null
+        var title: View? = null
+        for (i in 0 until column.childCount) {
+            val row = column.getChildAt(i)
+            if (row !is RecyclerView || row.visibility != View.VISIBLE || row.height == 0) continue
+            last = row
+            title = column.getChildAt(i - 1)?.takeIf { it.visibility == View.VISIBLE && it !is RecyclerView }
+        }
+        val row = last ?: return
+        val margin = title?.let { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin } ?: 0
+        val need = (scroll.height - (row.bottom - (title?.top ?: row.top)) - margin).coerceAtLeast((24 * scroll.resources.displayMetrics.density).toInt())
+        if (column.paddingBottom != need) column.setPadding(column.paddingLeft, column.paddingTop, column.paddingRight, need)
+    }
+
+    /** Where each shown row rests: its title at the top (the row itself when it has no title). */
+    private fun tops(column: ViewGroup): List<Int> {
+        val out = ArrayList<Int>()
+        for (i in 0 until column.childCount) {
+            val row = column.getChildAt(i)
+            if (row !is RecyclerView || row.visibility != View.VISIBLE || row.height == 0) continue
+            val title = column.getChildAt(i - 1)?.takeIf { it.visibility == View.VISIBLE && it !is RecyclerView }
+            out += (title?.top ?: row.top) - (title?.let { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin } ?: 0)
+        }
+        return out
+    }
+
+    /**
+     * The resting place nearest to [at] among [tops], never past [max] (the page's end, where it stays). Apart from
+     * Android so it can be tested.
+     */
+    internal fun nearest(tops: List<Int>, at: Int, max: Int): Int {
+        if (at >= max) return max
+        val places = (tops.map { it.coerceIn(0, max) } + 0 + max).distinct()
+        return places.minByOrNull { Math.abs(it - at) } ?: at
+    }
+}

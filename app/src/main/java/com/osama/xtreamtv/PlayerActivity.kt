@@ -529,6 +529,8 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 true
             }
+            // A tablet or a phone: the finger's own gestures replace the mouse click above.
+            if (Device.isTouch(this)) touch.install()
             playerView.requestFocus()
             setupVodChrome()
             resetEpisodePrompts()
@@ -630,6 +632,52 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = if (isLive) p else EpisodeAwarePlayer(p)
 
         if (isLive) playChannel(channelIndex) else startVod()
+        if (Device.isTouch(this)) touch.install()
+    }
+
+    /** The player under a finger, on a tablet or a phone ([PlayerTouch]); a TV never installs it. */
+    private val touch by lazy {
+        PlayerTouch(this, playerView, object : PlayerTouch.Actions {
+            override val live get() = isLive
+            override fun tap() {
+                if (isLive) return toggleOverlay()
+                lastMouseClick = SystemClock.uptimeMillis()
+                when {
+                    shelfOpen -> closeShelf()
+                    menuPanel.visibility == View.VISIBLE -> closeMenu()
+                    controlsShown() -> controls.hide()
+                    else -> controls.show()
+                }
+            }
+            override fun playPause() {
+                if (isLive) return toggleOverlay()
+                val p = player ?: return
+                p.playWhenReady = !p.playWhenReady
+                showPlayPauseFlash(p.playWhenReady)
+            }
+            override fun jump(forward: Boolean) { if (!isLive) quickSeek(if (forward) forwardMs() else -backMs()) }
+            override fun up() {
+                if (isLive) { overlay.visibility = View.GONE; openChannels() }
+                else if (!shelfOpen && (episodes.isNotEmpty() || moreLike.size >= SHELF_MIN)) { if (controlsShown()) controls.hide(); openShelf() }
+            }
+            override fun down() {
+                when {
+                    isLive -> if (overlay.visibility == View.VISIBLE) toggleOverlay()
+                    shelfOpen -> closeShelf()
+                    controlsShown() -> controls.hide()
+                }
+            }
+            override fun channel(next: Boolean) { if (isLive) zapBy(if (next) 1 else -1) }
+            override fun fill(on: Boolean) {
+                playerView.resizeMode = if (on) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+            private var speedBefore = 1f
+            override fun fast(on: Boolean): Boolean {
+                val p = player?.takeIf { !isLive && it.isPlaying || !on } ?: return false
+                if (on) { speedBefore = p.playbackParameters.speed; p.setPlaybackSpeed(2f) } else p.setPlaybackSpeed(speedBefore)
+                return true
+            }
+        })
     }
 
     /** Only the screen's first player may be the one opened ahead; a rebuilt one (another copy, a retry) starts itself. */
