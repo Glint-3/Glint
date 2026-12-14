@@ -65,8 +65,10 @@ object PageFade {
 
     private fun slideMarker(activity: Activity, content: ViewGroup, from: Int, to: Int) {
         if (from == 0 || to == 0 || from == to) return
-        val a = activity.findViewById<android.widget.TextView?>(from) ?: return
-        val b = activity.findViewById<android.widget.TextView?>(to) ?: return
+        // Only between two word tabs: Search is a round symbol, not a word (leaving Search for Home by its tab
+        // stopped the app: 14 Dec, found on the tablet, where a tab is one tap away).
+        val a = activity.findViewById<View?>(from) as? android.widget.TextView ?: return
+        val b = activity.findViewById<View?>(to) as? android.widget.TextView ?: return
         if (!a.isShown || !b.isShown || a.width == 0 || b.width == 0) return
         val origin = IntArray(2).also { content.getLocationInWindow(it) }
         fun at(v: View) = IntArray(2).also { v.getLocationInWindow(it) }.let { it[0] - origin[0] to it[1] - origin[1] }
