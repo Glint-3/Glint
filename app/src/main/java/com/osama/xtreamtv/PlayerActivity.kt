@@ -3499,7 +3499,13 @@ class PlayerActivity : AppCompatActivity() {
     /** Brief ▶ / ❚❚ in the middle of the screen; fades out either way so nothing stays on the picture. */
     private fun showPlayPauseFlash(playing: Boolean) {
         // Our play and pause symbols, not ▶ / ❚❚ (design rule b9, 29 Nov).
-        playFlash.text = Glint.symbolText(this, if (playing) R.drawable.ic_g_play_fill else R.drawable.ic_g_pause, "", (playFlash.textSize * 1.1f).toInt(), playFlash.currentTextColor)
+        // Drawn in the middle of its circle, not as a letter of a text line: there it stood on the line's
+        // baseline, above and beside the middle (owner's photo, 14 Dec).
+        val size = (playFlash.textSize * 1.1f).toInt()
+        val box = playFlash.width.takeIf { it > 0 } ?: (120 * resources.displayMetrics.density).toInt()
+        playFlash.text = ""
+        playFlash.foreground = androidx.core.content.ContextCompat.getDrawable(this, if (playing) R.drawable.ic_g_play_fill else R.drawable.ic_g_pause)
+            ?.mutate()?.also { it.setTint(playFlash.currentTextColor) }?.let { android.graphics.drawable.InsetDrawable(it, (box - size) / 2) }
         showOverVideo(playFlash)
         playFlash.removeCallbacks(hidePlayFlash)
         playFlash.postDelayed(hidePlayFlash, 800)
