@@ -27,6 +27,8 @@ import kotlin.math.roundToInt
  *  - pinch out / in: fill the screen / fit the picture
  *  - press and hold: twice the speed while held (not live TV)
  *  - live TV: swipe left / right: next / previous channel
+ *  - Lock (a button in the toolbar: owner, 14 Dec): touches do nothing until Unlock, so a hand on the glass changes
+ *    nothing; a touch while locked shows Unlock for a moment, in the toolbar's corner
  */
 class PlayerTouch(private val activity: Activity, private val view: View, private val actions: Actions) {
 
@@ -41,6 +43,8 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
         fun fill(on: Boolean)
         /** True when the speed was changed (false: nothing is playing that can go faster). */
         fun fast(on: Boolean): Boolean
+        /** Lock was switched: the controls and panels leave when it goes on. */
+        fun locked(on: Boolean) {}
     }
 
     private enum class Drag { NONE, BRIGHTNESS, VOLUME, PAGE, CHANNEL }
@@ -54,6 +58,9 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
     private var fast = false
     private var pinching = false
     private var note: TextView? = null
+    private var locked = false
+    private var lock: TextView? = null
+    private val hideLock = Runnable { lock?.animate()?.alpha(0f)?.setDuration(GlintMotion.PILL_OUT)?.withEndAction { lock?.visibility = View.GONE }?.start() }
     private val hideNote = Runnable { note?.animate()?.alpha(0f)?.setDuration(GlintMotion.PILL_OUT)?.start() }
 
     private val taps = GestureDetector(activity, object : GestureDetector.SimpleOnGestureListener() {
@@ -84,7 +91,10 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
     })
 
     fun install() {
+        hintOnce()
         view.setOnTouchListener { v, e ->
+            // Locked: a touch only brings the Unlock button for a moment.
+            if (locked) { if (e.actionMasked == MotionEvent.ACTION_UP) { showLock(); v.performClick() }; return@setOnTouchListener true }
             pinch.onTouchEvent(e)
             if (!pinching) taps.onTouchEvent(e)
             when (e.actionMasked) {
@@ -157,8 +167,56 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
         return runCatching { android.provider.Settings.System.getInt(activity.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
     }
 
+    /** The toolbar's Lock button was tapped. */
+    fun lockNow() {
+        if (locked) return
+        locked = true
+        actions.locked(true)
+        say("Locked  ·  touch the screen to unlock")
+    }
+
+    /** The Unlock button, in the toolbar's corner for a few seconds. */
+    private fun showLock() {
+        val d = activity.resources.displayMetrics.density
+        val button = lock ?: TextView(activity).apply {
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding((18 * d).toInt(), (10 * d).toInt(), (18 * d).toInt(), (10 * d).toInt())
+            background = GradientDrawable().apply { cornerRadius = 22 * d; setColor(0xB3101216.toInt()); setStroke((1 * d).toInt().coerceAtLeast(1), 0x40FFFFFF) }
+            isFocusable = false
+            setOnClickListener {
+                locked = false
+                actions.locked(false)
+                say("Unlocked")
+                view.removeCallbacks(hideLock); hideLock.run()
+            }
+            (activity.findViewById<View>(android.R.id.content) as? FrameLayout)?.addView(this,
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.BOTTOM).apply { rightMargin = (40 * d).toInt(); bottomMargin = (44 * d).toInt() })
+            lock = this
+        }
+        button.text = "Unlock"
+        button.animate().cancel()
+        button.visibility = View.VISIBLE
+        button.alpha = 1f
+        button.bringToFront()
+        view.removeCallbacks(hideLock)
+        view.postDelayed(hideLock, 3000)
+    }
+
+    /** The gestures in one line, the first time a video plays on this device. */
+    private fun hintOnce() {
+        val prefs = activity.getSharedPreferences("touch", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("player_hint", false)) return
+        prefs.edit().putBoolean("player_hint", true).apply()
+        view.postDelayed({
+            say(if (actions.live) "Swipe up for channels  ·  swipe sideways to change channel  ·  slide the edges for brightness and volume"
+                else "Double tap the sides to jump  ·  swipe up for more  ·  slide the edges for brightness and volume", keep = true)
+            view.postDelayed(hideNote, 6000)
+        }, 1500)
+    }
+
     /** A short word at the top of the picture ("Volume 60%"); [keep]: it stays until the finger lifts. */
-    private fun say(text: String, keep: Boolean = false) {
+    fun say(text: String, keep: Boolean = false) {
         val d = activity.resources.displayMetrics.density
         val label = note ?: TextView(activity).apply {
             setTextColor(Color.WHITE)

@@ -40,6 +40,24 @@ object TouchUi {
         hide()
         // A list, the keyboard or another app in front brings the bars back: they go again when this screen is in front.
         decor.viewTreeObserver.addOnWindowFocusChangeListener { has -> if (has) hide() }
+        // The TV's words in this device's own ([TouchWords]), a moment after each time the screen is laid out.
+        val device = if (Device.kind(activity) == Device.Kind.PHONE) "phone" else "tablet"
+        val words = Runnable { words(decor, device) }
+        decor.viewTreeObserver.addOnGlobalLayoutListener { decor.removeCallbacks(words); decor.postDelayed(words, 40) }
+    }
+
+    private fun words(view: View, device: String) {
+        if (view is android.widget.EditText) return
+        if (view is android.widget.TextView) {
+            val text = view.text
+            // (A text with its own marks, such as a symbol inside it, is left alone.)
+            if (text.isNotEmpty() && TouchWords.mayApply(text) && !(text is android.text.Spanned && text.getSpans(0, text.length, Any::class.java).isNotEmpty())) {
+                val said = TouchWords.say(text.toString(), device)
+                if (said != text.toString()) view.text = said
+            }
+            return
+        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) words(view.getChildAt(i), device)
     }
 
     /**

@@ -529,8 +529,32 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 true
             }
-            // A tablet or a phone: the finger's own gestures replace the mouse click above.
-            if (Device.isTouch(this)) touch.install()
+            // A tablet or a phone: the finger's own gestures replace the mouse click above, and the line of the
+            // video's progress is drag and drop: the dot follows the finger, the video goes there when it lifts.
+            if (Device.isTouch(this)) {
+                touch.install()
+                // Lock sits in the toolbar, before Settings (owner, 14 Dec).
+                findViewById<View?>(R.id.vc_settings)?.let { settings ->
+                    val bar = settings.parent as? android.widget.LinearLayout ?: return@let
+                    val lock = android.widget.ImageView(android.view.ContextThemeWrapper(this, R.style.GVideoCircle), null, 0, R.style.GVideoCircle).apply {
+                        setImageResource(R.drawable.ic_g_lock)
+                        contentDescription = "Lock the screen"
+                        isFocusable = false
+                        setOnClickListener { touch.lockNow() }
+                    }
+                    // (The toolbar's own gap between neighbours on this side: 8, as Next episode keeps from Settings.)
+                    bar.addView(lock, bar.indexOfChild(settings), android.widget.LinearLayout.LayoutParams(settings.layoutParams as android.view.ViewGroup.MarginLayoutParams).apply { rightMargin = (8 * resources.displayMetrics.density).toInt() })
+                }
+                findViewById<View?>(R.id.vc_timeline)?.setOnTouchListener { v, e ->
+                    val at = e.x / v.width.coerceAtLeast(1)
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { controls.show(); controls.drag(at) }
+                        MotionEvent.ACTION_UP -> { controls.drag(at); controls.drop(true); v.performClick() }
+                        MotionEvent.ACTION_CANCEL -> controls.drop(false)
+                    }
+                    true
+                }
+            }
             playerView.requestFocus()
             setupVodChrome()
             resetEpisodePrompts()
@@ -668,6 +692,11 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
             override fun channel(next: Boolean) { if (isLive) zapBy(if (next) 1 else -1) }
+            override fun locked(on: Boolean) {
+                if (!on) return
+                if (isLive) { if (overlay.visibility == View.VISIBLE) toggleOverlay() }
+                else { if (shelfOpen) closeShelf(); if (controlsShown()) controls.hide() }
+            }
             override fun fill(on: Boolean) {
                 playerView.resizeMode = if (on) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
