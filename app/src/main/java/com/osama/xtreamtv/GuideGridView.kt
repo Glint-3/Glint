@@ -214,7 +214,7 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         return same
     }
 
-    private val finger = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+    private val finger by lazy { android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: android.view.MotionEvent): Boolean { dragX = 0f; dragY = 0f; return true }
         // The first tap chooses a programme (its details at the top), a tap on the chosen one opens it: OK on a TV.
         override fun onSingleTapUp(e: android.view.MotionEvent): Boolean {
@@ -241,10 +241,12 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
             if (hours != 0 || down != 0) invalidate()
             return true
         }
-    })
+    }) }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: android.view.MotionEvent): Boolean = finger.onTouchEvent(event) || super.onTouchEvent(event)
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean =
+        // Only on a tablet or a phone: on a TV (also one with a mouse) the grid is as it always was.
+        if (Device.isTouch(context)) finger.onTouchEvent(event) || super.onTouchEvent(event) else super.onTouchEvent(event)
 
     companion object {
         /** How many whole [unit]s a drag of [moved] has covered (towards zero). */

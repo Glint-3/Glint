@@ -23,11 +23,19 @@ object Device {
     fun kind(context: Context): Kind = known ?: run {
         val app = context.applicationContext
         val pm = app.packageManager
-        val television = (app.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-        // The screen as Android reports it, not as Glint resizes it ([Look.wrap]).
+        // A TV by any of its names: Android's TV mode, the television type, Amazon's Fire TV.
+        val television = (app.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            pm.hasSystemFeature("android.hardware.type.television") || pm.hasSystemFeature("amazon.hardware.fire_tv")
+        // A touch screen that is really there now, not only declared: many TV boxes run a tablet's firmware, which
+        // says "touch screen" with no panel behind it (independent review, 14 Dec). Android works this one out from
+        // the input devices present.
+        val config = Resources.getSystem().configuration
+        val touch = pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) && config.touchscreen == Configuration.TOUCHSCREEN_FINGER
+        // The short side as Android itself counts it (its own 600 dp line): the same whichever way the device is
+        // held, and not as Glint resizes the screen ([Look.wrap]).
         val dm = Resources.getSystem().displayMetrics
-        val shortDp = if (dm.density > 0f) (minOf(dm.widthPixels, dm.heightPixels) / dm.density).toInt() else 0
-        (asked() ?: kindOf(television, pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK), pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN), shortDp))
+        val shortDp = config.smallestScreenWidthDp.takeIf { it > 0 } ?: if (dm.density > 0f) (minOf(dm.widthPixels, dm.heightPixels) / dm.density).toInt() else 0
+        (asked() ?: kindOf(television, pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK), touch, shortDp))
             .also { known = it }
     }
 

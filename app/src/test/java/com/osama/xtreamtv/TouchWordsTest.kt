@@ -50,4 +50,13 @@ class TouchWordsTest {
             assertEquals(TouchWords.say(text, "tablet"), b.toString())
         }
     }
+
+    @Test
+    fun aStoryKeepsItsOwnWords() {
+        for (text in listOf("She joins the TV series as a detective.", "A family gathers around the TV set.", "He asks if it is OK to leave.", "The TV show that changed everything")) {
+            assertEquals(text, TouchWords.say(text, "tablet"))
+            assertEquals(0, TouchWords.changes(text, "tablet").size)
+        }
+        assertEquals(false, TouchWords.mayApply("TV ".repeat(100)))
+    }
 }

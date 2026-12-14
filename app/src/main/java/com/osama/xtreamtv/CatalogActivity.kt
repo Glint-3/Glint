@@ -2556,7 +2556,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                         setCompoundDrawables(null, null, pin, null)
                         compoundDrawablePadding = dp(8)
                     }
-                    setOnFocusChangeListener { v, has -> if (has) { style(v); preview(section.first, c); scroller.post { scroller.smoothScrollTo(0, (v.top - dp(150)).coerceAtLeast(0)) } } }
+                    setOnFocusChangeListener { v, has -> if (has) { chosen = v; style(v); preview(section.first, c); scroller.post { scroller.smoothScrollTo(0, (v.top - dp(150)).coerceAtLeast(0)) } } }
                     if (isCategory) setOnLongClickListener {
                         val back = focusBefore
                         togglePin(c.id.substringBefore(','), c.name)

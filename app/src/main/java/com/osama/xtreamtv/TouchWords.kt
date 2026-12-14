@@ -6,7 +6,7 @@ package com.osama.xtreamtv
  * twice. Names stay as they are: "Live TV", "TV guide", "Android TV", another TV in the family.
  */
 object TouchWords {
-    private val tv = Regex("\\b(this|This|your|Your|the) TV\\b(?!'s remote| guide| channel| app| box)")
+    private val tv = Regex("\\b(this|This|your|Your|the) TV\\b(?!'s remote| guide| channel| app| box| series| show| film| movie| station| set\\b| network| programme| program| drama| version| special| star| host| news| studio| crew| presenter)")
     private val rules = listOf(
         Regex("\\bHold OK on\\b") to "Press and hold",
         Regex("\\bhold OK on\\b") to "press and hold",
@@ -19,7 +19,8 @@ object TouchWords {
         Regex("\\(OK undoes\\)") to "(tap to undo)",
         Regex("\\bUp / Down: next channel\\b") to "Swipe sideways: next channel",
         Regex("\\bMove, OK, Back and end of row\\b") to "Taps, Back and end of row",
-        Regex("\\bOK to\\b") to "Tap to",
+        // (Only where a line starts or after a dot between facts: Glint's own hints, never a sentence of a story.)
+        Regex("(^|·\\s{1,3})OK to\\b") to "$1Tap to",
         Regex("\\bOK (picks|goes|types|opens)\\b") to "a tap $1",
         Regex("\\bRemote: arrows pick a letter, a tap types it, Back deletes\\b") to "Tap a letter to type it",
         Regex("\\bPress Back again\\b") to "Go back again",
@@ -34,7 +35,10 @@ object TouchWords {
     )
 
     /** True when [text] may hold one of the TV's words (a quick look before the rules). */
-    fun mayApply(text: CharSequence): Boolean = text.contains("TV") || text.contains("OK") || text.contains("remote") || text.contains("Back") || text.contains("Up / Down")
+    /** Glint's own lines are short; a story or a programme's description is left as it was written. */
+    private const val MAX = 260
+
+    fun mayApply(text: CharSequence): Boolean = text.length <= MAX && (text.contains("TV") || text.contains("OK") || text.contains("remote") || text.contains("Back") || text.contains("Up / Down"))
 
     /**
      * The changes that turn [text] into what a [device] says, as (start, end, new words) from the last to the first,

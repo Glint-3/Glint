@@ -25,4 +25,9 @@ class DeviceTest {
         assertEquals(Device.Kind.PHONE, Device.kindOf(television = false, leanback = false, touchScreen = true, shortSideDp = 599))
         assertEquals(Device.Kind.PHONE, Device.kindOf(television = false, leanback = false, touchScreen = true, shortSideDp = 360))
     }
+
+    @Test fun aBoxThatOnlyClaimsATouchScreenIsATv() {
+        // What kind() passes for a box on a tablet's firmware: the claim is there, no panel is, so "touchScreen" is false.
+        assertEquals(Device.Kind.TV, Device.kindOf(television = false, leanback = false, touchScreen = false, shortSideDp = 720))
+    }
 }

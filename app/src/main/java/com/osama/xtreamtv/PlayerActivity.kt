@@ -1837,6 +1837,8 @@ class PlayerActivity : AppCompatActivity() {
         screensaver = view
         // Under a finger a tap continues, as OK does on the remote (owner, 14 Dec: the screen said "OK to continue").
         if (Device.isTouch(this)) view.setOnClickListener {
+            // (A locked screen stays locked here too.)
+            if (touch.isLocked) return@setOnClickListener
             hideScreensaver()
             player?.playWhenReady = true
             showPlayPauseFlash(true)
@@ -1947,7 +1949,7 @@ class PlayerActivity : AppCompatActivity() {
         // An error on screen: OK marks it for the diagnostics report, with the error attached.
         if (Diag.enabled && ::errorView.isInitialized && errorView.visibility == View.VISIBLE && isOkKey(event.keyCode)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                DiagUi.mark("the error screen", this, "error: ${errorView.text.toString().substringBefore("\n\nPress OK").replace('\n', ' ')}")
+                DiagUi.mark("the error screen", this, "error: ${errorView.text.toString().substringBefore("\n\nPress OK").substringBefore("\n\nTap").replace('\n', ' ')}")
             }
             return true
         }

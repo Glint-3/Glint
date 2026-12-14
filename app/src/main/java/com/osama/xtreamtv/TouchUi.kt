@@ -45,9 +45,12 @@ object TouchUi {
         // page that keeps moving, such as the guide: 14 Dec).
         val device = if (Device.kind(activity) == Device.Kind.PHONE) "phone" else "tablet"
         var waiting = false
-        val words = Runnable { waiting = false; words(decor, device) }
+        var lastLook = 0L
+        val words = Runnable { waiting = false; lastLook = android.os.SystemClock.uptimeMillis(); words(decor, device) }
         decor.viewTreeObserver.addOnPreDrawListener {
-            if (!waiting) { waiting = true; decor.postDelayed(words, 60) }
+            // Soon after a still screen changes; on a screen that keeps drawing (a video, a moving row) a few times a
+            // second at most, so the look costs nothing that can be felt (independent review, 14 Dec).
+            if (!waiting) { waiting = true; decor.postDelayed(words, if (android.os.SystemClock.uptimeMillis() - lastLook > 400) 60 else 400) }
             true
         }
     }
@@ -80,8 +83,12 @@ object TouchUi {
         if (!Device.isTouch(scroll.context)) return
         // A row dissolves as a whole while it slides up under the hero: no line across the posters at any moment,
         // moving or at rest (a fading edge left a hard strip above it: owner, 14 Dec).
+        var fadedAt = Int.MIN_VALUE
         scroll.viewTreeObserver.addOnScrollChangedListener {
             val y = scroll.scrollY
+            // (This hears every scroll in the window, a row's own sideways one too: only the page's counts.)
+            if (y == fadedAt) return@addOnScrollChangedListener
+            fadedAt = y
             for (i in 0 until column.childCount) {
                 val child = column.getChildAt(i)
                 if (child.visibility != View.VISIBLE) continue

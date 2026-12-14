@@ -59,6 +59,8 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
     private var pinching = false
     private var note: TextView? = null
     private var locked = false
+    /** True while the screen is locked: nothing under a finger may act. */
+    val isLocked get() = locked
     private var lock: TextView? = null
     private val hideLock = Runnable { lock?.animate()?.alpha(0f)?.setDuration(GlintMotion.PILL_OUT)?.withEndAction { lock?.visibility = View.GONE }?.start() }
     private val hideNote = Runnable { note?.animate()?.alpha(0f)?.setDuration(GlintMotion.PILL_OUT)?.start() }
@@ -207,8 +209,9 @@ class PlayerTouch(private val activity: Activity, private val view: View, privat
     private fun hintOnce() {
         val prefs = activity.getSharedPreferences("touch", Context.MODE_PRIVATE)
         if (prefs.getBoolean("player_hint", false)) return
-        prefs.edit().putBoolean("player_hint", true).apply()
         view.postDelayed({
+            // Counted as shown only once it is on screen (leaving the player at once kept it for the next video).
+            prefs.edit().putBoolean("player_hint", true).apply()
             say(if (actions.live) "Swipe up for channels  ·  swipe sideways to change channel  ·  slide the edges for brightness and volume"
                 else "Double tap the sides to jump  ·  swipe up for more  ·  slide the edges for brightness and volume", keep = true)
             view.postDelayed(hideNote, 6000)

@@ -298,7 +298,8 @@ class HomeRowsActivity : AppCompatActivity() {
                     order.remove(m)
                     order.add(order.indexOf(key) + if (after) 1 else 0, m)
                 }
-                moving = null; save(); build(m)
+                // (With a remote the highlight stays where it is, as it always did.)
+                moving = null; save(); build(if (Device.isTouch(this)) m else key)
             }
             key in hidden -> toggle(key)
             else -> { moving = key; orderBefore = order.toList(); build(key) }
