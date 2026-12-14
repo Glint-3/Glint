@@ -583,6 +583,8 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         GlintIdle.onSleepTimer = sleepTimerEnded
+        // Something from the provider plays here: a download steps aside (one connection), and goes on after.
+        if (Device.isTouch(this)) Downloads.watching = isLive || !vodUrl.startsWith("file:")
         if (!::playerView.isInitialized) return
         // Back from the TV guide with a channel picked.
         Session.pendingChannel?.let { index ->
@@ -607,6 +609,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (Device.isTouch(this)) Downloads.watching = false
         if (::playerView.isInitialized) playerView.removeCallbacks(nightTick)
         if (GlintIdle.onSleepTimer === sleepTimerEnded) GlintIdle.onSleepTimer = null
         RatingsFill.player(false, false, false)

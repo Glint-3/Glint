@@ -61,6 +61,8 @@ object PhonePanel {
     private fun pathToken(): String = sp().getString("path", null) ?: PhonePage.newToken().also { sp().edit().putString("path", it).apply() }
 
     private fun ensureRunning(): PhonePage? {
+        // Only a TV serves the phone pages (owner, 14 Dec).
+        if (Device.isTouch(app)) return null
         page?.takeIf { it.running }?.let { return it }
         val p = PhonePage(PORT, Long.MAX_VALUE / 4, ::answer, pathToken())
         if (!p.start()) return null
@@ -175,6 +177,7 @@ object PhonePanel {
             "/search" -> PhonePage.Response(search(fields["q"].orEmpty()), "application/json; charset=utf-8")
             "/play" -> PhonePage.Response(if (play(phoneId, fields["type"].orEmpty(), fields["id"].orEmpty(), fields["mode"] == "play")) "ok" else "gone", "text/plain")
             "/key" -> { key(fields["k"].orEmpty()); PhonePage.Response("ok", "text/plain") }
+            "/type" -> PhonePage.Response(type(fields["t"].orEmpty()), "text/plain; charset=utf-8")
             "/action" -> PhonePage.Response(action(fields["a"].orEmpty()), "text/plain; charset=utf-8")
             "/ping" -> PhonePage.Response("ok", "text/plain")
             else -> { warmIndex(); PhonePage.Response(panelHtml(), setCookie = setCookie) }
@@ -292,11 +295,30 @@ object PhonePanel {
                 a.startActivity(Intent(a, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 return@post
             }
+            // Volume is the TV's own, with its own bar on screen.
+            if (k == "volup" || k == "voldown") {
+                (a.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                    if (k == "volup") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+                return@post
+            }
+            // The touch pad's press and hold: OK held down as long as the remote's Hold OK.
+            if (k == "hold") {
+                val t = SystemClock.uptimeMillis()
+                a.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+                main.postDelayed({
+                    val now = SystemClock.uptimeMillis()
+                    val act = current?.get() ?: return@postDelayed
+                    act.dispatchKeyEvent(KeyEvent(t, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_LONG_PRESS))
+                    act.dispatchKeyEvent(KeyEvent(t, now + 20, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+                }, android.view.ViewConfiguration.getLongPressTimeout() + 150L)
+                return@post
+            }
             val code = when (k) {
                 "up" -> KeyEvent.KEYCODE_DPAD_UP; "down" -> KeyEvent.KEYCODE_DPAD_DOWN
                 "left" -> KeyEvent.KEYCODE_DPAD_LEFT; "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
                 "ok" -> KeyEvent.KEYCODE_DPAD_CENTER; "back" -> KeyEvent.KEYCODE_BACK
                 "playpause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                "rew" -> KeyEvent.KEYCODE_MEDIA_REWIND; "ff" -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
                 else -> return@post
             }
             // Nothing highlighted (touch mode): the first press brings the highlight back, like the remote does.
@@ -322,6 +344,21 @@ object PhonePanel {
         }
     }
 
+    /** The phone's keyboard writes into the text box that is open on the TV (Search, a login field). Says in words when none is. */
+    private fun type(text: String): String {
+        val answer = java.util.concurrent.atomic.AtomicReference("")
+        val done = java.util.concurrent.CountDownLatch(1)
+        main.post {
+            try {
+                val field = current?.get()?.currentFocus as? android.widget.EditText
+                if (field == null) answer.set("No text box is open on the TV. Open Search there first.")
+                else { field.setText(text.take(200)); field.setSelection(field.text.length) }
+            } finally { done.countDown() }
+        }
+        done.await(2, java.util.concurrent.TimeUnit.SECONDS)
+        return answer.get()
+    }
+
     /**
      * The phone panel: Search and Remote, in the TV's theme (owner, 2026-11-13). Each search answer carries
      * its number, so a slow answer for "th" never covers the newer one for "the".
@@ -343,19 +380,39 @@ object PhonePanel {
 .k{border-radius:50%;background:var(--fill);border:1px solid var(--stroke);color:var(--text);display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .k:active{transform:scale(.94);border-color:var(--acc)}.k .ic{width:28px;height:28px}
 .k.ok{background:var(--acc);color:var(--on);font-size:18px;font-weight:600;border:0}
+.sw{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--fill);border:1px solid var(--stroke);margin:12px 0 10px}.sw div{flex:1;text-align:center;padding:8px;border-radius:999px;font-size:14px;color:var(--sub)}.sw .on{background:var(--text);color:var(--bg);font-weight:600}
+.tpad{height:38vh;min-height:190px;border-radius:24px;background:var(--fill);border:1px dashed var(--stroke);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--sub);font-size:14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.tpad.dn{border-color:var(--acc);border-style:solid}.tpad .ic{width:30px;height:30px}
+.keys{margin-top:14px}.keys .row{margin-top:10px}
+@media (orientation:landscape){body{max-width:none;padding:10px 18px 14px}h1,.top{display:none}.tabs{margin:0 0 8px}
+ #p2.on{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.keys{margin-top:0}.keys .row:first-child{margin-top:0}
+ .tpad{height:calc(100vh - 150px)}.pad{margin:4px 0;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:8px}.row .k{height:46px}}
 .row{display:flex;gap:10px}.row .k{flex:1;height:56px;border-radius:18px;gap:8px;font-size:15px}.row .k .ic{width:20px;height:20px}.k.warn{color:var(--bad)}
 </style>
 <div class=tabs><div class='tab on' id=t1 onclick=show(1)>${PhonePage.icon("search")}Search</div><div class=tab id=t2 onclick=show(2)>${PhonePage.icon("remote")}Remote</div></div>
 <div id=p1><div class=sb>${PhonePage.icon("search")}<input id=q type=search placeholder='Movie, series, channel…' autocomplete=off autocorrect=off oninput=find() enterkeyhint=search></div>
 <div class=st id=st>Type 2 letters or more.</div><div id=res></div></div>
-<div id=p2 style=display:none><div class=pad><span></span><div class=k onclick="k('up')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M6 15l6-6 6 6'/></svg></div><span></span>
+<div id=p2 style=display:none><div><div class=sw><div id=m1 class=on onclick=mode(1)>Touch pad</div><div id=m2 onclick=mode(2)>Buttons</div></div>
+<div class=tpad id=tp>${PhonePage.icon("phone")}<span>Swipe to move &middot; tap for OK</span><span>Press and hold for Hold OK</span></div>
+<div id=dp style=display:none><div class=pad><span></span><div class=k onclick="k('up')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M6 15l6-6 6 6'/></svg></div><span></span>
 <div class=k onclick="k('left')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M15 6l-6 6 6 6'/></svg></div><div class='k ok' onclick="k('ok')">OK</div><div class=k onclick="k('right')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M9 6l6 6-6 6'/></svg></div>
-<span></span><div class=k onclick="k('down')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M6 9l6 6 6-6'/></svg></div><span></span></div>
-<div class=row><div class=k onclick="k('back')">Back</div><div class=k onclick="k('home')">Home</div><div class=k onclick="k('playpause')">Play / Pause</div></div>
-<div class=row style=margin-top:10px><div class=k onclick="act('menu')">${PhonePage.icon("menu")}Menu</div><div class='k warn' onclick="act('problem')">${PhonePage.icon("flag")}Mark a problem</div></div>
-<div class=st id=rs style=text-align:center></div></div>""",
+<span></span><div class=k onclick="k('down')"><svg class=ic viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M6 9l6 6 6-6'/></svg></div><span></span></div></div></div>
+<div class=keys><div class=row><div class=k onclick="k('back')">Back</div><div class=k onclick="k('home')">Home</div><div class=k onclick="act('menu')">${PhonePage.icon("menu")}Menu</div></div>
+<div class=row><div class=k onclick="k('rew')">&minus; 10 s</div><div class='k ok' style='border-radius:18px;flex:1.2' onclick="k('playpause')">Play / Pause</div><div class=k onclick="k('ff')">+ 10 s</div></div>
+<div class=row><div class=k onclick="k('voldown')">Volume &minus;</div><div class=k onclick="k('volup')">Volume +</div></div>
+<div class=sb style=margin-top:12px>${PhonePage.icon("search")}<input id=ty placeholder='Type on the TV' autocomplete=off autocorrect=off oninput=ty1()></div>
+<div class=row><div class='k warn' onclick="act('problem')">${PhonePage.icon("flag")}Mark a problem</div></div>
+<div class=st id=rs style=text-align:center></div></div></div>""",
         """const base=location.pathname.replace(/[/]?$/,'');
-function show(n){p1.style.display=n==1?'':'none';p2.style.display=n==2?'':'none';t1.className='tab'+(n==1?' on':'');t2.className='tab'+(n==2?' on':'')}
+function show(n){p1.style.display=n==1?'':'none';p2.style.display=n==2?'':'none';p2.className=n==2?'on':'';t1.className='tab'+(n==1?' on':'');t2.className='tab'+(n==2?' on':'');try{localStorage.setItem('tab',n)}catch(e){}}
+function mode(n){tp.style.display=n==1?'':'none';dp.style.display=n==2?'':'none';m1.className=n==1?'on':'';m2.className=n==2?'on':'';try{localStorage.setItem('mode',n)}catch(e){}}
+try{if(localStorage.getItem('mode')=='2')mode(2);if(localStorage.getItem('tab')=='2')show(2)}catch(e){}
+let sx=0,sy=0,moved=false,held=false,ht;const STEP=36;
+tp.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;moved=false;held=false;tp.classList.add('dn');clearTimeout(ht);ht=setTimeout(()=>{if(!moved){held=true;if(navigator.vibrate)navigator.vibrate(30);fetch(base+'/key',{method:'POST',body:'k=hold'})}},550);e.preventDefault()},{passive:false});
+tp.addEventListener('touchmove',e=>{const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)<STEP&&Math.abs(dy)<STEP)return;moved=true;clearTimeout(ht);k(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));sx=t.clientX;sy=t.clientY;e.preventDefault()},{passive:false});
+tp.addEventListener('touchend',e=>{clearTimeout(ht);tp.classList.remove('dn');if(!moved&&!held)k('ok');e.preventDefault()},{passive:false});
+tp.addEventListener('touchcancel',()=>{clearTimeout(ht);tp.classList.remove('dn')});
+let tt;function ty1(){clearTimeout(tt);tt=setTimeout(()=>{fetch(base+'/type',{method:'POST',body:'t='+encodeURIComponent(ty.value)}).then(r=>r.text()).then(x=>{rs.textContent=x}).catch(()=>{rs.textContent='Can’t reach the TV.'})},160)}
 function k(x){if(navigator.vibrate)navigator.vibrate(12);fetch(base+'/key',{method:'POST',body:'k='+x})}
 function act(x){if(navigator.vibrate)navigator.vibrate(12);rs.textContent='…';fetch(base+'/action',{method:'POST',body:'a='+x}).then(r=>r.text()).then(t=>{rs.textContent=t}).catch(()=>{rs.textContent='Can’t reach the TV.'})}
 const PLAY=`${PhonePage.icon("play")}`,OPEN=`${PhonePage.icon("open")}`,OK=`${PhonePage.icon("ok")}`;

@@ -420,8 +420,67 @@ class TitleSeries(
         val epName = EpisodeRow.realName(tmdbOf(ep, i)?.name) ?: EpisodeRow.realName(ep.title)
         val label = "S${ep.season} E$number" + (epName?.let { "  $it" } ?: "")
         val entry = WatchEntry(k, ContentType.SERIES, ep.id, ep.ext, name, label, item.image, seriesId = copyId)
-        activity.startActivity(withTracks(PlayerActivity.vodIntent(activity, api.episodeUrl(ep.id, ep.ext), "$name  ·  $label", k, start, entry, askResume = false)))
+        // (A tablet plays its own copy of the episode when it has one: [Downloads].)
+        activity.startActivity(withTracks(PlayerActivity.vodIntent(activity, Downloads.playable(activity, k) ?: api.episodeUrl(ep.id, ep.ext), "$name  ·  $label", k, start, entry, askResume = false)))
     }
+
+    // ---- Downloads (tablets and phones only: nothing here is reached on a TV) ----
+
+    /** A tap on an episode card's download mark. */
+    var onDownloadMark: ((Episode) -> Unit)? = null
+    val shownSeason get() = shown
+    fun episodesOf(season: Int): List<Episode> = seasons[season].orEmpty()
+    /** The episode the main button would play. */
+    fun nextEpisode(): Episode? { if (!loaded) return null; val (list, r) = rowOf(continueSeason()); return list.getOrNull(r.focus) }
+
+    /** An episode's address and its name everywhere ("S1 E3  Name"), as [play] says it. */
+    fun downloadOf(ep: Episode): Pair<String, WatchEntry> {
+        val i = seasons[ep.season]?.indexOf(ep) ?: 0
+        val number = ep.number ?: (i + 1)
+        val epName = EpisodeRow.realName(tmdbOf(ep, i)?.name) ?: EpisodeRow.realName(ep.title)
+        val label = "S${ep.season} E$number" + (epName?.let { "  $it" } ?: "")
+        return api.episodeUrl(ep.id, ep.ext) to WatchEntry(key(ep), ContentType.SERIES, ep.id, ep.ext, Versions.shownName(item), label, item.image, seriesId = copyId)
+    }
+
+    private class Mark(val ep: Episode, val icon: ImageView, val words: TextView)
+    private val marks = ArrayList<Mark>()
+
+    private fun addMark(card: View, ep: Episode) {
+        val frame = (card as ViewGroup).getChildAt(0) as FrameLayout
+        val box = FrameLayout(activity).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xD90E1118.toInt()) }
+            isClickable = true
+            contentDescription = "Download"
+            setOnClickListener { onDownloadMark?.invoke(ep) }
+        }
+        val icon = ImageView(activity)
+        val words = TextView(activity).apply { gravity = Gravity.CENTER; setTextColor(0xFFF2F4F8.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); maxLines = 1 }
+        box.addView(icon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        box.addView(words, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Big enough for a finger (the circle is drawn, the touch area is the whole box).
+        frame.addView(box, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { topMargin = dp(6); rightMargin = dp(6) })
+        val m = Mark(ep, icon, words)
+        marks.add(m)
+        dressMark(m)
+    }
+
+    private fun dressMark(m: Mark) {
+        val d = Downloads.of(activity, key(m.ep))
+        val running = d?.state == Downloads.State.RUNNING
+        m.words.text = if (running) "${Downloads.percent(d!!.done, d.total)}%" else ""
+        m.icon.visibility = if (running) View.GONE else View.VISIBLE
+        m.icon.setImageResource(when (d?.state) {
+            null -> R.drawable.ic_g_download
+            Downloads.State.DONE -> R.drawable.ic_g_check
+            Downloads.State.QUEUED -> R.drawable.ic_g_clock
+            Downloads.State.PAUSED -> R.drawable.ic_g_pause
+            Downloads.State.FAILED -> R.drawable.ic_g_refresh
+            Downloads.State.RUNNING -> 0
+        })
+    }
+
+    /** A download moved on: the cards' marks say so. */
+    fun refreshMarks() { for (m in marks) dressMark(m) }
 
     // ---- Drawing ----
 
@@ -657,6 +716,7 @@ class TitleSeries(
         // leaves for the Play button and back (TV 11 Dec: it travelled for a moment at every next five).
         if (cards.hasFocus()) { cards.setTag(R.id.focus_fx, true); cards.isFocusable = true; held = cards.requestFocus() }
         cards.removeAllViews()
+        marks.clear()
         val gap = dp(12)
         val edge = activity.resources.getDimensionPixelSize(R.dimen.g_edge)
         val total = if (box.width > 0) box.width - box.paddingLeft - box.paddingRight else activity.resources.displayMetrics.widthPixels - edge * 2
@@ -669,6 +729,7 @@ class TitleSeries(
             dress(v, c, w)
             TitleRows.roundPicture(v)
             if (touch) v.setOnTouchListener(swipeTouch)
+            if (touch && onDownloadMark != null) eps.getOrNull(index)?.takeIf { c.mark != EpisodeRow.Mark.COMING }?.let { addMark(v, it) }
             v.setOnFocusChangeListener { fv, has ->
                 scaleOnFocus.onFocusChange(fv, has)
                 if (has) onEpisode(storyOf(index, c)) else cards.post { if (cards.findFocus() == null) onEpisode(null) }

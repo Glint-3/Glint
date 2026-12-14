@@ -25,6 +25,10 @@ object TouchUi {
      */
     fun screen(activity: Activity) {
         if (!Device.isTouch(activity)) return
+        // What was being downloaded goes on while the app is open.
+        Downloads.kick(activity)
+        // The page's top bar, once it is laid out: the way to Downloads, beside Search.
+        activity.window.decorView.post { downloadsButton(activity) }
         // Either way up, never upright (the screens are the TV's).
         runCatching { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
         val window = activity.window
@@ -177,5 +181,78 @@ object TouchUi {
         if (at >= max) return max
         val places = (tops.map { it.coerceIn(0, max) } + 0 + max).distinct()
         return places.minByOrNull { Math.abs(it - at) } ?: at
+    }
+
+    /**
+     * The download symbol in the top bar, beside Search (mock-up approved by the owner, 14 Dec): quiet when
+     * nothing is being fetched, a ring that fills while a file arrives, a small dot when one finished since the
+     * Downloads page was last open. Added here, never in the layout, so a TV's top bar is exactly as it was.
+     */
+    private fun downloadsButton(activity: Activity) {
+        val search = activity.findViewById<View?>(R.id.tile_search) ?: return
+        val bar = search.parent as? ViewGroup ?: return
+        if (bar.findViewWithTag<View>(DOWNLOADS_TAG) != null) return
+        val badge = DownloadBadge(activity.resources.displayMetrics.density)
+        val button = android.widget.ImageView(activity, null, 0, R.style.GPill).apply {
+            tag = DOWNLOADS_TAG
+            contentDescription = "Downloads"
+            setImageResource(R.drawable.ic_g_download)
+            androidx.core.widget.ImageViewCompat.setImageTintList(this, androidx.core.content.ContextCompat.getColorStateList(activity, R.color.g_symbol_tint))
+            setPadding(search.paddingLeft, search.paddingTop, search.paddingRight, search.paddingBottom)
+            setTag(R.id.focus_fx, true)
+            foreground = badge
+            setOnClickListener { activity.startActivity(android.content.Intent(activity, DownloadsActivity::class.java)) }
+        }
+        bar.addView(button, bar.indexOfChild(search) + 1, ViewGroup.MarginLayoutParams(search.layoutParams as ViewGroup.MarginLayoutParams).let { m ->
+            android.widget.LinearLayout.LayoutParams(m.width, m.height).apply { leftMargin = m.leftMargin; rightMargin = m.rightMargin }
+        })
+        val follow: () -> Unit = {
+            val running = Downloads.all(activity).firstOrNull { it.state == Downloads.State.RUNNING }
+            badge.show(running?.let { Downloads.percent(it.done, it.total) } ?: -1, Downloads.fresh)
+        }
+        button.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { Downloads.listen(follow); follow() }
+            override fun onViewDetachedFromWindow(v: View) { Downloads.forget(follow) }
+        })
+        if (button.isAttachedToWindow) { Downloads.listen(follow); follow() }
+    }
+
+    private const val DOWNLOADS_TAG = "glint-downloads"
+
+    /** The ring and the dot over the download symbol. */
+    private class DownloadBadge(private val density: Float) : android.graphics.drawable.Drawable() {
+        private var percent = -1
+        private var dot = false
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val box = android.graphics.RectF()
+
+        fun show(percent: Int, dot: Boolean) {
+            if (percent == this.percent && dot == this.dot) return
+            this.percent = percent; this.dot = dot
+            invalidateSelf()
+        }
+
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            if (percent >= 0) {
+                val w = 2.5f * density
+                box.set(b.left + w / 2, b.top + w / 2, b.right - w / 2, b.bottom - w / 2)
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.strokeWidth = w
+                paint.strokeCap = android.graphics.Paint.Cap.ROUND
+                paint.color = 0x33FFFFFF
+                canvas.drawOval(box, paint)
+                paint.color = 0xFFF2F4F8.toInt()
+                canvas.drawArc(box, -90f, 360f * percent.coerceIn(2, 100) / 100f, false, paint)
+            } else if (dot) {
+                paint.style = android.graphics.Paint.Style.FILL
+                paint.color = 0xFF5FD38D.toInt()
+                canvas.drawCircle(b.right - 6f * density, b.top + 6f * density, 4.5f * density, paint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
     }
 }

@@ -191,6 +191,10 @@ class TitleActivity : AppCompatActivity() {
             schedulePreview()
         }
         if (isSeries) series = TitleSeries(this, api, prefs, item, section(TitlePlan.RowKind.EPISODES), { buttons.getChildAt(0) }, { refreshMain() }).also { it.withTracks = ::withTracks; it.onInfo = { id, info -> seriesInfos[id] = info }; it.onCopyFailed = ::seriesCopyFailed; it.onCopyOk = { id -> viewerPicked = false; CopyHealth.markOk(healthKey(id)) }; it.onEpisode = ::episodeStory; it.arabicStories = { copies?.let { set -> playCopy()?.let { c -> audioOf(c, set) == "Arabic" } } }; it.onSeasonHold = ::openSeasonList }
+        // A tablet or a phone: each episode card's download mark (set before the cards are drawn).
+        if (Device.isTouch(this)) series?.let { s ->
+            s.onDownloadMark = { ep -> val (url, entry) = s.downloadOf(ep); if (Downloads.of(this, entry.key) == null) download(entry, url) else removeDownload(entry) }
+        }
         showLoadingRows()
         loadDetails()
         loadCopies()
@@ -231,8 +235,14 @@ class TitleActivity : AppCompatActivity() {
         if (isFinishing) PlayerWarm.drop("the page was closed")
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (Device.isTouch(this)) { Downloads.listen(downloadsChanged); downloadsChanged() }
+    }
+
     override fun onStop() {
         previewedThisVisit = false
+        if (Device.isTouch(this)) Downloads.forget(downloadsChanged)
         super.onStop()
         // The film opened ahead and not taken by the player (the page was left another way): let go.
         PlayerWarm.drop("the page was left")
@@ -271,6 +281,12 @@ class TitleActivity : AppCompatActivity() {
                 TitlePlan.Button.WATCH_FOR_IT -> null
             } ?: continue
             buttons.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
+        }
+        // A tablet or a phone: Download, before More (mock-ups A and B, owner 14 Dec). Never on a TV.
+        downloadPill = null
+        if (Device.isTouch(this)) downloadButton()?.let { pill ->
+            val more = (0 until buttons.childCount).firstOrNull { (buttons.getChildAt(it) as? TextView)?.text == "More" } ?: buttons.childCount
+            buttons.addView(pill, more, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
         }
         // Left and Right stay in the row (20 Nov: Right jumped into the rows while the page unfolded).
         val row = (0 until buttons.childCount).map { buttons.getChildAt(it) }
@@ -424,7 +440,112 @@ class TitleActivity : AppCompatActivity() {
 
     private fun play(startMs: Long) {
         val t = target(startMs)
-        startActivity(withTracks(PlayerActivity.vodIntent(this, t.url, t.name, t.key, t.startMs, t.entry, askResume = false)))
+        // (A tablet plays its own copy of the film when it has one: [Downloads].)
+        startActivity(withTracks(PlayerActivity.vodIntent(this, Downloads.playable(this, t.key) ?: t.url, t.name, t.key, t.startMs, t.entry, askResume = false)))
+    }
+
+    // ---- Downloads (tablets and phones only: nothing here is reached on a TV) ----
+
+    private var downloadPill: TextView? = null
+    private var downloadKey: String? = null
+    private val downloadsChanged: () -> Unit = { dressDownloadPill(); series?.refreshMarks() }
+
+    private fun downloadButton(): View? {
+        if (isSeries) {
+            // Shown at once; the episodes may still be arriving when it is tapped.
+            return Glint.pill(this, "Download", R.drawable.ic_g_download).apply {
+                setOnClickListener { if (series?.loaded == true) openDownloadList(this) else MessagePill.say(this@TitleActivity, "The episodes are still loading", R.drawable.ic_g_download) }
+            }
+        }
+        val pill = Glint.pill(this, "Download", R.drawable.ic_g_download)
+        pill.setOnClickListener {
+            val t = target(0L)
+            if (Downloads.of(this, t.key) == null) download(t.entry, t.url) else startActivity(Intent(this, DownloadsActivity::class.java))
+        }
+        downloadPill = pill
+        downloadKey = target(0L).key
+        dressDownloadPill()
+        return pill
+    }
+
+    private fun dressDownloadPill() {
+        val pill = downloadPill ?: return
+        val d = downloadKey?.let { Downloads.of(this, it) }
+        val words = when (d?.state) {
+            null -> "Download"
+            Downloads.State.DONE -> "Downloaded"
+            Downloads.State.RUNNING -> "Downloading ${Downloads.percent(d.done, d.total)}%"
+            Downloads.State.QUEUED -> "Waiting its turn"
+            Downloads.State.PAUSED -> "Paused"
+            Downloads.State.FAILED -> "Try again"
+        }
+        if (pill.text.toString() != words) pill.text = words
+    }
+
+    /** Asks the provider for the size, then queues it: the size is said as it starts, with Undo. */
+    private fun download(entry: WatchEntry, url: String) {
+        lifecycleScope.launch {
+            val size = Downloads.size(url)
+            val no = withContext(Dispatchers.IO) { Downloads.add(this@TitleActivity, entry, url, size) }
+            if (no != null) MessagePill.say(this@TitleActivity, no, R.drawable.ic_g_download)
+            else MessagePill.showWithUndo(this@TitleActivity, listOf("Downloading " + (entry.subtitle?.substringBefore("  ") ?: entry.title), Downloads.sizeText(size)).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                R.drawable.ic_g_download) { Downloads.remove(this@TitleActivity, entry.key) }
+        }
+    }
+
+    /** Several at once (a season): queued one after another, one message for all, one Undo. */
+    private fun downloadAll(list: List<Pair<String, WatchEntry>>) {
+        val added = list.filter { (url, entry) -> Downloads.of(this, entry.key) == null && Downloads.add(this, entry, url, -1L) == null }
+        if (added.isEmpty()) return MessagePill.say(this, if (list.isEmpty()) "Already in Downloads" else "Not enough room on this device", R.drawable.ic_g_download)
+        MessagePill.showWithUndo(this, (if (added.size == 1) "1 episode" else "${added.size} episodes") + " added to Downloads", R.drawable.ic_g_download) {
+            for ((_, entry) in added) Downloads.remove(this, entry.key)
+        }
+    }
+
+    /** Removed only when the Undo has passed: a finished download is not lost to one wrong tap. */
+    private fun removeDownload(entry: WatchEntry) {
+        var undone = false
+        MessagePill.showWithUndo(this, "Removing " + (entry.subtitle?.substringBefore("  ") ?: entry.title) + " from Downloads", R.drawable.ic_g_trash) { undone = true }
+        buttons.postDelayed({ if (!undone) Downloads.remove(applicationContext, entry.key) }, 5300)
+    }
+
+    /** Mock-up B: the whole season, the next one to watch, or a list to tick. */
+    private fun openDownloadList(anchor: View, choosing: Boolean = false) {
+        val s = series ?: return
+        val season = s.shownSeason
+        val all = s.episodesOf(season).map { s.downloadOf(it) }
+        closeCopies(refocus = false)
+        closeMore(refocus = false)
+        val column = GlintList.column(this)
+        fun add(line: View) { closeWhenLeft(line, column) { closeMore(refocus = false) }; GlintList.add(column, line) }
+        if (!choosing) {
+            val left = all.filter { Downloads.of(this, it.second.key) == null }
+            add(GlintList.line(this, "All of season $season", if (left.size == all.size) "${all.size} episodes" else "${left.size} more of ${all.size}", symbol = R.drawable.ic_g_download) { closeMore(); downloadAll(left) })
+            s.nextEpisode()?.let { s.downloadOf(it) }?.takeIf { Downloads.of(this, it.second.key) == null }?.let { (url, entry) ->
+                add(GlintList.line(this, "Next to watch", entry.subtitle?.substringBefore("  "), symbol = R.drawable.ic_g_play) { closeMore(); download(entry, url) })
+            }
+            add(GlintList.line(this, "Choose episodes", "tick the ones you want", symbol = R.drawable.ic_g_check) { openDownloadList(anchor, choosing = true) })
+            add(GlintList.line(this, "See Downloads", null, symbol = R.drawable.ic_g_more) { closeMore(); startActivity(Intent(this, DownloadsActivity::class.java)) })
+        } else for ((url, entry) in all) {
+            var has = Downloads.of(this, entry.key) != null
+            lateinit var line: LinearLayout
+            // The tick changes in place: the list stays where it was scrolled to.
+            line = GlintList.line(this, entry.subtitle ?: entry.title, tickable = true, ticked = has) {
+                if (has) Downloads.remove(this, entry.key) else if (Downloads.add(this, entry, url, -1L) != null) { MessagePill.say(this, "Not enough room on this device", R.drawable.ic_g_download); return@line }
+                has = !has
+                line.getChildAt(0)?.visibility = if (has) View.VISIBLE else View.INVISIBLE
+            }
+            add(line)
+        }
+        val free = (getExternalFilesDir("downloads") ?: filesDir).usableSpace
+        column.addView(TextView(this).apply {
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, R.style.GText_Label)
+            text = "${Downloads.sizeText(free)} free  ·  Wi-Fi only  ·  one at a time"
+            alpha = 0.6f
+            setPadding(dp(14), dp(8), dp(14), dp(6))
+        })
+        placeUnder(anchor, column, dp(380))
+        menuList = column
     }
 
     /** What Play starts: the copy, its address, where from. The same answer opens the film ahead ([warmUp]). */

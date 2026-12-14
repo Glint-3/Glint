@@ -354,7 +354,10 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
         val rows = ArrayList<View>()
         pageRuns.clear()
         // Three groups, parted by space alone: this page, now, upkeep.
-        val own = (activity as? Page)?.quickOptions().orEmpty().take(LINES)
+        // A tablet or a phone has Downloads here, first (a TV never has this line).
+        val downloads = if (Device.isTouch(activity)) listOf(PageOption("Downloads", R.drawable.ic_g_download) {
+            activity.startActivity(android.content.Intent(activity, DownloadsActivity::class.java)) }) else emptyList()
+        val own = (downloads + (activity as? Page)?.quickOptions().orEmpty()).take(LINES)
         // Settings is always the menu's last line, on every page, whatever else is shown (owner, 2026-11-17).
         val keys = shown(LINES).filter { it != "settings" }.take((LINES - own.size - 1).coerceAtLeast(0)) + "settings"
         val groups = listOf(

@@ -102,6 +102,8 @@ class HomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         api = Session.api(this) ?: return goToLogin()
         StartSpeed.mark("home created")
+        // A tablet or a phone with no internet opens on what it has downloaded (never a TV).
+        if (savedInstanceState == null) Downloads.openIfOffline(this)
         prefs = Prefs(this)
         Appearance.apply(this)
         builtLook = lookKey()
