@@ -2,6 +2,13 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.0.3
+
+- In the player, the play and pause mark sits in the middle of its circle.
+- Hold OK on a card in "New episodes of your series" takes it off the row; OK on the message brings it back.
+- "Picked for you" now also counts the titles in My list, so it becomes yours sooner.
+- Home no longer stands still for a moment when the TV runs short of memory.
+
 ## Glint 3.0.2
 
 - A series page keeps one height on every series: it no longer moves down when you rest on an episode.

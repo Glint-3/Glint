@@ -152,14 +152,19 @@ class XtreamApp : Application(), ImageLoaderFactory {
         // let go of what can be made again. In the background, the downloaded lists go too (they are
         // read again from the server when needed); never while a screen shows them.
         registerComponentCallbacks(object : android.content.ComponentCallbacks2 {
+            private val trimmer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trim-memory").apply { isDaemon = true } }
             override fun onTrimMemory(level: Int) {
                 if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                    Ratings.trimMemory()
-                    // 2026-11-13 (TV low on memory 3 times in Settings): also the suggestions' notebook
-                    // copy and the pictures kept in memory (they come back from the disk cache).
-                    Taste.release()
-                    HomeHero.trim()
-                    runCatching { coil.Coil.imageLoader(this@XtreamApp).memoryCache?.clear() }
+                    // Off the screen's thread (owner's TV, 14 Dec: Home stood still 1.9 s here, waiting for a
+                    // store another thread was using while the TV was short of memory).
+                    trimmer.execute {
+                        runCatching { Ratings.trimMemory() }
+                        // 2026-11-13 (TV low on memory 3 times in Settings): also the suggestions' notebook
+                        // copy and the pictures kept in memory (they come back from the disk cache).
+                        runCatching { Taste.release() }
+                        runCatching { HomeHero.trim() }
+                        runCatching { coil.Coil.imageLoader(this@XtreamApp).memoryCache?.clear() }
+                    }
                 }
                 if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
                     Session.streamCache.clear()
