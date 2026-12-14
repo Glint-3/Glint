@@ -715,6 +715,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         }
         column = findViewById(R.id.home_rows)
         scroll = findViewById(R.id.home_scroll)
+        TouchUi.settleOnRows(scroll, column) { row -> if (::hero.isInitialized) TouchUi.firstShown(row)?.let { onCard(row, it) } }
         // Opened by See all: the rows stay unseen until the page is at "All of ..." (owner, 29 Nov: it showed the first
         // row, then went down). They show after 8 s whatever happens.
         if (pendingAllBest) {
@@ -1888,6 +1889,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                     if (row.kind == POSTERS) list.setRecycledViewPool(cardPool)
                     list.adapter = adapter
                     adapter.submit(row.items)
+                    // Under a finger nothing is highlighted: the hero opens on the first title of the first row.
+                    if (Device.isTouch(this) && ::hero.isInitialized && hero.current == null) row.items.firstOrNull()?.let { first -> list.post { if (hero.current == null) onCard(list, first) } }
                 }
             }
             // (A row of the main page's last section has no name of its own: the hero says where you are.)

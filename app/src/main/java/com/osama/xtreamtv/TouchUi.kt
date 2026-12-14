@@ -47,25 +47,38 @@ object TouchUi {
      * row's title sits at the top, as the remote leaves it (never half a row cut by the hero: owner, 14 Dec). While
      * it moves, the rows fade out under the hero over a short distance.
      */
-    fun settleOnRows(scroll: ScrollView, column: ViewGroup) {
+    fun settleOnRows(scroll: ScrollView, column: ViewGroup, onRest: ((RecyclerView) -> Unit)? = null) {
         if (!Device.isTouch(scroll.context)) return
-        scroll.isVerticalFadingEdgeEnabled = true
-        scroll.setFadingEdgeLength((28 * scroll.resources.displayMetrics.density).toInt())
+        // A row dissolves as a whole while it slides up under the hero: no line across the posters at any moment,
+        // moving or at rest (a fading edge left a hard strip above it: owner, 14 Dec).
+        scroll.viewTreeObserver.addOnScrollChangedListener {
+            val y = scroll.scrollY
+            for (i in 0 until column.childCount) {
+                val child = column.getChildAt(i)
+                if (child.visibility != View.VISIBLE) continue
+                child.alpha = gone(y - child.top, child.height)
+            }
+        }
         var last = -1
         var still = 0
         val watch = object : Runnable {
             override fun run() {
                 if (scroll.scrollY != last) { last = scroll.scrollY; still = 0; scroll.postDelayed(this, 60); return }
                 if (++still < 2) { scroll.postDelayed(this, 60); return }
+                // New room under the last row is laid out first, or the page stops short at its old end.
+                if (roomForLast(scroll, column)) { still = 0; scroll.postDelayed(this, 60); return }
                 val max = (column.height - scroll.height).coerceAtLeast(0)
-                val to = nearest(tops(column), scroll.scrollY, max)
+                val rows = rows(column)
+                val to = nearest(rows.map { it.second }, scroll.scrollY, max)
                 if (to != scroll.scrollY) scroll.smoothScrollTo(0, to)
+                // The hero has no highlight to follow under a finger: it follows the row the page rests on.
+                (rows.firstOrNull { it.second.coerceIn(0, max) == to } ?: rows.firstOrNull()?.takeIf { to == 0 })?.let { onRest?.invoke(it.first) }
             }
         }
         scroll.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { scroll.removeCallbacks(watch); roomForLast(scroll, column) }
-                MotionEvent.ACTION_MOVE -> scroll.removeCallbacks(watch)
+                // (The first touch goes to the card under the finger; this view sees the moves after it takes over.)
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { scroll.removeCallbacks(watch); roomForLast(scroll, column) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { scroll.removeCallbacks(watch); last = -1; still = 0; scroll.postDelayed(watch, 60) }
             }
             false
@@ -76,7 +89,7 @@ object TouchUi {
      * Room under the last row, so it too can come up to the top like every other row (the remote's own rule in
      * HomeActivity): without it the page ends with a row cut in half under the hero.
      */
-    private fun roomForLast(scroll: ScrollView, column: ViewGroup) {
+    private fun roomForLast(scroll: ScrollView, column: ViewGroup): Boolean {
         var last: View? = null
         var title: View? = null
         for (i in 0 until column.childCount) {
@@ -85,20 +98,22 @@ object TouchUi {
             last = row
             title = column.getChildAt(i - 1)?.takeIf { it.visibility == View.VISIBLE && it !is RecyclerView }
         }
-        val row = last ?: return
+        val row = last ?: return false
         val margin = title?.let { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin } ?: 0
         val need = (scroll.height - (row.bottom - (title?.top ?: row.top)) - margin).coerceAtLeast((24 * scroll.resources.displayMetrics.density).toInt())
-        if (column.paddingBottom != need) column.setPadding(column.paddingLeft, column.paddingTop, column.paddingRight, need)
+        if (column.paddingBottom == need) return false
+        column.setPadding(column.paddingLeft, column.paddingTop, column.paddingRight, need)
+        return true
     }
 
     /** Where each shown row rests: its title at the top (the row itself when it has no title). */
-    private fun tops(column: ViewGroup): List<Int> {
-        val out = ArrayList<Int>()
+    private fun rows(column: ViewGroup): List<Pair<RecyclerView, Int>> {
+        val out = ArrayList<Pair<RecyclerView, Int>>()
         for (i in 0 until column.childCount) {
             val row = column.getChildAt(i)
             if (row !is RecyclerView || row.visibility != View.VISIBLE || row.height == 0) continue
             val title = column.getChildAt(i - 1)?.takeIf { it.visibility == View.VISIBLE && it !is RecyclerView }
-            out += (title?.top ?: row.top) - (title?.let { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin } ?: 0)
+            out += row to (title?.top ?: row.top) - (title?.let { (it.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin } ?: 0)
         }
         return out
     }
@@ -107,6 +122,21 @@ object TouchUi {
      * The resting place nearest to [at] among [tops], never past [max] (the page's end, where it stays). Apart from
      * Android so it can be tested.
      */
+    /** The first card fully in view in [row], for the hero ([settleOnRows]). */
+    fun firstShown(row: RecyclerView): StreamItem? {
+        val items = (row.adapter as? ItemAdapter)?.items ?: return null
+        val lm = row.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+        val at = lm?.findFirstCompletelyVisibleItemPosition()?.takeIf { it >= 0 } ?: lm?.findFirstVisibleItemPosition() ?: 0
+        return items.getOrNull(at.coerceAtLeast(0)) ?: items.firstOrNull()
+    }
+
+    /**
+     * How much of a line of the page still shows when its top is [over] above the top of the rows' area: whole
+     * until it starts to leave, gone when a third of its [height] has left.
+     */
+    internal fun gone(over: Int, height: Int): Float =
+        if (over <= 0 || height <= 0) 1f else (1f - over / (height * 0.35f)).coerceIn(0f, 1f)
+
     internal fun nearest(tops: List<Int>, at: Int, max: Int): Int {
         if (at >= max) return max
         val places = (tops.map { it.coerceIn(0, max) } + 0 + max).distinct()

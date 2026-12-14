@@ -23,4 +23,12 @@ class TouchUiTest {
     @Test fun aPageWithNoRowsStaysWhereItIs() {
         assertEquals(0, TouchUi.nearest(emptyList(), 0, 0))
     }
+
+    @Test fun aRowDissolvesAsItLeaves() {
+        assertEquals(1f, TouchUi.gone(-40, 200), 0.001f)
+        assertEquals(1f, TouchUi.gone(0, 200), 0.001f)
+        assertEquals(0.5f, TouchUi.gone(35, 200), 0.001f)
+        assertEquals(0f, TouchUi.gone(70, 200), 0.001f)
+        assertEquals(0f, TouchUi.gone(190, 200), 0.001f)
+    }
 }
