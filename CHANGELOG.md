@@ -2,6 +2,15 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.1.0
+
+- Glint on a tablet: the same look, used by touch. In the player, double tap to jump, swipe up for episodes, and slide the edges for brightness and volume.
+- Downloads on a tablet: save a film, an episode or a whole season and watch it with no internet. One at a time, on Wi-Fi.
+- Use Phone on the TV has a new remote: a touch pad or arrows, volume, and a keyboard that types into the TV.
+- "New episodes of your series" follows the version you chose on the series page.
+- Leaving Search by a tab at the top no longer closes Glint.
+- "Share, then clear" also takes this TV's reports off the family dashboard.
+
 ## Glint 3.0.3
 
 - In the player, the play and pause mark sits in the middle of its circle.

@@ -1,6 +1,6 @@
 # Glint
 
-A calm, fast media player for Android TV. Your playlist, beautifully organised.
+A calm, fast media player for Android TV. Your playlist, beautifully organised. From 3.1.0 it also runs on Android tablets, by touch, with downloads.
 
 > **Glint Is A Player.** It comes with no channels and no content. You add your own playlist from your provider.
 
