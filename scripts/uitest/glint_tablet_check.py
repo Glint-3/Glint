@@ -85,8 +85,10 @@ def tap(n):
 
 def status_bar_shown():
     out = adb("shell", "dumpsys", "window") or ""
-    m = re.search(r"(?:ITYPE_STATUS_BAR|statusBars)[^\n]*visible=(true|false)", out)
-    return None if m is None else m.group(1) == "true"
+    # Android lists the bar once per window, in no fixed order: it is hidden when the window in front
+    # (the app's) says so. The first line alone was another window's on a freshly started device (15 Dec).
+    found = re.findall(r"(?:ITYPE_STATUS_BAR|statusBars)[^\n]*visible=(true|false)", out)
+    return None if not found else "false" not in found
 
 
 def result(ok, name, detail=""):
@@ -204,10 +206,18 @@ def check_tablet():
         size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size") or "")
         w, hh = (int(size.group(1)), int(size.group(2))) if size else (1920, 1200)
         w, hh = max(w, hh), min(w, hh)
-        before = len([n for n in nodes() if n[6]])
+        def pressable():
+            # A playing video can make one reading come back empty: read again before believing "nothing".
+            for _ in range(3):
+                ns = nodes()
+                if ns:
+                    return len([n for n in ns if n[6]])
+                wait(1)
+            return 0
+        before = pressable()
         adb("shell", "input", "tap", str(w // 2), str(hh // 3))
-        wait(2)
-        after = len([n for n in nodes() if n[6]])
+        wait(1)
+        after = pressable()
         result(after > before, "player", f"buttons on screen before the tap {before}, after {after}")
     home()
 

@@ -309,7 +309,7 @@ class GlintKeysActivity : AppCompatActivity() {
 
     private fun phonePanel() {
         phone?.stop(); phone = null
-        val page = PhonePage(PHONE_PORT, 10 * 60_000L, handle = { path, method, fields, _ -> phoneAnswer(path, method, fields) })
+        val page = PhonePage(PHONE_PORT, 5 * 60_000L, handle = { path, method, fields, _ -> phoneAnswer(path, method, fields) })
         val url = page.address()
         val p = panel()
         right.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
@@ -334,6 +334,10 @@ class GlintKeysActivity : AppCompatActivity() {
     /** The phone page: a field for each key; the TV checks them and the page shows its answer. Keys are never logged. */
     private fun phoneAnswer(path: String, method: String, fields: Map<String, String>): PhonePage.Response {
         if (path == "/status") return PhonePage.Response(status())
+        if (method == "POST" && fields["skip"] == "1") {
+            window.decorView.post { goHome() }
+            return PhonePage.Response(PhonePage.page("Skipped", PhonePage.result(true, "Skipped. Your TV goes on to Home; keys can be added later in Settings."), symbol = "key", heading = "No keys for now"))
+        }
         if (method == "POST") {
             val sent = lines.mapNotNull { l -> fields[l.kind.name]?.trim()?.takeIf { it.isNotEmpty() }?.let { l to it } }
             if (sent.isEmpty()) return PhonePage.Response(form("Paste at least one key, then Send to TV."))
@@ -368,7 +372,8 @@ class GlintKeysActivity : AppCompatActivity() {
                 "<label>${l.kind.name} key$added</label><input name=${l.kind.name} placeholder=\"Paste the key here\" autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
                     "<p class=small>From ${PhonePage.esc(l.kind.where).replace("→", "&rarr;")}</p>"
             } +
-            "<button>Send to TV</button></form><p class=small>Only on your home Wi-Fi. Nothing goes through the internet.</p>",
+            "<button>Send to TV</button></form>" +
+            "<form method=post><input type=hidden name=skip value=1><button class=quiet>Skip for now</button></form>" + PhonePage.foot(),
         symbol = "key", heading = "Rating keys",
     )
 

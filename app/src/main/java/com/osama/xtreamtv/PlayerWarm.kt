@@ -110,6 +110,8 @@ object PlayerWarm {
 
     /** Opens [url] at [startMs] and waits, paused. The same film asked again only renews its hold. */
     fun warm(context: Context, url: String, mime: String?, title: String, startMs: Long) {
+        // A tablet with a file on its way: opening the film ahead would be a second connection at the provider.
+        if (Device.isTouch(context) && Downloads.busy()) return
         main.removeCallbacks(expire)
         if (this.url == url && this.mime == mime && player?.playerError == null && player != null) {
             main.postDelayed(expire, HOLD_MS)

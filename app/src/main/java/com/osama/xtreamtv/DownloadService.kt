@@ -26,7 +26,8 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            val notice = notice("Getting ready", 0)
+            // A screen opening while a file is on its way keeps the line it shows (review, 15 Dec).
+            val notice = notice(shownText, shownPercent)
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTICE_ID, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else startForeground(NOTICE_ID, notice)
         } catch (e: Exception) {
@@ -37,7 +38,14 @@ class DownloadService : Service() {
         }
         if (!running) {
             running = true
-            Thread({ try { loop() } finally { running = false; stopSelf() } }, "glint-downloads").start()
+            Thread({
+                try { loop() } finally {
+                    val stopped = !running
+                    running = false
+                    // Something was added just as the queue ran empty: take it up (review, 15 Dec).
+                    if (!stopped && Downloads.next(this) != null) start(applicationContext) else stopSelf()
+                }
+            }, "glint-downloads").start()
         }
         return START_NOT_STICKY
     }
@@ -67,11 +75,15 @@ class DownloadService : Service() {
                 continue
             }
             Downloads.set(this, item.key, Downloads.State.RUNNING, "")
+            val before = File(item.file).let { if (it.isFile) it.length() else 0L }
             when (val end = fetch(item)) {
                 End.DONE -> { failures = 0; Downloads.set(this, item.key, Downloads.State.DONE, "") }
                 End.STOPPED -> failures = 0 // paused, removed, watching or Wi-Fi gone: the loop looks again
                 is End.Refused -> { failures = 0; Downloads.set(this, item.key, Downloads.State.FAILED, end.why) }
                 End.BROKE -> {
+                    // A try that brought more of the file is not a failure in a row (review, 15 Dec).
+                    val after = File(item.file).let { if (it.isFile) it.length() else 0L }
+                    if (after - before > 1024 * 1024) failures = 0
                     failures++
                     if (failures >= 6) { failures = 0; Downloads.set(this, item.key, Downloads.State.FAILED, "Could not download. Tap to try again") }
                     else { if (Downloads.stillWanted(item)) Downloads.set(this, item.key, Downloads.State.QUEUED, "Trying again"); Thread.sleep(5000) }
@@ -86,8 +98,10 @@ class DownloadService : Service() {
     }
 
     /** The title's poster, fetched once and kept beside the file. Never a reason to stop the download. */
-    private fun fetchPoster(item: Downloads.Item) {
-        val image = item.entry.image?.takeIf { it.startsWith("http") } ?: return
+    private fun fetchPoster(item: Downloads.Item) { fetchPicture(item.entry.image); fetchPicture(item.still) }
+
+    private fun fetchPicture(address: String?) {
+        val image = address?.takeIf { it.startsWith("http") } ?: return
         val to = Downloads.posterFile(this, image) ?: return
         if (to.isFile && to.length() > 0) return
         runCatching {
@@ -122,8 +136,15 @@ class DownloadService : Service() {
                     !r.isSuccessful -> return End.BROKE
                 }
                 val body = r.body ?: return End.BROKE
-                // The provider started from the beginning although the rest was asked for: start the file again.
-                if (r.code != 206 && have > 0) have = 0
+                // A page of words instead of a video (an error said politely): never saved as the film.
+                val kind = body.contentType()?.let { it.type + "/" + it.subtype } ?: ""
+                if (kind.startsWith("text/") || kind == "application/json") return End.BROKE
+                // The provider started from the beginning although the rest was asked for: start the file again,
+                // but only when what it sends is the whole file. What is saved is never thrown away for less.
+                if (r.code != 206 && have > 0) {
+                    if (item.total > 0 && body.contentLength() != item.total) return End.BROKE
+                    have = 0
+                }
                 val total = if (body.contentLength() > 0) have + body.contentLength() else item.total
                 Downloads.refusal(total - have, file.parentFile?.usableSpace ?: Long.MAX_VALUE)?.let { return End.Refused(it) }
                 RandomAccessFile(file, "rw").use { out ->
@@ -168,7 +189,11 @@ class DownloadService : Service() {
             .build()
     }
 
+    @Volatile private var shownText = "Getting ready"
+    @Volatile private var shownPercent = 0
+
     private fun show(text: String, percent: Int) {
+        shownText = text; shownPercent = percent
         try { getSystemService(NotificationManager::class.java)?.notify(NOTICE_ID, notice(text, percent)) } catch (e: Exception) { }
     }
 

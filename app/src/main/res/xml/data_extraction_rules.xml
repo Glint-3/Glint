@@ -8,6 +8,7 @@
         <exclude domain="sharedpref" path="library.xml" />
         <exclude domain="file" path="library-files/" />
         <exclude domain="file" path="library-undo.db" />
+        <exclude domain="file" path="downloads.json" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
@@ -16,5 +17,6 @@
         <exclude domain="sharedpref" path="library.xml" />
         <exclude domain="file" path="library-files/" />
         <exclude domain="file" path="library-undo.db" />
+        <exclude domain="file" path="downloads.json" />
     </device-transfer>
 </data-extraction-rules>

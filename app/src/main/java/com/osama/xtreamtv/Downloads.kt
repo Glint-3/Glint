@@ -31,6 +31,8 @@ object Downloads {
     class Item(
         val key: String, val url: String, val entry: WatchEntry, val file: String,
         @Volatile var total: Long, @Volatile var done: Long, @Volatile var state: State, @Volatile var note: String = "",
+        /** An episode's own picture, kept beside the file like the poster. */
+        val still: String? = null,
     )
 
     /** Room always left on the device after a download. */
@@ -43,6 +45,19 @@ object Downloads {
 
     /** Something from the provider is playing on this device: the download steps aside. */
     @Volatile var watching = false
+
+    /** Android 13 and later show the download's notice only when allowed: asked once, at the first download. */
+    fun askNotice(activity: android.app.Activity) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || !Device.isTouch(activity)) return
+        if (activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val prefs = activity.getSharedPreferences("downloads", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("asked_notice", false)) return
+        prefs.edit().putBoolean("asked_notice", true).apply()
+        runCatching { activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102) }
+    }
+
+    /** A file is on its way right now: nothing else opens the provider meanwhile (one connection). */
+    fun busy(): Boolean = synchronized(items) { items.any { it.state == State.RUNNING } }
     /** Something finished since the Downloads page was last open: the top bar's symbol carries a dot. */
     @Volatile var fresh = false
     /** A hotspot was allowed, until the app closes. */
@@ -66,6 +81,8 @@ object Downloads {
 
     /** The size of the file at [url], or -1 when the provider does not say. One short request. */
     suspend fun size(url: String): Long = withContext(Dispatchers.IO) {
+        // Asking is a connection of its own: not while a file is on its way (review, 15 Dec).
+        if (busy()) return@withContext -1L
         try {
             val request = okhttp3.Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Range", "bytes=0-0").build()
             PlaybackTuning.probeClient.newCall(request).execute().use { r ->
@@ -75,14 +92,14 @@ object Downloads {
     }
 
     /** Adds a film or an episode to the queue. Says in words why not, when it cannot. */
-    fun add(context: Context, entry: WatchEntry, url: String, total: Long): String? {
+    fun add(context: Context, entry: WatchEntry, url: String, total: Long, still: String? = null): String? {
         val app = context.applicationContext
         val folder = folder(app)
         refusal(total, folder.usableSpace)?.let { return it }
         synchronized(items) {
             load(app)
             if (items.any { it.key == entry.key }) return null
-            items.add(Item(entry.key, url, entry, File(folder, fileName(entry.key, entry.ext)).path, total, 0L, State.QUEUED))
+            items.add(Item(entry.key, url, entry, File(folder, fileName(entry.key, entry.ext)).path, total, 0L, State.QUEUED, still = still?.takeIf { it.startsWith("http") }))
             save(app)
         }
         changed()
@@ -101,6 +118,7 @@ object Downloads {
             File(item.file).delete()
             // Its poster goes too, unless another download shows the same one.
             if (items.none { it.entry.image == item.entry.image }) posterFile(app, item.entry.image)?.delete()
+            if (items.none { it.still == item.still }) posterFile(app, item.still)?.delete()
         }
         changed()
     }
@@ -246,7 +264,7 @@ object Downloads {
                 val state = runCatching { State.valueOf(o.optString("state")) }.getOrDefault(State.QUEUED).let { if (it == State.RUNNING) State.QUEUED else it }
                 val file = o.optString("file")
                 val done = if (state == State.DONE) o.optLong("done") else File(file).length()
-                items.add(Item(entry.key, o.optString("url"), entry, file, o.optLong("total"), done, state))
+                items.add(Item(entry.key, o.optString("url"), entry, file, o.optLong("total"), done, state, still = o.optString("still").takeIf { it.isNotEmpty() }))
             }
         } catch (e: Exception) {
             Diag.log("downloads", "the list could not be read (${e.javaClass.simpleName})")
@@ -257,7 +275,7 @@ object Downloads {
         try {
             val a = JSONArray()
             for (i in items) a.put(JSONObject().put("url", i.url).put("entry", i.entry.toJson()).put("file", i.file)
-                .put("total", i.total).put("done", i.done).put("state", i.state.name))
+                .put("total", i.total).put("done", i.done).put("state", i.state.name).put("still", i.still ?: ""))
             val f = listFile(context)
             val tmp = File(f.path + ".tmp")
             tmp.writeText(a.toString())

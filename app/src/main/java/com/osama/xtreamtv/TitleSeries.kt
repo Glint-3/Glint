@@ -433,6 +433,13 @@ class TitleSeries(
     /** The episode the main button would play. */
     fun nextEpisode(): Episode? { if (!loaded) return null; val (list, r) = rowOf(continueSeason()); return list.getOrNull(r.focus) }
 
+    /** The picture of the episode with this key (TMDB's, else the provider's), for its download. */
+    fun stillFor(k: String): String? {
+        for ((_, list) in seasons) for ((i, ep) in list.withIndex()) if (key(ep) == k)
+            return tmdbOf(ep, i)?.still?.let { "https://image.tmdb.org/t/p/w300$it" } ?: ep.image
+        return null
+    }
+
     /** An episode's address and its name everywhere ("S1 E3  Name"), as [play] says it. */
     fun downloadOf(ep: Episode): Pair<String, WatchEntry> {
         val i = seasons[ep.season]?.indexOf(ep) ?: 0

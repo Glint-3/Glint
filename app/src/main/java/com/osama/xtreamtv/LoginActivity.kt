@@ -320,15 +320,23 @@ class LoginActivity : AppCompatActivity() {
         if (method == "POST") {
             val m3u = fields["m3u"].orEmpty().trim()
             val srv = fields["server"].orEmpty().trim()
-            if (m3u.isEmpty() && (srv.isEmpty() || fields["user"].isNullOrBlank() || fields["pass"].isNullOrEmpty())) {
+            // Editing: the phone is never shown what is saved; a box left empty keeps what the TV has.
+            val edit = editing != null
+            val nothing = m3u.isEmpty() && srv.isEmpty() && fields["user"].isNullOrBlank() && fields["pass"].isNullOrEmpty() && fields["name"].isNullOrBlank()
+            if (edit && nothing) return PhonePage.Response(phoneForm("Type what should change. Boxes left empty keep what the TV has."))
+            if (!edit && m3u.isEmpty() && (srv.isEmpty() || fields["user"].isNullOrBlank() || fields["pass"].isNullOrEmpty())) {
                 return PhonePage.Response(phoneForm("Fill in the server, username and password, or paste an M3U link."))
             }
             phoneStatus = "Received · the TV is checking the login…"
             phoneOk = null
             window.decorView.post {
                 fields["name"]?.trim()?.takeIf { it.isNotEmpty() }?.let { name.setText(it) }
-                server.setText(m3u.ifEmpty { srv })
-                if (m3u.isEmpty()) { username.setText(fields["user"].orEmpty().trim()); password.setText(fields["pass"].orEmpty()) }
+                if (m3u.isNotEmpty() || srv.isNotEmpty() || !edit) server.setText(m3u.ifEmpty { srv })
+                // A link that is only the server's address, with the name and password typed below: both are used.
+                val typedUser = fields["user"].orEmpty().trim()
+                val typedPass = fields["pass"].orEmpty()
+                if ((m3u.isEmpty() && !edit) || typedUser.isNotEmpty()) username.setText(typedUser)
+                if ((m3u.isEmpty() && !edit) || typedPass.isNotEmpty()) password.setText(typedPass)
                 Diag.log("account", "playlist details received from the phone")
                 fromPhone = true
                 if (keyboard.isOpen) keyboard.close(false)
@@ -347,14 +355,15 @@ class LoginActivity : AppCompatActivity() {
         fun v(s: String?) = PhonePage.esc(s.orEmpty())
         return PhonePage.page(
             "Add playlist",
-            (problem?.let { PhonePage.result(false, it) } ?: "<p>Type the details from your provider. They go straight to your TV.</p>") +
+            (problem?.let { PhonePage.result(false, it) } ?: if (e != null) "<p>Type only what should change. Boxes left empty keep what the TV has.</p>" else "<p>Paste the link your provider sent you, or type its details.</p>") +
                 "<form method=post class=card>" +
-                "<label>Name (optional)</label><input name=name value='${v(e?.name)}' autocomplete=off>" +
-                "<label>Server</label><input name=server value='${v(e?.base)}' placeholder='http://example.com:8080' autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
-                "<label>Username</label><input name=user value='${v(e?.username)}' autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
+                "<label>The link from your provider</label><textarea name=m3u rows=3 placeholder='Paste the whole link here' autocomplete=off autocapitalize=off autocorrect=off spellcheck=false></textarea>" +
+                "<div class=or>or type the details</div>" +
+                "<label>Server</label><input name=server placeholder='http://example.com:8080' autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
+                "<label>Username</label><input name=user autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
                 "<label>Password</label><input name=pass type=password autocomplete=off>" +
-                "<label>Or paste an M3U link</label><input name=m3u placeholder='get.php?username=…&amp;password=…' autocomplete=off autocapitalize=off autocorrect=off spellcheck=false>" +
-                "<button>Send to TV</button></form><p class=small>Works once, for 5 minutes, only on your home Wi-Fi. Nothing goes through the internet.</p>",
+                "<label>Name (optional)</label><input name=name value='${v(e?.name)}' placeholder='Home, Family…' autocomplete=off>" +
+                "<button>Send to TV</button></form>" + PhonePage.foot(" This page works once, for 5 minutes."),
             symbol = "playlist", heading = if (e != null) "Edit playlist" else "Add a playlist",
         )
     }

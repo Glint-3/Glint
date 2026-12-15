@@ -3292,7 +3292,10 @@ class PlayerActivity : AppCompatActivity() {
         episodeIndex = index
         val label = ep.label()
         resumeKey = "ep_${ep.id}"
-        vodUrl = api.episodeUrl(ep.id, ep.ext)
+        // The next episode: the saved file when there is one (it plays with no internet); else the provider's,
+        // and a download steps aside for it (one connection).
+        vodUrl = Downloads.playable(this, resumeKey) ?: api.episodeUrl(ep.id, ep.ext)
+        if (Device.isTouch(this)) Downloads.watching = !vodUrl.startsWith("file:")
         loadWordsStep()
         vodTitle = "$seriesName  ·  $label"
         titleShown = false

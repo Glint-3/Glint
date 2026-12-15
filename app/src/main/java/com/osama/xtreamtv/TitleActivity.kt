@@ -485,8 +485,10 @@ class TitleActivity : AppCompatActivity() {
     /** Asks the provider for the size, then queues it: the size is said as it starts, with Undo. */
     private fun download(entry: WatchEntry, url: String) {
         lifecycleScope.launch {
+            Downloads.askNotice(this@TitleActivity)
             val size = Downloads.size(url)
-            val no = withContext(Dispatchers.IO) { Downloads.add(this@TitleActivity, entry, url, size) }
+            val still = series?.stillFor(entry.key)
+            val no = withContext(Dispatchers.IO) { Downloads.add(this@TitleActivity, entry, url, size, still) }
             if (no != null) MessagePill.say(this@TitleActivity, no, R.drawable.ic_g_download)
             else MessagePill.showWithUndo(this@TitleActivity, listOf("Downloading " + (entry.subtitle?.substringBefore("  ") ?: entry.title), Downloads.sizeText(size)).filter { it.isNotEmpty() }.joinToString("  ·  "),
                 R.drawable.ic_g_download) { Downloads.remove(this@TitleActivity, entry.key) }
@@ -495,7 +497,8 @@ class TitleActivity : AppCompatActivity() {
 
     /** Several at once (a season): queued one after another, one message for all, one Undo. */
     private fun downloadAll(list: List<Pair<String, WatchEntry>>) {
-        val added = list.filter { (url, entry) -> Downloads.of(this, entry.key) == null && Downloads.add(this, entry, url, -1L) == null }
+        Downloads.askNotice(this)
+        val added = list.filter { (url, entry) -> Downloads.of(this, entry.key) == null && Downloads.add(this, entry, url, -1L, series?.stillFor(entry.key)) == null }
         if (added.isEmpty()) return MessagePill.say(this, if (list.isEmpty()) "Already in Downloads" else "Not enough room on this device", R.drawable.ic_g_download)
         MessagePill.showWithUndo(this, (if (added.size == 1) "1 episode" else "${added.size} episodes") + " added to Downloads", R.drawable.ic_g_download) {
             for ((_, entry) in added) Downloads.remove(this, entry.key)
@@ -503,9 +506,9 @@ class TitleActivity : AppCompatActivity() {
     }
 
     /** Removed only when the Undo has passed: a finished download is not lost to one wrong tap. */
-    private fun removeDownload(entry: WatchEntry) {
+    private fun removeDownload(entry: WatchEntry, onUndo: () -> Unit = {}) {
         var undone = false
-        MessagePill.showWithUndo(this, "Removing " + (entry.subtitle?.substringBefore("  ") ?: entry.title) + " from Downloads", R.drawable.ic_g_trash) { undone = true }
+        MessagePill.showWithUndo(this, "Removing " + (entry.subtitle?.substringBefore("  ") ?: entry.title) + " from Downloads", R.drawable.ic_g_trash) { undone = true; onUndo() }
         buttons.postDelayed({ if (!undone) Downloads.remove(applicationContext, entry.key) }, 5300)
     }
 
@@ -531,7 +534,9 @@ class TitleActivity : AppCompatActivity() {
             lateinit var line: LinearLayout
             // The tick changes in place: the list stays where it was scrolled to.
             line = GlintList.line(this, entry.subtitle ?: entry.title, tickable = true, ticked = has) {
-                if (has) Downloads.remove(this, entry.key) else if (Downloads.add(this, entry, url, -1L) != null) { MessagePill.say(this, "Not enough room on this device", R.drawable.ic_g_download); return@line }
+                // A finished one is not lost to a wrong tap: it goes when the Undo has passed (review, 15 Dec).
+                if (has && Downloads.of(this, entry.key)?.state == Downloads.State.DONE) removeDownload(entry) { has = true; line.getChildAt(0)?.visibility = View.VISIBLE }
+                else if (has) Downloads.remove(this, entry.key) else if (Downloads.add(this, entry, url, -1L, series?.stillFor(entry.key)) != null) { MessagePill.say(this, "Not enough room on this device", R.drawable.ic_g_download); return@line }
                 has = !has
                 line.getChildAt(0)?.visibility = if (has) View.VISIBLE else View.INVISIBLE
             }

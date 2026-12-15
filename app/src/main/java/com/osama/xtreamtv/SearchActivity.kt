@@ -321,13 +321,26 @@ class SearchActivity : AppCompatActivity() {
             micPill = Glint.pill(this, "Speak", R.drawable.ic_g_mic).apply {
                 id = View.generateViewId()
                 setOnClickListener { onMicPressed() }
-                // Right stops here (Type on phone waits for 3.1); it jumped up to the top bar.
+                // Right stops here unless Type on phone is added after it; it jumped up to the top bar.
                 nextFocusRightId = id
             }
             end.addView(micPill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) })
         }
-        // Not in 3.0: it says so, a dim button alone looked broken (10 Dec).
-        end.addView(Glint.pill(this, "Type on phone · soon", R.drawable.ic_g_phone).apply { isFocusable = false; alpha = 0.4f })
+        // Type on phone (owner, 14 Dec: "why do I need it on Search, the phone is already connected"): a phone that
+        // has joined just types, from its Keyboard tab, with nothing to press here. The button shows only on a TV
+        // that no phone has joined yet, as the way to the code to scan.
+        if (!Device.isTouch(this)) Thread({
+            val none = runCatching { PhonePanel.phones().isEmpty() }.getOrDefault(false)
+            if (none) runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                end.addView(Glint.pill(this, "Type on phone", R.drawable.ic_g_phone).apply {
+                    id = View.generateViewId()
+                    nextFocusRightId = id
+                    micPill?.nextFocusRightId = id
+                    setOnClickListener { startActivity(SettingsActivity.openAt(this@SearchActivity, "phone", "phone_add")) }
+                })
+            }
+        }, "search-phone").apply { isDaemon = true }.start()
     }
 
     private fun openKeyboard() {

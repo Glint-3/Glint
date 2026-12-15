@@ -337,7 +337,14 @@ class DownloadsActivity : AppCompatActivity() {
     private fun episodeCard(item: Downloads.Item): View {
         val number = (order(item.entry.subtitle) % 10_000).takeIf { order(item.entry.subtitle) != Int.MAX_VALUE }
         val frame = FrameLayout(this).apply { background = round(0xFF161B27.toInt(), 12, LINE); clipToOutline = true }
-        frame.addView(text(number?.toString() ?: "", R.style.GText_Title, TEXT).apply { setPadding(dp(12), dp(8), 0, 0) })
+        // The episode's own picture, kept with the download; the number alone when there is none.
+        val kept = Downloads.posterFile(this, item.still)?.takeIf { it.isFile && it.length() > 0 }
+        if (kept != null || !item.still.isNullOrBlank()) {
+            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            frame.addView(image, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            if (kept != null) image.load(kept) else image.load(item.still)
+        }
+        frame.addView(text(number?.toString() ?: "", R.style.GText_Title, TEXT).apply { setPadding(dp(12), dp(8), 0, 0); setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0xCC000000.toInt()) })
         val ready = item.state == Downloads.State.DONE
         val mark = text("", R.style.GText_Label, TEXT).apply {
             gravity = Gravity.CENTER
@@ -443,13 +450,19 @@ class DownloadsActivity : AppCompatActivity() {
         startActivity(PlayerActivity.vodIntent(this, url, name(item), item.key, start, item.entry, askResume = false))
     }
 
+    private var removals = 0
+    private val removalOf = HashMap<String, Int>()
+
     /** Off the page at once; the files go when the Undo has passed. */
     private fun remove(items: List<Downloads.Item>, name: String) {
         val keys = items.map { it.key }
         leaving.addAll(keys)
         build()
         MessagePill.showWithUndo(this, "Removed $name", R.drawable.ic_g_trash) { leaving.removeAll(keys.toSet()); build() }
-        list.postDelayed({ for (k in keys) if (leaving.remove(k)) Downloads.remove(applicationContext, k) }, 5500)
+        // Each removal has its own clock: Undo then Remove again must not be finished early by the first one.
+        val turn = ++removals
+        for (k in keys) removalOf[k] = turn
+        list.postDelayed({ for (k in keys) if (removalOf[k] == turn && leaving.remove(k)) { removalOf.remove(k); Downloads.remove(applicationContext, k) } }, 5500)
     }
 
     private fun text(t: String, style: Int, color: Int) = TextView(this).apply {

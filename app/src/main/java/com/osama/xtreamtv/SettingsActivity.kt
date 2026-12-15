@@ -141,7 +141,11 @@ class SettingsActivity : AppCompatActivity() {
             val landed = pendingFocus?.let { k -> focusKey(k) } == true
             pendingFocus = null
             if (!landed) firstLine()?.requestFocus()
-        } else groupViews[start.id]?.requestFocus()
+        } else {
+            groupViews[start.id]?.requestFocus()
+            // Opened at one line (openAt): land on it once the lines are drawn.
+            pendingFocus?.let { k -> pendingFocus = null; body.post { focusKey(k) } }
+        }
         if (rebuilt) closePrevious()
         // Test builds: "adb shell setprop debug.glint.selfcheck 1", then open Settings (the walk does it).
         if (BuildConfig.GLINT_TEST && runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.selfcheck") as String }.getOrNull() == "1") body.post { selfCheck() }
