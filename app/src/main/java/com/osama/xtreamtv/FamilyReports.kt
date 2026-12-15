@@ -39,6 +39,7 @@ object FamilyReports {
     private const val STEPS = 20
     private const val BODY_MAX = 15 * 1024
     private const val MARK_WAIT_MS = 20_000L
+    private const val CLEARED = "cleared"
 
     private lateinit var app: Application
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "family-reports").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
@@ -204,6 +205,14 @@ object FamilyReports {
         if (!on || code == null || server.isEmpty()) { saveQueue(queue); return }
         val kept = mutableListOf<JSONObject>()
         for (item in queue) {
+            // "cleared" (owner, 15 Dec): not one of the day's 5, and nothing is stored for it.
+            if (item.optString("kind") == CLEARED) {
+                val status = LibraryFetch.postProblem(server, code, item.optString("body"))
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintProblems", "$CLEARED: answer $status")
+                if (status == 410) { LibraryUpdate.removedByFamily(app); kept.clear(); break }
+                if (clearedTriesAgain(status)) kept += item
+                continue
+            }
             if (sentToday() >= DAY_LIMIT) { kept += item; continue }
             val status = LibraryFetch.postProblem(server, code, item.optString("body"))
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintProblems", "${item.optString("kind")}: answer $status")
@@ -219,6 +228,29 @@ object FamilyReports {
         }
         saveQueue(kept)
     }
+
+    /**
+     * "Share, then clear" reached Sent (owner, 15 Dec, "Only if it clears"): this TV's reports go from the family
+     * dashboard too. The problems still waiting here were in the shared report, so they are not sent after it;
+     * the daily line stays. Nothing is sent with the switch off or without a family code.
+     */
+    fun cleared() {
+        if (!::app.isInitialized) return
+        io.execute {
+            if (!on || LibraryCode.saved(app) == null) return@execute
+            val at = System.currentTimeMillis()
+            synchronized(this) {
+                val keep = queue().filter { it.optString("kind") == "daily" } +
+                    JSONObject().put("kind", CLEARED).put("at", at)
+                        .put("body", JSONObject().put("v", 1).put("id", LibraryUpdate.tvCode(app)).put("kind", CLEARED).put("at", at).toString())
+                saveQueue(keep)
+            }
+            flushNow()
+        }
+    }
+
+    /** A "cleared" note is tried again only when the library could not be reached or had a fault; an older keeper (400) never gets it again. */
+    internal fun clearedTriesAgain(status: Int): Boolean = status == 0 || status in 500..599
 
     private fun utcDay(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     private fun localDay(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
