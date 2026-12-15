@@ -102,6 +102,8 @@ class HomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         api = Session.api(this) ?: return goToLogin()
         StartSpeed.mark("home created")
+        // A tablet or a phone with no internet opens on what it has downloaded (never a TV).
+        if (savedInstanceState == null) Downloads.openIfOffline(this)
         prefs = Prefs(this)
         Appearance.apply(this)
         builtLook = lookKey()
@@ -111,6 +113,9 @@ class HomeActivity : AppCompatActivity() {
         // The rows move only by Home's own smooth landing: the scroll view's own jump to a highlight
         // below the screen made the last row arrive at once (owner, 21 Nov).
         findViewById<FocusScrollView>(R.id.home_scroll).selfScroll = true
+        TouchUi.settleOnRows(findViewById(R.id.home_scroll), findViewById(R.id.home_rows)) { row ->
+            if (::hero.isInitialized) TouchUi.firstShown(row)?.let { heroFollow(row.id, it) }
+        }
         GlintTopBar.quietWhenDeep(this)
         GlintTopBar.stayOnUp(this)
         setupTopBar()

@@ -614,7 +614,16 @@ class LiveActivity : AppCompatActivity() {
                 v.removeCallbacks(previewLater)
                 v.postDelayed(previewLater, PREVIEW_REST_MS)
             }
-            v.setOnClickListener { watch(ch) }
+            // Under a finger there is no highlight to rest on a channel: the first tap chooses it (its details and
+            // preview on the right, as the highlight does on a TV), a tap on the chosen one watches it.
+            v.setOnClickListener {
+                if (Device.isTouch(this@LiveActivity) && ch !== previewed) {
+                    chFocusAt = holder.bindingAdapterPosition
+                    showPreview(ch, video = false)
+                    v.removeCallbacks(previewLater)
+                    v.postDelayed(previewLater, PREVIEW_REST_MS)
+                } else watch(ch)
+            }
             v.setOnLongClickListener { toggleFavourite(ch); true }
             v.setOnKeyListener { _, code, e ->
                 if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false

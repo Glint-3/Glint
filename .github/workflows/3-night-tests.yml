@@ -6,6 +6,8 @@ name: 3 Night Tests
 #   Speed      start time, smoothness frame by frame, memory (red on memory over the limit)
 #   Long Run   hours of use, last in the night: memory, speed and storage at the end against the start
 #   Small TV   the Screens walk again on a TV with 1.5 GB of memory, as many family TVs have
+#   Tablet     a pretend tablet, with taps and swipes: full screen, rows that rest whole, Live TV and the
+#              player under a finger, the tablet's words, and that a TV gets none of it
 # Every run is red on a failed check, a crash, a freeze (not responding) or the TV closing the app.
 # They run only if the Test branch changed in the last day, or when started by hand. Results are on
 # the run's Summary page; pictures and videos are kept with the run for a week. Nothing is written
@@ -18,7 +20,7 @@ on:
       tests:
         description: 'Which tests'
         type: choice
-        options: [All, Screens, Speed, Small TV, Long Run]
+        options: [All, Screens, Speed, Small TV, Tablet, Long Run]
         default: All
 
 permissions:
@@ -57,10 +59,11 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { name: Screens, mode: screens, ram: 4096M, pick: Screens, minutes: 90 }
-          - { name: Speed, mode: perf, ram: 4096M, pick: Speed, minutes: 90 }
-          - { name: Small TV, mode: screens, ram: 1536M, pick: Small TV, minutes: 90 }
-          - { name: Long Run, mode: long, ram: 2048M, pick: Long Run, minutes: 240 }
+          - { name: Screens, mode: screens, ram: 4096M, pick: Screens, minutes: 90, target: android-tv, arch: x86, profile: tv_1080p }
+          - { name: Speed, mode: perf, ram: 4096M, pick: Speed, minutes: 90, target: android-tv, arch: x86, profile: tv_1080p }
+          - { name: Small TV, mode: screens, ram: 1536M, pick: Small TV, minutes: 90, target: android-tv, arch: x86, profile: tv_1080p }
+          - { name: Tablet, mode: tablet, ram: 4096M, pick: Tablet, minutes: 60, target: default, arch: x86_64, profile: Nexus 10 }
+          - { name: Long Run, mode: long, ram: 2048M, pick: Long Run, minutes: 240, target: android-tv, arch: x86, profile: tv_1080p }
     steps:
       - name: Wanted Tonight
         id: want
@@ -103,14 +106,14 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run On A Pretend TV
+      - name: Run On A Pretend Device
         if: steps.want.outputs.go == 'yes'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
           ram-size: ${{ matrix.ram }}
           disk-size: 8G
           emulator-boot-timeout: 900

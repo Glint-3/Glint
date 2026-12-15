@@ -433,6 +433,28 @@ class VodControls(private val root: View, private val host: Host) {
         }
     }
 
+    /**
+     * A finger drags the dot along the line (a tablet or a phone; owner, 14 Dec: drag and drop): the dot, the lighter
+     * stretch and the time follow it at [fraction] of the line, and the video stays where it is until [drop].
+     */
+    fun drag(fraction: Float) {
+        val p = host.player ?: return
+        val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        if (scrubTarget < 0) scrubFrom = host.positionMs()
+        scrubTarget = (fraction.coerceIn(0f, 1f) * duration).toLong().coerceIn(0, (duration - 1_000).coerceAtLeast(0))
+        showScrub(duration)
+    }
+
+    /** The finger lets go: the video goes where the dot is ([go] false: the drag was called off). */
+    fun drop(go: Boolean) {
+        val target = scrubTarget
+        val from = scrubFrom
+        endScrub()
+        root.removeCallbacks(hideBubble)
+        root.postDelayed(hideBubble, 900)
+        if (go && target >= 0) host.seekBy(target - from)
+    }
+
     private fun endScrub() {
         scrubTarget = -1
         ahead.visibility = View.INVISIBLE

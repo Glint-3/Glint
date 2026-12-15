@@ -34,10 +34,14 @@ class PhonePage(
         // reuseAddress before binding (after has no effect): "Try again" within a minute binds again (independent review).
         val s = runCatching { ServerSocket().apply { reuseAddress = true; bind(java.net.InetSocketAddress(port)); soTimeout = 1000 } }.getOrNull() ?: return false
         socket = s
+        // Test builds: the page's path for the test tools (as the phone panel does). Never in a released app.
+        if (BuildConfig.DEBUG && BuildConfig.GLINT_TEST) android.util.Log.d("PhonePage", "open $port /p/$token/")
         Thread({
             while (socket === s && SystemClock.elapsedRealtime() < endsAt) {
                 val client = try { s.accept() } catch (e: SocketTimeoutException) { continue } catch (e: Exception) { break }
-                Thread({ runCatching { serve(client) }; runCatching { client.close() } }, "phone-page-client").apply { isDaemon = true }.start()
+                // A few at a time is plenty for a phone; more is refused, so nothing on the Wi-Fi can pile them up.
+                if (clients.incrementAndGet() > 12) { clients.decrementAndGet(); runCatching { client.close() }; continue }
+                Thread({ try { runCatching { serve(client) } } finally { clients.decrementAndGet(); runCatching { client.close() } } }, "phone-page-client").apply { isDaemon = true }.start()
             }
             runCatching { s.close() }
         }, "phone-page").apply { isDaemon = true }.start()
@@ -52,16 +56,32 @@ class PhonePage(
 
     val running get() = socket != null && SystemClock.elapsedRealtime() < endsAt
 
+    private val clients = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** One line of the request, never longer than a line can honestly be (an endless one ends the visit). */
+    private fun line(input: java.io.Reader): String? {
+        val b = StringBuilder()
+        while (true) {
+            val c = input.read()
+            if (c < 0) return if (b.isEmpty()) null else b.toString()
+            if (c == '\n'.code) return b.toString().trimEnd('\r')
+            if (b.length >= 8192) return null
+            b.append(c.toChar())
+        }
+    }
+
     private fun serve(client: java.net.Socket) {
         client.soTimeout = 15000
         val input = client.getInputStream().bufferedReader(Charsets.UTF_8)
-        val request = input.readLine() ?: return
+        val request = line(input) ?: return
+        var lines = 0
         var length = 0
         var cookie: String? = null
         var agent: String? = null
         while (true) {
-            val line = input.readLine() ?: break
+            val line = line(input) ?: return
             if (line.isEmpty()) break
+            if (++lines > 60) return
             if (line.startsWith("Content-Length:", ignoreCase = true)) length = line.substringAfter(':').trim().toIntOrNull() ?: 0
             if (line.startsWith("User-Agent:", ignoreCase = true)) agent = line.substringAfter(":").trim().take(300)
             if (line.startsWith("Cookie:", ignoreCase = true)) cookie = line.substringAfter(':').split(';').map { it.trim() }.firstOrNull { it.startsWith("xtv=") }?.removePrefix("xtv=")
@@ -185,13 +205,17 @@ class PhonePage(
                 "--good:${if (light) "#1A7F4B" else "#5FD38D"};--bad:${if (light) "#B3261E" else "#F2A7A7"};color-scheme:${if (light) "light" else "dark"}}"
         }
 
+        /** Every phone page ends with it: where what is typed goes. */
+        fun foot(extra: String = "") = "<div class=foot>${icon("phone")}<span>Goes to your TV only, over your home Wi-Fi.$extra</span></div>"
+
         /** A phone page in the TV's theme: [symbol] and [title] on top, then [content]. */
         fun page(title: String, content: String, script: String = "", symbol: String? = null, heading: String? = null) = """<!doctype html><html><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#000"><title>$title · Glint</title><style>
 ${themeCss()}
 *{box-sizing:border-box}html{min-height:100%;background:var(--bg)}
+body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 42% at 12% 0%,color-mix(in srgb,var(--acc) 34%,transparent),transparent 70%),radial-gradient(60% 40% at 100% 58%,rgba(126,96,255,.16),transparent 70%),radial-gradient(70% 36% at 30% 100%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 70%)}
 body{font-family:system-ui,-apple-system,Roboto,sans-serif;font-weight:400;color:var(--text);margin:0 auto;padding:22px 16px 40px;max-width:520px}
-.top{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--sub)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}.top b{font-size:21px;font-weight:300;letter-spacing:.3px;color:var(--text)}.top span{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12.5px;color:var(--sub)}.top i{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px rgba(95,211,141,.16)}
 h1{font-size:26px;font-weight:300;letter-spacing:-.2px;margin:6px 0 4px;display:flex;align-items:center;gap:10px}h1 .ic{width:26px;height:26px;color:var(--acc)}
 p{font-size:15px;line-height:1.5;color:var(--sub);margin:6px 0}b{color:var(--text)}a{color:var(--acc)}
 .ic{width:20px;height:20px;flex:none}
@@ -201,9 +225,20 @@ input{width:100%;font-size:17px;padding:13px 14px;color:var(--text);background:v
 input:focus{border-color:#fff;box-shadow:none;background:rgba(255,255,255,.16)}input::placeholder{color:var(--sub);opacity:.8}
 button{width:100%;font-size:17px;font-weight:500;padding:14px;border:0;border-radius:999px;background:var(--acc);color:var(--on);margin-top:14px;display:flex;gap:8px;align-items:center;justify-content:center}
 button:active{transform:scale(.98)}
+.or{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--sub);margin:16px 2px 2px}.or:before,.or:after{content:'';flex:1;height:1px;background:var(--stroke)}
+button.quiet{background:var(--fill);color:var(--text);border:1px solid var(--stroke);font-weight:400}
+textarea{width:100%;font:inherit;font-size:16px;line-height:1.4;padding:13px 14px;color:var(--text);background:var(--fill);border:1px solid var(--stroke);border-radius:12px;margin:4px 0;outline:none;resize:none}textarea:focus{border-color:#fff;background:rgba(255,255,255,.16)}textarea::placeholder{color:var(--sub);opacity:.8}
+input.code{font-size:26px;letter-spacing:5px;text-align:center;text-transform:uppercase;font-variant-numeric:tabular-nums;padding:16px 8px}
+.foot{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);margin-top:16px}.foot .ic{width:16px;height:16px}
+/* Glint's glass: frosted pieces with a light edge, and the one Royal button. */
+.card,.res,input,textarea,button.quiet{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 28px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
+.card{border-radius:28px;padding:16px 18px 18px}.card input,.card textarea{box-shadow:inset 0 1px 0 rgba(255,255,255,.12);background:rgba(255,255,255,.07)}input,textarea{border-radius:16px}.res{border-radius:20px}
+input:focus,textarea:focus{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.14)}
+button{background:var(--acc);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.3)}
+button.quiet{color:var(--text);font-weight:400}
 .small{font-size:13px;color:var(--sub);margin-top:14px}.bad{color:var(--bad)}.ok{color:var(--good)}
 .res{display:flex;gap:10px;align-items:center;font-size:16px;line-height:1.4;padding:13px 14px;border-radius:16px;background:var(--fill);border:1px solid var(--stroke);margin-top:14px}
 .res .ic{width:24px;height:24px}.res.good .ic{color:var(--good)}.res.bad .ic{color:var(--bad)}.res.wait .ic{color:var(--acc)}
-</style></head><body><div class=top>Glint &middot; on your TV</div>${if (heading != null) "<h1>${symbol?.let { icon(it) } ?: ""}$heading</h1>" else ""}$content<script>$script</script></body></html>"""
+</style></head><body><div class=top><b>Glint</b><span><i></i>On your TV</span></div>${if (heading != null) "<h1>${symbol?.let { icon(it) } ?: ""}$heading</h1>" else ""}$content<script>$script</script></body></html>"""
     }
 }

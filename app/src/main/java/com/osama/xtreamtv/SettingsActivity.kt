@@ -141,7 +141,11 @@ class SettingsActivity : AppCompatActivity() {
             val landed = pendingFocus?.let { k -> focusKey(k) } == true
             pendingFocus = null
             if (!landed) firstLine()?.requestFocus()
-        } else groupViews[start.id]?.requestFocus()
+        } else {
+            groupViews[start.id]?.requestFocus()
+            // Opened at one line (openAt): land on it once the lines are drawn.
+            pendingFocus?.let { k -> pendingFocus = null; body.post { focusKey(k) } }
+        }
         if (rebuilt) closePrevious()
         // Test builds: "adb shell setprop debug.glint.selfcheck 1", then open Settings (the walk does it).
         if (BuildConfig.GLINT_TEST && runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.glint.selfcheck") as String }.getOrNull() == "1") body.post { selfCheck() }
@@ -723,11 +727,12 @@ class SettingsActivity : AppCompatActivity() {
         home = Group("home", "Home and browsing", R.drawable.ic_g_home, "How Home, Movies and Series look and behave") { homeItems { home } }
         player = Group("player", "Player", R.drawable.ic_g_play, "How movies, episodes and channels play") { playerItems { player } }
         live = Group("live", "Live TV and guide", R.drawable.ic_g_guide, "Channels, the TV guide and reminders") { liveItems { live } }
-        return listOf(
+        // Use Phone is the TV's: a tablet or a phone is already in the hand (owner, 14 Dec).
+        return listOfNotNull(
             look, home, player, live,
             Group("lib", "Library and ratings", R.drawable.ic_g_star, "Scores, the family library and how titles are found") { libraryItems() },
             Group("pl", "Playlists and backup", R.drawable.ic_g_user, "Your playlists, their avatars, and a copy of everything") { playlistItems() },
-            Group("phone", "Use Phone", R.drawable.ic_g_phone, "Search, play and use your phone as a remote, on the same Wi-Fi") { phoneItems() },
+            if (Device.isTouch(this)) null else Group("phone", "Use Phone", R.drawable.ic_g_phone, "Search, play and use your phone as a remote, on the same Wi-Fi") { phoneItems() },
             Group("help", "Help and about", R.drawable.ic_g_info, "Updates, the connection check and the problem report") { helpItems() },
         )
     }

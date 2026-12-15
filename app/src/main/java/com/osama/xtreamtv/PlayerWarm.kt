@@ -56,7 +56,10 @@ object PlayerWarm {
 
     /** A player as the player screen builds it: the same connection, retry, decoder and buffer rules. */
     fun build(context: Context, prefs: Prefs, live: Boolean): Pair<ExoPlayer, Load> {
-        val http = PlaybackTuning.http(connectTimeoutMs = 4_000, readTimeoutMs = 30_000)
+        val net = PlaybackTuning.http(connectTimeoutMs = 4_000, readTimeoutMs = 30_000)
+        // A tablet or a phone also plays a film kept on the device ([Downloads]); a TV keeps exactly the source it had.
+        val http: androidx.media3.datasource.DataSource.Factory =
+            if (Device.isTouch(context)) androidx.media3.datasource.DefaultDataSource.Factory(context, net) else net
         // Live: retry a failing URL only once so the .ts fallback / error shows quickly.
         // A stream server that does not answer is retried at once (see QuickRetry).
         // pe9: live MPEG-TS read tolerantly (streams that start on a frame that is not a key frame, or
@@ -107,6 +110,8 @@ object PlayerWarm {
 
     /** Opens [url] at [startMs] and waits, paused. The same film asked again only renews its hold. */
     fun warm(context: Context, url: String, mime: String?, title: String, startMs: Long) {
+        // A tablet with a file on its way: opening the film ahead would be a second connection at the provider.
+        if (Device.isTouch(context) && Downloads.busy()) return
         main.removeCallbacks(expire)
         if (this.url == url && this.mime == mime && player?.playerError == null && player != null) {
             main.postDelayed(expire, HOLD_MS)

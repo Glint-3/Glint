@@ -296,7 +296,7 @@ class GlintLibraryActivity : AppCompatActivity() {
 
     private fun phonePanel() {
         phone?.stop(); phone = null
-        val page = PhonePage(PHONE_PORT, 10 * 60_000L, handle = { path, method, fields, _ -> phoneAnswer(path, method, fields) })
+        val page = PhonePage(PHONE_PORT, 5 * 60_000L, handle = { path, method, fields, _ -> phoneAnswer(path, method, fields) })
         val url = page.address()
         val p = panel()
         right.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
@@ -334,8 +334,12 @@ class GlintLibraryActivity : AppCompatActivity() {
         "Library code",
         (problem?.let { PhonePage.result(false, it) } ?: "<p>Type the library code you were given. It goes straight to your TV.</p>") +
             "<form method=post class=card><label>Library code</label>" +
-            "<input name=code maxlength=14 placeholder='7Q4K-M3XP' autocomplete=off autocapitalize=characters autocorrect=off spellcheck=false>" +
-            "<button>Send to TV</button></form><p class=small>Only on your home Wi-Fi. Nothing goes through the internet.</p>",
+            "<input class=code id=c name=code maxlength=24 placeholder='XXXX-XXXX' autocomplete=off autocapitalize=characters autocorrect=off spellcheck=false oninput=fix()>" +
+            "<p class=small id=n>8 letters and numbers. It never has 0, O, 1 or I.</p>" +
+            "<button>Send to TV</button></form>" + PhonePage.foot(),
+        // Only a code's own letters stay, in two groups of four (the dash writes itself).
+        "const OK='${LibraryCode.ALPHABET}';function fix(){let t='';for(const ch of c.value.toUpperCase().replace('GLINT',''))if(OK.indexOf(ch)>=0&&t.length<8)t+=ch;" +
+            "c.value=t.length>4?t.slice(0,4)+'-'+t.slice(4):t;n.textContent=t.length==8?'Ready to send.':(8-t.length)+' more to go. It never has 0, O, 1 or I.'}",
         heading = "Library code",
     )
 
