@@ -87,7 +87,7 @@ class QuickMenuRowsActivity : AppCompatActivity() {
         // The keys, in one line at the bottom.
         val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0) }
         // Key hints as small frosted pills, the key bright and what it does quieter (owner, 2026-11-15).
-        for ((key, what) in listOf("Up, Down" to "Choose", "Right" to "Add or remove", "OK" to "Move an option", "Back" to "Done")) {
+        for ((key, what) in (if (Device.isTouch(this)) listOf("Tap" to "Pick up, then put down", "Press and hold" to "Add or remove") else listOf("Up, Down" to "Choose", "Right" to "Add or remove", "OK" to "Move an option", "Back" to "Done"))) {
             keys.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -141,7 +141,10 @@ class QuickMenuRowsActivity : AppCompatActivity() {
             tag = RESET
             setOnClickListener { reset() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18); leftMargin = dp(4) })
-        hint.text = moving?.let { "Moving ${name(it)}: ▲ ▼ to move, OK to drop, Back to put it back" }
+        // Under a finger: a tap picks a row up, a tap on another row puts it there; press and hold does what ▶ does.
+        hint.text = if (Device.isTouch(this)) moving?.let { "Moving ${name(it)}: tap where it should go, or tap it again to leave it here" }
+            ?: "Tap a row to pick it up, then tap where it should go. Press and hold adds or removes one."
+        else moving?.let { "Moving ${name(it)}: ▲ ▼ to move, OK to drop, Back to put it back" }
             ?: "${shown.size} of $room places used: ${QuickMenu.MAIN} in the main section, ${QuickMenu.MORE} in the second. ▶ adds or removes; OK picks one up to move it."
         showPreview()
         list.post { list.findViewWithTag<View>(focusKey)?.requestFocus() }
@@ -196,6 +199,7 @@ class QuickMenuRowsActivity : AppCompatActivity() {
                 })
             }
             setOnClickListener { press(key) }
+            if (Device.isTouch(this@QuickMenuRowsActivity)) setOnLongClickListener { if (moving == null && key != RESET) { toggle(key); true } else false }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) }
         }
     }
@@ -253,7 +257,17 @@ class QuickMenuRowsActivity : AppCompatActivity() {
     private fun press(key: String) {
         when {
             key == RESET -> reset()
-            moving != null -> { moving = null; save(); build(key) }
+            moving != null -> {
+                // A finger has no ▲ ▼: the row picked up goes where the next tap lands, among the shown rows.
+                val m = moving!!
+                if (Device.isTouch(this) && key != m && key in shown && m in shown) {
+                    val after = order.indexOf(m) < order.indexOf(key)
+                    order.remove(m)
+                    order.add(order.indexOf(key) + if (after) 1 else 0, m)
+                }
+                // (With a remote the highlight stays where it is, as it always did.)
+                moving = null; save(); build(if (Device.isTouch(this)) m else key)
+            }
             key in hidden -> toggle(key)
             else -> { moving = key; orderBefore = order.toList(); build(key) }
         }

@@ -184,6 +184,75 @@ class GuideGridView(context: Context, private val host: Host) : View(context) {
         return super.onKeyUp(keyCode, event)
     }
 
+    // ---- Under a finger (a tablet or a phone) ----
+
+    private var dragX = 0f
+    private var dragY = 0f
+
+    /** The row under [y], or -1 above the rows or below the last one. */
+    private fun rowAt(y: Float): Int {
+        if (y < headerH) return -1
+        val i = topRow + ((y - headerH) / (rowH + gap)).toInt()
+        return if (i in rows.indices) i else -1
+    }
+
+    /** The moment under [x]; on the channel's own column, the moment the highlight is on. */
+    private fun timeAt(x: Float): Long =
+        if (x < leftCol) focusTime else windowStart + ((x - leftCol) / (width - leftCol).coerceAtLeast(1f) * windowSec).toLong()
+
+    /** Puts the highlight on the cell under the finger; true when it was there already. */
+    private fun choose(x: Float, y: Float): Boolean? {
+        val row = rowAt(y)
+        if (row < 0) return null
+        val t = timeAt(x)
+        val under = rows[row].programmes?.firstOrNull { it.start <= t && it.end > t }
+        val same = row == focusRow && under === current()
+        focusRow = row
+        focusTime = t
+        if (!isFocused) requestFocus()
+        invalidate(); report()
+        return same
+    }
+
+    private val finger by lazy { android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: android.view.MotionEvent): Boolean { dragX = 0f; dragY = 0f; return true }
+        // The first tap chooses a programme (its details at the top), a tap on the chosen one opens it: OK on a TV.
+        override fun onSingleTapUp(e: android.view.MotionEvent): Boolean {
+            if (choose(e.x, e.y) == true) host.picked(focusRow, current())
+            return true
+        }
+        override fun onLongPress(e: android.view.MotionEvent) {
+            if (choose(e.x, e.y) != null) { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); host.held(focusRow, current()) }
+        }
+        // A drag moves the hours (sideways, half an hour at a time) or the channels (up and down, a row at a time).
+        override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, dx: Float, dy: Float): Boolean {
+            if (rows.isEmpty()) return false
+            parent?.requestDisallowInterceptTouchEvent(true)
+            dragX += dx; dragY += dy
+            val halfW = (width - leftCol) * half / windowSec
+            val hours = steps(dragX, halfW)
+            if (hours != 0) { dragX -= hours * halfW; windowStart = (windowStart + hours * half).coerceIn(earliest, latest) }
+            val down = steps(dragY, rowH + gap)
+            if (down != 0) {
+                dragY -= down * (rowH + gap)
+                topRow = (topRow + down).coerceIn(0, (rows.size - visibleRows()).coerceAtLeast(0))
+                askRows()
+            }
+            if (hours != 0 || down != 0) invalidate()
+            return true
+        }
+    }) }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean =
+        // Only on a tablet or a phone: on a TV (also one with a mouse) the grid is as it always was.
+        if (Device.isTouch(context)) finger.onTouchEvent(event) || super.onTouchEvent(event) else super.onTouchEvent(event)
+
+    companion object {
+        /** How many whole [unit]s a drag of [moved] has covered (towards zero). */
+        internal fun steps(moved: Float, unit: Float): Int = if (unit <= 0f) 0 else (moved / unit).toInt()
+    }
+
     /** The page's top told what the highlight is on (also when a row's programmes arrive). */
     fun report() { host.focused(focusRow, current()) }
 

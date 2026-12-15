@@ -529,6 +529,32 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 true
             }
+            // A tablet or a phone: the finger's own gestures replace the mouse click above, and the line of the
+            // video's progress is drag and drop: the dot follows the finger, the video goes there when it lifts.
+            if (Device.isTouch(this)) {
+                touch.install()
+                // Lock sits in the toolbar, before Settings (owner, 14 Dec).
+                findViewById<View?>(R.id.vc_settings)?.let { settings ->
+                    val bar = settings.parent as? android.widget.LinearLayout ?: return@let
+                    val lock = android.widget.ImageView(android.view.ContextThemeWrapper(this, R.style.GVideoCircle), null, 0, R.style.GVideoCircle).apply {
+                        setImageResource(R.drawable.ic_g_lock)
+                        contentDescription = "Lock the screen"
+                        isFocusable = false
+                        setOnClickListener { touch.lockNow() }
+                    }
+                    // (The toolbar's own gap between neighbours on this side: 8, as Next episode keeps from Settings.)
+                    bar.addView(lock, bar.indexOfChild(settings), android.widget.LinearLayout.LayoutParams(settings.layoutParams as android.view.ViewGroup.MarginLayoutParams).apply { rightMargin = (8 * resources.displayMetrics.density).toInt() })
+                }
+                findViewById<View?>(R.id.vc_timeline)?.setOnTouchListener { v, e ->
+                    val at = e.x / v.width.coerceAtLeast(1)
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> { controls.show(); controls.drag(at) }
+                        MotionEvent.ACTION_UP -> { controls.drag(at); controls.drop(true); v.performClick() }
+                        MotionEvent.ACTION_CANCEL -> controls.drop(false)
+                    }
+                    true
+                }
+            }
             playerView.requestFocus()
             setupVodChrome()
             resetEpisodePrompts()
@@ -557,6 +583,8 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         GlintIdle.onSleepTimer = sleepTimerEnded
+        // Something from the provider plays here: a download steps aside (one connection), and goes on after.
+        if (Device.isTouch(this)) Downloads.watching = isLive || !vodUrl.startsWith("file:")
         if (!::playerView.isInitialized) return
         // Back from the TV guide with a channel picked.
         Session.pendingChannel?.let { index ->
@@ -581,6 +609,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (Device.isTouch(this)) Downloads.watching = false
         if (::playerView.isInitialized) playerView.removeCallbacks(nightTick)
         if (GlintIdle.onSleepTimer === sleepTimerEnded) GlintIdle.onSleepTimer = null
         RatingsFill.player(false, false, false)
@@ -630,6 +659,57 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = if (isLive) p else EpisodeAwarePlayer(p)
 
         if (isLive) playChannel(channelIndex) else startVod()
+        if (Device.isTouch(this)) touch.install()
+    }
+
+    /** The player under a finger, on a tablet or a phone ([PlayerTouch]); a TV never installs it. */
+    private val touch by lazy {
+        PlayerTouch(this, playerView, object : PlayerTouch.Actions {
+            override val live get() = isLive
+            override fun tap() {
+                if (isLive) return if (channelsPanel.visibility == View.VISIBLE) closeChannels() else toggleOverlay()
+                lastMouseClick = SystemClock.uptimeMillis()
+                when {
+                    shelfOpen -> closeShelf()
+                    menuPanel.visibility == View.VISIBLE -> closeMenu()
+                    controlsShown() -> controls.hide()
+                    else -> controls.show()
+                }
+            }
+            override fun playPause() {
+                if (isLive) return toggleOverlay()
+                val p = player ?: return
+                p.playWhenReady = !p.playWhenReady
+                showPlayPauseFlash(p.playWhenReady)
+            }
+            override fun jump(forward: Boolean) { if (!isLive) quickSeek(if (forward) forwardMs() else -backMs()) }
+            override fun up() {
+                if (isLive) { overlay.visibility = View.GONE; openChannels() }
+                else if (!shelfOpen && (episodes.isNotEmpty() || moreLike.size >= SHELF_MIN)) { if (controlsShown()) controls.hide(); openShelf() }
+            }
+            override fun down() {
+                when {
+                    isLive -> if (overlay.visibility == View.VISIBLE) toggleOverlay()
+                    shelfOpen -> closeShelf()
+                    controlsShown() -> controls.hide()
+                }
+            }
+            override fun channel(next: Boolean) { if (isLive) zapBy(if (next) 1 else -1) }
+            override fun locked(on: Boolean) {
+                if (!on) return
+                if (isLive) { if (overlay.visibility == View.VISIBLE) toggleOverlay() }
+                else { if (shelfOpen) closeShelf(); if (controlsShown()) controls.hide() }
+            }
+            override fun fill(on: Boolean) {
+                playerView.resizeMode = if (on) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+            private var speedBefore = 1f
+            override fun fast(on: Boolean): Boolean {
+                val p = player?.takeIf { !isLive && it.isPlaying || !on } ?: return false
+                if (on) { speedBefore = p.playbackParameters.speed; p.setPlaybackSpeed(2f) } else p.setPlaybackSpeed(speedBefore)
+                return true
+            }
+        })
     }
 
     /** Only the screen's first player may be the one opened ahead; a rebuilt one (another copy, a retry) starts itself. */
@@ -1758,6 +1838,14 @@ class PlayerActivity : AppCompatActivity() {
             android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { rightMargin = edge; bottomMargin = dp(44) })
         rootFrame().addView(view, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         screensaver = view
+        // Under a finger a tap continues, as OK does on the remote (owner, 14 Dec: the screen said "OK to continue").
+        if (Device.isTouch(this)) view.setOnClickListener {
+            // (A locked screen stays locked here too.)
+            if (touch.isLocked) return@setOnClickListener
+            hideScreensaver()
+            player?.playWhenReady = true
+            showPlayPauseFlash(true)
+        }
         fun tick() {
             clock.text = Clock.fmt().format(java.util.Date())
             date.text = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date())
@@ -1864,7 +1952,7 @@ class PlayerActivity : AppCompatActivity() {
         // An error on screen: OK marks it for the diagnostics report, with the error attached.
         if (Diag.enabled && ::errorView.isInitialized && errorView.visibility == View.VISIBLE && isOkKey(event.keyCode)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                DiagUi.mark("the error screen", this, "error: ${errorView.text.toString().substringBefore("\n\nPress OK").replace('\n', ' ')}")
+                DiagUi.mark("the error screen", this, "error: ${errorView.text.toString().substringBefore("\n\nPress OK").substringBefore("\n\nTap").replace('\n', ' ')}")
             }
             return true
         }
@@ -3204,7 +3292,10 @@ class PlayerActivity : AppCompatActivity() {
         episodeIndex = index
         val label = ep.label()
         resumeKey = "ep_${ep.id}"
-        vodUrl = api.episodeUrl(ep.id, ep.ext)
+        // The next episode: the saved file when there is one (it plays with no internet); else the provider's,
+        // and a download steps aside for it (one connection).
+        vodUrl = Downloads.playable(this, resumeKey) ?: api.episodeUrl(ep.id, ep.ext)
+        if (Device.isTouch(this)) Downloads.watching = !vodUrl.startsWith("file:")
         loadWordsStep()
         vodTitle = "$seriesName  ·  $label"
         titleShown = false

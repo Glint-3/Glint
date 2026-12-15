@@ -35,6 +35,16 @@ class FamilyReportsTest {
         assertTrue(FamilyReports.stackOf(error("deep", *frames)).length <= 4000)
     }
 
+    @Test fun clearedNoteIsTriedAgainOnlyWhenTheLibraryDidNotAnswerOrFailed() {
+        assertTrue(FamilyReports.clearedTriesAgain(0))
+        assertTrue(FamilyReports.clearedTriesAgain(500))
+        assertTrue(FamilyReports.clearedTriesAgain(503))
+        assertFalse(FamilyReports.clearedTriesAgain(200))
+        assertFalse(FamilyReports.clearedTriesAgain(400))
+        assertFalse(FamilyReports.clearedTriesAgain(404))
+        assertFalse(FamilyReports.clearedTriesAgain(429))
+    }
+
     @Test fun exitReasonsHaveTheirWords() {
         assertEquals("ANR", FamilyReports.exitWord(6))
         assertEquals("LOW_MEMORY", FamilyReports.exitWord(3))

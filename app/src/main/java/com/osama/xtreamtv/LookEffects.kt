@@ -38,6 +38,7 @@ object Look {
     fun applyBackground(activity: Activity) {
         val prefs = Prefs(activity)
         FocusFx.install(activity)
+        TouchUi.screen(activity)
         // A palette or theme brings its own background.
         if (prefs.paletteIndex == 0 && prefs.themeIndex == 0) {
             val index = prefs.backgroundStyle.coerceIn(0, BACKGROUND_STYLES.size - 1)

@@ -288,6 +288,7 @@ object DiagUi {
         lateinit var c: Card
         val share = Diag.startShare(clear) { name ->
             sent = true
+            if (clear) FamilyReports.cleared()
             showSent(c, name)
         }
         if (share == null) {

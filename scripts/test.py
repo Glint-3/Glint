@@ -72,6 +72,8 @@ CHECKS = {
                     ["glint_pages_check.py", "series"], "3.0 Movies and Series"),
     "live-walk":   ("Glint Live TV page on any playlist: opens from the top bar, Down the categories, Right into the channels, Back to Home, no crash (Glint test app; GitHub too)",
                     ["glint_more_check.py", "live"], "3.0 Live TV"),
+    "tablet":      ("Glint on a tablet, with taps and swipes: full screen, Home rests on a whole row, Live TV chooses then plays, the player answers a tap, the tablet's words, and a TV gets none of it (a pretend tablet with the Glint test app; GitHub too)",
+                    ["glint_tablet_check.py"], "Tablet"),
     "search-walk": ("Glint Search on any playlist: opens from the top bar, three letters typed, results arrive, Down into them, Back to Home, no crash (Glint test app; GitHub too)",
                     ["glint_more_check.py", "search"], "3.0 Search"),
     "settings-walk": ("Glint Settings: opens from the top bar, Down the list with the highlight in sight, Back to Home, no crash; OK is never pressed inside (Glint test app; GitHub too)",
@@ -107,6 +109,8 @@ LEVELS = {
     "pages":  ["home-glint", "movies-walk", "series-walk", "live-walk", "search-walk", "settings-walk"],
     # The three short walks alone: Live TV, Search, Settings.
     "more":   ["live-walk", "search-walk", "settings-walk"],
+    # On a tablet (a pretend one): the touch layer, and that a TV gets none of it.
+    "tablet": ["tablet"],
     "perf":   ["perf"],
     # Foundations: the name rules, as a unit test on this computer (no device).
     "golden": ["golden", "golden-categories", "golden-channels", "moving"],
@@ -114,7 +118,7 @@ LEVELS = {
     "data":   ["data"],
 }
 MINUTES = {"quick": "3-4", "push": "about 16", "player": "about 8", "look": "about 15", "home": "about 6", "movies": "about 5", "title": "about 5", "glint-player": "about 5",
-           "pages": "about 26", "more": "about 6", "perf": "about 8", "golden": "about 1", "data": "about 2"}
+           "pages": "about 26", "more": "about 6", "perf": "about 8", "golden": "about 1", "data": "about 2", "tablet": "about 5"}
 
 
 def version():
