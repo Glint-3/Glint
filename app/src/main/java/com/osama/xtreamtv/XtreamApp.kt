@@ -108,6 +108,16 @@ class XtreamApp : Application(), ImageLoaderFactory {
         }, "storage-log").apply { priority = Thread.MIN_PRIORITY }.start()
         ProviderNote.init(this)
         Ratings.init(this)
+        // What Home asks the library for while it is being made (My list, Continue watching, watched marks, the
+        // episodes' works, the weekly list, the pages' extras) is read now, on its own thread: the first look
+        // read the library on the screen's thread (code audit, 17 Dec).
+        Thread({
+            runCatching {
+                val names = listOfNotNull(Prefs.activeIdNow(this)?.takeIf { it != "legacy" }?.let { "playlist_$it" }, "episode_works", "trending", "new_episodes")
+                for (n in names) (Stores.open(this, n) as? LibraryPrefs)?.readable()
+                RatingsExtras.readAhead()
+            }
+        }, "stores-ahead").start()
         // Once a day, also on a TV without a family library: what can be fetched again is kept like a cache (CacheExpiry),
         // a few minutes after the start, when the start's own work is done; it waits its turn like other big jobs.
         Thread({

@@ -29,7 +29,7 @@ object WorkKeys {
     private fun episodes() = app?.let { Stores.open(it, "episode_works") }
 
     /** An episode's place in the store: with its playlist, since two providers number their episodes alike. */
-    private fun episodeKey(id: String) = "${app?.let { Prefs(it).activeId } ?: "legacy"}:$id"
+    private fun episodeKey(id: String) = "${app?.let { Prefs.activeIdNow(it) } ?: "legacy"}:$id"
 
     /** The work key of a copy key, when the copy's work is known. */
     fun of(key: String): String? = runCatching {

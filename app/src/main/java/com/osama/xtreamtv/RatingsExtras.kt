@@ -78,6 +78,9 @@ object RatingsExtras {
         map
     }
 
+    /** Read now, off the screen's thread, so the first card or page that asks does not read the whole table itself. */
+    fun readAhead() { runCatching { saved.size } }
+
     private fun parse(e: JSONObject): Extras {
         fun ep(o: JSONObject?) = o?.let { Episode(it.optInt("s"), it.optInt("e"), it.optString("t").takeIf { t -> t.isNotEmpty() && t != "null" }, it.optLong("a")) }
         fun list(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a?.optString(it)?.takeIf { s -> s.isNotEmpty() } }

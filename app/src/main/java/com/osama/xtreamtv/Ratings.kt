@@ -382,7 +382,7 @@ object Ratings {
         // Not read yet: asked for now (in the background), there from the next search on.
         if (tmdbNameMap.isEmpty()) tmdbName(ContentType.MOVIE, "")
         val names = tmdbNameMap
-        val prefix = "${Prefs(app).activeId ?: "legacy"}:"
+        val prefix = "${Prefs.activeIdNow(app) ?: "legacy"}:"
         return { type, id -> names[prefix + type.name + ":" + id] }
     }
 
@@ -440,7 +440,7 @@ object Ratings {
     internal val saver: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, SAVER_NAME) }
 
     /** One title of one playlist. */
-    private fun cacheKey(type: ContentType, id: String) = "${Prefs(app).activeId ?: "legacy"}:${type.name}:$id"
+    private fun cacheKey(type: ContentType, id: String) = "${Prefs.activeIdNow(app) ?: "legacy"}:${type.name}:$id"
 
     /** The key a title is saved under (this playlist, type, id); shared with [RatingsExtras]. */
     fun keyOf(type: ContentType, id: String) = cacheKey(type, id)
@@ -463,7 +463,7 @@ object Ratings {
         val imdb = DoubleArray(items.size)
         val rt = IntArray(items.size)
         if (!showScores) return imdb to rt
-        val prefix = "${Prefs(app).activeId ?: "legacy"}:"
+        val prefix = "${Prefs.activeIdNow(app) ?: "legacy"}:"
         for (i in items.indices) {
             val it = items[i]
             val e = cache[prefix + it.type.name + ":" + (it.ratingId ?: it.id)] ?: continue
@@ -483,7 +483,7 @@ object Ratings {
      */
     fun topRated(all: List<StreamItem>, limit: Int = Int.MAX_VALUE): List<StreamItem> {
         if (!showScores) return emptyList()
-        val stamp = "${Prefs(app).activeId}:$scoresVersion"
+        val stamp = "${Prefs.activeIdNow(app)}:$scoresVersion"
         synchronized(topLock) { topMemo?.takeIf { it.first === all && it.second == stamp }?.let { return it.third.take(limit) } }
         val (imdb, rt) = scoreArrays(all)
         val seen = HashSet<String>()
@@ -782,14 +782,16 @@ object Ratings {
             entry(item.type, item.ratingId ?: item.id)?.let { !it.posterChecked && it.how != How.WRONG && it.ref?.startsWith("tmdb/") == true } == true
 
     /** MDBList's poster for a title whose own picture is missing or doesn't load; null when not known. */
+    private val TMDB_SIZE = Regex("/t/p/(original|w[0-9]+)/")
+
     /**
      * The picture a card or page shows: with Settings > Posters on "Official (TMDB) when known", the
      * official poster for matched titles (at [width] pixels when it is a TMDB picture); else the provider's.
      */
     fun shownPoster(item: StreamItem, width: Int = 342): String? {
         val own = item.image?.takeIf { it.isNotBlank() }
-        if (item.type == ContentType.LIVE || !Prefs(app).officialPosters) return own
-        val official = posterFor(item)?.replace(Regex("/t/p/(original|w[0-9]+)/"), "/t/p/w$width/")
+        if (item.type == ContentType.LIVE || !Prefs.officialPostersNow(app)) return own
+        val official = posterFor(item)?.replace(TMDB_SIZE, "/t/p/w$width/")
         return official ?: own
     }
 
@@ -955,7 +957,7 @@ object Ratings {
 
     /** Check matching: the titles of the open playlist, by how they were matched. */
     fun matching(): Matching {
-        val prefix = "${Prefs(app).activeId ?: "legacy"}:"
+        val prefix = "${Prefs.activeIdNow(app) ?: "legacy"}:"
         // pp9 (TV, 9 Dec): Settings asked this at each step down its list, every title read each time (up to 0.35 s on
         // the screen's thread). The same titles and scores give the same answer.
         val key = "$prefix${cache.size}:$version"
