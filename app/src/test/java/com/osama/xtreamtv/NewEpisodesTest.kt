@@ -1,6 +1,7 @@
 package com.osama.xtreamtv
 
 import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NewEpisodesTest {
@@ -36,5 +37,23 @@ class NewEpisodesTest {
         // A real new season: kept.
         val s8 = (1..9).associate { "s8e$it" to now }
         assertEquals(s8, NewEpisodes.reupload(s8, emptyMap(), seasons))
+    }
+    @Test fun aLookNothingAnsweredIsTriedAgainAtOnce() {
+        assertEquals(1234L, NewEpisodes.stampFor(now = 10_000_000L, looked = 5, unanswered = 5, before = 1234L))
+    }
+
+    @Test fun aLookWithSomeUnansweredComesBackInTwentyMinutes() {
+        val now = 100_000_000L
+        val stamp = NewEpisodes.stampFor(now, looked = 5, unanswered = 2, before = 0L)
+        assertEquals(now - 2 * 3600_000L + 20 * 60_000L, stamp)
+    }
+
+    @Test fun aWholeLookWaitsTheUsualTime() {
+        assertEquals(777L, NewEpisodes.stampFor(777L, looked = 5, unanswered = 0, before = 1L))
+        assertEquals(777L, NewEpisodes.stampFor(777L, looked = 0, unanswered = 0, before = 1L))
+    }
+
+    @Test fun theReportLineHasCountsOnly() {
+        assertEquals("new episodes look: 12 series asked, 1 not answered, 3 ended (skipped), 0 over the limit, 2 with new episodes", NewEpisodes.lookLine(12, 1, 3, 0, 2))
     }
 }

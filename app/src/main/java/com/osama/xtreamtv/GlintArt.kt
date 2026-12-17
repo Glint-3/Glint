@@ -58,11 +58,25 @@ object GlintArt {
     fun known(context: Context, item: StreamItem): Art? {
         val ref = refOf(item) ?: return null
         synchronized(memory) { if (memory.containsKey(ref)) return withStory(context, item, memory[ref]) }
-        val (has, art) = saved(context, ref)
+        fun read(): Pair<Boolean, Art?> = saved(context, ref).also { (has, art) -> if (has) synchronized(memory) { memory[ref] = art } }
+        // On the screen's thread the library is read on another one and waited for a moment only (owner's TV, 17 Dec:
+        // this read stood 4 to 6 s behind the daily update on a nearly full disk, and the screen with it). Late: "not
+        // known yet" now, and remembered for the next ask.
+        val (has, art) = if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) read() else {
+            // A read still going after its wait: nothing more is waited for until it is back (ten cards must not wait in turn).
+            if (late?.isDone == false) return null
+            val app = context.applicationContext
+            val asked = runCatching { reader.submit(java.util.concurrent.Callable { saved(app, ref).also { (h, a) -> if (h) synchronized(memory) { memory[ref] = a } } }) }.getOrNull() ?: return null
+            runCatching { asked.get(SCREEN_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() ?: run { late = asked; return null }
+        }
         if (!has) return null
-        synchronized(memory) { memory[ref] = art }
         return withStory(context, item, art)
     }
+
+    /** How long the screen's thread waits for the library's answer about a title's pictures. */
+    private const val SCREEN_WAIT_MS = 120L
+    @Volatile private var late: java.util.concurrent.Future<*>? = null
+    private val reader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "art-known").apply { isDaemon = true } }
 
     /**
      * The copy's language decides the logo and story: a dubbed copy (it is on its own: with the

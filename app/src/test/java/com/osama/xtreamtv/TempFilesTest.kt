@@ -1,6 +1,8 @@
 package com.osama.xtreamtv
 
 import org.junit.Assert.*
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TempFilesTest {
@@ -26,5 +28,19 @@ class TempFilesTest {
         assertEquals("Added [name] to My list", withoutName("Added Dune to My list", "Dune"))
         assertEquals("You have the latest version", withoutName("You have the latest version", null))
         assertEquals("Removed a", withoutName("Removed a", " "))
+    }
+    @Test fun anInstalledUpdatesFileIsDoneWith() {
+        assertTrue(TempFiles.installedUpdate("xtream-tv-player-1005.apk", 1005))
+        assertTrue(TempFiles.installedUpdate("xtream-tv-player-1004.apk", 1005))
+        assertFalse(TempFiles.installedUpdate("xtream-tv-player-1006.apk", 1005))
+        assertFalse(TempFiles.installedUpdate("xtream-tv-player-1006.apk.part", 1007))
+        assertFalse(TempFiles.installedUpdate("from-file.apk", 1005))
+    }
+
+    @Test fun littleRoomIsCountedAboveAndroidsOwnShare() {
+        assertTrue(TempFiles.tight(218, 210))
+        assertTrue(TempFiles.tight(509, 210))
+        assertFalse(TempFiles.tight(510, 210))
+        assertFalse(TempFiles.tight(-1, 210))
     }
 }

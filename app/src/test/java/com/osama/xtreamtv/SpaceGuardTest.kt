@@ -23,4 +23,12 @@ class SpaceGuardTest {
         assertEquals(Level.LOW, SpaceGuard.next(Level.LOW, -1))
         assertEquals(Level.OK, SpaceGuard.next(Level.OK, -1))
     }
+    @Test fun theRoomCountedIsWhatIsFreeAboveAndroidsOwnShare() {
+        // The owner's TV on 17 Dec: 218 MB free, Android keeps 210.
+        assertEquals(Level.CRITICAL, SpaceGuard.next(Level.OK, 218, 210))
+        assertEquals(Level.LOW, SpaceGuard.next(Level.OK, 300, 210))
+        assertEquals(Level.OK, SpaceGuard.next(Level.OK, 361, 210))
+        assertEquals(Level.LOW, SpaceGuard.next(Level.LOW, 400, 210))
+        assertEquals(Level.OK, SpaceGuard.next(Level.LOW, 410, 210))
+    }
 }

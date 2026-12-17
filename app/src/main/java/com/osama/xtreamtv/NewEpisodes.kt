@@ -41,7 +41,24 @@ object NewEpisodes {
     private const val EVERY_MS = 2 * 3600_000L
     private const val FIRST_DAYS = 7
     private const val KEEP_DAYS = 14
-    private const val MAX_SERIES = 24
+    /** Series whose episode lists are asked for in one look. Ended series and second copies of a work do not count (17 Dec). */
+    private const val MAX_SERIES = 40
+    /** After a look where the provider did not answer for some series: the next look comes this soon. */
+    private const val RETRY_MS = 20 * 60_000L
+
+    /** Called (on any thread) when a look changed what the rows show: Home redraws its row at once (17 Dec). */
+    @Volatile var onChanged: (() -> Unit)? = null
+
+    /** How a look went, for the report: counts only. */
+    internal fun lookLine(looked: Int, unanswered: Int, ended: Int, overLimit: Int, withNew: Int): String =
+        "new episodes look: $looked series asked, $unanswered not answered, $ended ended (skipped), $overLimit over the limit, $withNew with new episodes"
+
+    /** When the next look may come: at once when nothing answered, soon when some did not, else after the usual wait. */
+    internal fun stampFor(now: Long, looked: Int, unanswered: Int, before: Long): Long = when {
+        looked > 0 && unanswered == looked -> before
+        unanswered > 0 -> now - EVERY_MS + RETRY_MS
+        else -> now
+    }
 
     private fun store(context: Context) = Stores.open(context, "new_episodes")
 
@@ -138,7 +155,13 @@ object NewEpisodes {
         val refs = Taste.refs(pl)
         val works = HashSet<String>()
         val watching = prefs.continueWatching(ContentType.SERIES).mapNotNull { it.seriesId }.toSet()
-        for ((listed, info) in mine.entries.take(MAX_SERIES)) {
+        // The last look's cards, kept for a series the provider does not answer for this time (17 Dec: a look
+        // while the provider was busy took the card away and waited two hours to look again).
+        val last = HashMap<String, JSONObject>()
+        runCatching { JSONArray(st.getString("list_$pl", "[]")).let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { last[it.getString("sid")] = it } } }
+        val carried = ArrayList<JSONObject>()
+        var looked = 0; var unanswered = 0; var ended = 0; var overLimit = 0
+        for ((listed, info) in mine.entries) {
             val work = refs?.refOf?.get("${ContentType.SERIES.name}:$listed")
             if (work != null && !works.add(work)) continue
             // The version the viewer watches (owner, 14 Dec: a series in Turkish and dubbed shows the new episode of
@@ -148,9 +171,12 @@ object NewEpisodes {
                 else prefs.chosenCopy(StreamItem(ContentType.SERIES, listed, info.first, null, null, null, null, null))
                     ?.takeIf { it != listed && refs?.refOf?.get("${ContentType.SERIES.name}:$it") == work } ?: listed
             // A series that has ended has no new episodes (owner, 4 Dec): what the provider adds to it is an upload.
-            if (work != null && Ratings.db.workStatus(work).let { it == "Ended" || it == "Canceled" }) continue
+            if (work != null && Ratings.db.workStatus(work).let { it == "Ended" || it == "Canceled" }) { ended++; continue }
+            if (looked >= MAX_SERIES) { overLimit++; last[sid]?.let { carried += it }; continue }
+            looked++
             // Background work: it waits for the screen at the provider's door (ProviderGate).
-            val series = runCatching { kotlinx.coroutines.withContext(ProviderGate.Background) { api.seriesInfo(sid) } }.getOrNull() ?: continue
+            val series = runCatching { kotlinx.coroutines.withContext(ProviderGate.Background) { api.seriesInfo(sid) } }.getOrNull()
+            if (series == null) { unanswered++; last[sid]?.let { carried += it }; continue }
             WorkKeys.rememberEpisodes(sid, series.seasons)
             // Each episode once, known by its season and number, not by the provider's id: a provider that
             // uploads a series again gives every episode a new id (owner, 4 Dec: "299 new episodes" of a
@@ -181,8 +207,13 @@ object NewEpisodes {
         for (f in found) a.put(JSONObject().put("sid", f.seriesId).put("name", f.name).put("image", f.image ?: "").put("ep", f.episodeId)
             .put("ext", f.ext).put("season", f.season).put("num", f.number ?: -1).put("title", f.title).put("count", f.count).put("since", f.since)
             .put("all", JSONArray().apply { f.all.forEach { e -> put(JSONObject().put("id", e.id).put("ext", e.ext).put("season", e.season).put("num", e.number ?: -1).put("title", e.title)) } }))
-        st.edit().putString("list_$pl", a.toString()).putLong("at_$pl", now).apply()
+        for (o in carried) a.put(o)
+        val text = a.toString()
+        val changed = text != st.getString("list_$pl", null)
+        st.edit().putString("list_$pl", text).putLong("at_$pl", stampFor(now, looked, unanswered, st.getLong("at_$pl", 0))).apply()
         android.util.Log.i("GlintSpeed", "new episodes: ${found.size} of ${mine.size} series")
+        Diag.log("lists", lookLine(looked, unanswered, ended, overLimit, found.size))
+        if (changed) runCatching { onChanged?.invoke() }
     }
 
     /**

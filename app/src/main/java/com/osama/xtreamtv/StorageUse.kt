@@ -47,7 +47,58 @@ object StorageUse {
         val rest = total - big.sumOf { it.bytes }
         if (rest >= MB) out.append("  everything else: ${rest / MB} MB\n")
         prefs(context).getString(LAST_CHECK, null)?.let { out.append("  last update room check: $it\n") }
+        prefs(context).getString(LIBRARY_PARTS, null)?.let { out.append(it) }
         return out.toString()
+    }
+
+    private const val LIBRARY_PARTS = "library_parts"
+    private const val LIBRARY_PARTS_AT = "library_parts_at"
+    private const val PARTS_EVERY_MS = 3L * 24 * 3_600_000
+
+    /** One part of the library file for the report (plain; unit tested): names of tables only, never what is in them. */
+    internal fun partsText(day: String, fileMb: Long, emptyMb: Long, exact: Boolean, parts: List<Triple<String, Long, Long>>): String {
+        val out = StringBuilder("  library file on $day: $fileMb MB, $emptyMb MB of it empty pages" + (if (exact) "" else " (values only, indexes not counted)") + "\n")
+        parts.filter { it.third >= MB }.sortedByDescending { it.third }.take(12)
+            .forEach { (t, rows, bytes) -> out.append("    $t: ${bytes / MB} MB" + (if (rows >= 0) ", $rows rows" else "") + "\n") }
+        return out.toString()
+    }
+
+    /**
+     * What fills the library file, table by table, worked out every three days long after a start and kept for the
+     * report (owner's TV, 17 Dec: the file grew from 168 to 225 MB in three days and the report could not say where).
+     * Read-only, on its own connection, off the screen's thread; it reads the whole file once.
+     */
+    fun noteLibraryParts(context: Context) {
+        val sp = prefs(context)
+        val now = System.currentTimeMillis()
+        if (now - sp.getLong(LIBRARY_PARTS_AT, 0L) < PARTS_EVERY_MS) return
+        val file = context.getDatabasePath("titles.db")
+        if (!file.exists()) return
+        val text = runCatching {
+            android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+                fun long(q: String) = db.rawQuery(q, null).use { if (it.moveToFirst()) it.getLong(0) else -1L }
+                val page = long("PRAGMA page_size").coerceAtLeast(1)
+                val empty = long("PRAGMA freelist_count").coerceAtLeast(0) * page / MB
+                val exact = runCatching {
+                    db.rawQuery("SELECT name, sum(pgsize) FROM dbstat GROUP BY name", null).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), -1L, c.getLong(1))) } }
+                }.getOrNull()?.takeIf { it.isNotEmpty() }
+                val parts = exact ?: run {
+                    val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+                    tables.mapNotNull { t ->
+                        runCatching {
+                            val cols = db.rawQuery("PRAGMA table_info(\"$t\")", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }
+                            if (cols.isEmpty()) return@runCatching null
+                            // A blob's length is its bytes; text is counted as bytes too (cast), not letters.
+                            val sum = cols.joinToString(" + ") { "coalesce(length(CAST(\"$it\" AS BLOB)),0)" }
+                            db.rawQuery("SELECT count(*), coalesce(sum($sum),0) FROM \"$t\"", null).use { c -> if (c.moveToFirst()) Triple(t, c.getLong(0), c.getLong(1)) else null }
+                        }.getOrNull()
+                    }
+                }
+                val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+                partsText(day, file.length() / MB, empty, exact != null, parts)
+            }
+        }.getOrNull() ?: return
+        sp.edit().putString(LIBRARY_PARTS, text).putLong(LIBRARY_PARTS_AT, now).apply()
     }
 
     const val LAST_CHECK = "update_room_check"

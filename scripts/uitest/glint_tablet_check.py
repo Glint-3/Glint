@@ -99,6 +99,9 @@ def result(ok, name, detail=""):
 def start(kind):
     """Starts the app fresh as [kind] ("" for what the device is) and waits for Home."""
     adb("shell", "setprop", "debug.glint.device", kind or "none")
+    # A device that has never been full screen shows Android's own "Viewing full screen" note over the app, and it
+    # takes every tap until it is answered (GitHub's fresh tablet, 16 Dec: Settings and Live TV "did not open").
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
     for _ in range(40):
@@ -177,12 +180,12 @@ def check_tablet():
         tap(n)
         wait(4)
     texts = " | ".join(x[1] for x in nodes())
-    result("this tablet" in texts and "this TV" not in texts, "words", "Settings says " + ("this tablet" if "this tablet" in texts else "this TV" if "this TV" in texts else "neither"))
+    result("this tablet" in texts and "this TV" not in texts, "words", "Settings says " + ("this tablet" if "this tablet" in texts else "this TV" if "this TV" in texts else "neither (page " + page() + ", on screen: " + texts[:160] + ")"))
     home()
 
     # Live TV: the first tap chooses, the second plays.
     if not open_tab("tile_live", "LiveActivity"):
-        result(False, "live", "the Live TV page did not open")
+        result(False, "live", "the Live TV page did not open (page " + page() + ", on screen: " + " | ".join(x[1] for x in nodes() if x[1])[:160] + ")")
         return
     row = first_channel()
     if row is None:

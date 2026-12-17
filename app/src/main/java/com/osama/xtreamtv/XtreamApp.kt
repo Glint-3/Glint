@@ -146,7 +146,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
             }
         }, "guide-clean").apply { priority = Thread.MIN_PRIORITY }.start()
         // Left-over files go, long after the start (it must not slow it down).
-        Thread({ runCatching { Thread.sleep(180_000); TempFiles.sweep(this) } }, "temp-files").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+        Thread({ runCatching { TempFiles.trimAtStart(this) }; runCatching { Thread.sleep(180_000); TempFiles.sweep(this) }; runCatching { Thread.sleep(120_000); StorageUse.noteLibraryParts(this) } }, "temp-files").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
         StartSpeed.mark("app ready")
         // The TV is short of memory (2026-11-07: Android closed the app on a TV warning 5 times a minute):
         // let go of what can be made again. In the background, the downloaded lists go too (they are
@@ -690,6 +690,9 @@ class XtreamApp : Application(), ImageLoaderFactory {
     private fun posterStorageBytes(): Long {
         val mb = 1024L * 1024
         val free = runCatching { cacheDir.usableSpace }.getOrDefault(0L)
+        // Little room above what Android keeps for itself (owner's TV, 17 Dec: 218 MB free, 210 kept): half the least.
+        val reserve = runCatching { StorageUse.reserveBytes(this) }.getOrDefault(0L)
+        if (TempFiles.tight(free / mb, reserve / mb)) return 30 * mb
         return (free / 10).coerceIn(60 * mb, 250 * mb)
     }
 }
