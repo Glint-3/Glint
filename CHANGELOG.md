@@ -2,6 +2,12 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.1.2
+
+- Home, Movies and Series move more smoothly in the first seconds after Glint opens: the cards no longer wait on the TV's storage while they are drawn.
+- Home's rows are prepared one at a time and give way to the remote.
+- The posters Home keeps for its next start are the right ones from the first moment.
+
 ## Glint 3.1.1
 
 - Home no longer stands still while the library updates: the daily update waits until the remote has been quiet for five minutes.
