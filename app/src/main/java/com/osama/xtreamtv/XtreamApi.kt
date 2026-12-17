@@ -270,6 +270,9 @@ suspend fun probeStream(start: String): StreamProbe? = withContext(Dispatchers.I
 class XtreamApi(val account: Account, private val cacheDir: File? = null) {
 
     companion object {
+        /** [listsSavedAt]'s last look: the account's folder, when, and the answer. */
+        @Volatile private var savedAtSeen: Triple<String, Long, Long>? = null
+
         /**
          * A saved list younger than this is used as it is. An older one is still shown at once, and a
          * newer copy is fetched behind it; when that copy differs, [onListChanged] says so and the
@@ -335,7 +338,17 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
     }
 
     /** When the saved lists were fetched (the oldest of them); 0 when none are saved. */
-    fun listsSavedAt(): Long = runCatching { listCacheDir()?.listFiles()?.filter { it.isFile && it.length() > 0 }?.minOfOrNull { it.lastModified() } }.getOrNull() ?: 0L
+    fun listsSavedAt(): Long {
+        // (Asked once per line while the quick menu is made, nine times in a row on the screen's thread: one look serves them all.)
+        val now = android.os.SystemClock.elapsedRealtime()
+        savedAtSeen?.let { (id, at, value) -> if (id == listId && now - at < 3_000L) return value }
+        val value = runCatching { listCacheDir()?.listFiles()?.filter { it.isFile && it.length() > 0 }?.minOfOrNull { it.lastModified() } }.getOrNull() ?: 0L
+        savedAtSeen = Triple(listId, now, value)
+        return value
+    }
+
+    /** [listsSavedAt] as last looked at, without touching storage: for the screen's thread. Null when never looked. */
+    fun listsSavedAtKnown(): Long? = savedAtSeen?.takeIf { it.first == listId }?.third
 
     /** The name of this account's folder of saved lists. */
     val listId: String get() = md5(account.base + "|" + account.username)

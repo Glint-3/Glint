@@ -87,6 +87,63 @@ class Prefs(context: Context) {
          * a mark made or removed while the backfill ran could be lost).
          */
         private val WATCHED_LOCK = Any()
+
+        // Read at every card that is drawn (the open playlist, the poster rule, the glow): kept in memory and
+        // forgotten when the setting changes. Each look made a new Prefs and read the settings file's lock,
+        // 8 to 12 times a card (code audit, 17 Dec).
+        private val QUICK_LOCK = Any()
+        @Volatile private var quickFile: android.content.SharedPreferences? = null
+        @Volatile private var activeKnown = false
+        @Volatile private var activeQuick: String? = null
+        @Volatile private var officialQuick: Boolean? = null
+        @Volatile private var glowQuick: Boolean? = null
+        private val quickListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            synchronized(QUICK_LOCK) {
+                if (key == null || key == "active") activeKnown = false
+                if (key == null || key == "official_posters") officialQuick = null
+                if (key == null || key == "poster_glow") glowQuick = null
+            }
+        }
+
+        private fun quick(context: Context): android.content.SharedPreferences = quickFile ?: synchronized(QUICK_LOCK) {
+            quickFile ?: context.applicationContext.getSharedPreferences("xtream", Context.MODE_PRIVATE).also {
+                it.registerOnSharedPreferenceChangeListener(quickListener)
+                quickFile = it
+            }
+        }
+
+        /** The open playlist's id, without a new Prefs or a look at the settings file. */
+        fun activeIdNow(context: Context): String? {
+            if (activeKnown) return activeQuick
+            val file = quick(context)
+            synchronized(QUICK_LOCK) {
+                val v = file.getString("active", null)
+                activeQuick = v
+                activeKnown = true
+                return v
+            }
+        }
+
+        /** Settings > Posters, as [officialPosters], kept in memory. */
+        fun officialPostersNow(context: Context): Boolean {
+            officialQuick?.let { return it }
+            val file = quick(context)
+            synchronized(QUICK_LOCK) { return file.getBoolean("official_posters", true).also { officialQuick = it } }
+        }
+
+        /** Settings > Look > Highlighted poster, as [posterGlow], kept in memory. */
+        fun posterGlowNow(context: Context): Boolean {
+            glowQuick?.let { return it }
+            val file = quick(context)
+            val light = Look.isLightDevice(context.applicationContext)
+            synchronized(QUICK_LOCK) { return file.getBoolean("poster_glow", !light).also { glowQuick = it } }
+        }
+
+        private fun forgetQuick() = synchronized(QUICK_LOCK) { activeKnown = false; officialQuick = null; glowQuick = null }
+
+        // Favourites and Continue watching, read from their saved text once and kept until the text changes:
+        // pages asked for them again and again and each time the whole text was read anew (17 Dec).
+        private val parsedLists = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Any>>()
     }
 
     /** Per-playlist storage for the active playlist. */
@@ -150,8 +207,8 @@ class Prefs(context: Context) {
     }
 
     var activeId: String?
-        get() = global.getString("active", null)
-        set(value) = global.edit().putString("active", value).apply()
+        get() = activeIdNow(app)
+        set(value) { global.edit().putString("active", value).apply(); forgetQuick() }
 
     val activePlaylist: Playlist? get() = activeId?.let { id -> playlists().firstOrNull { it.id == id } }
 
@@ -171,6 +228,7 @@ class Prefs(context: Context) {
         if (base == null || user == null || pass == null) return
         writePlaylists(listOf(Playlist(LEGACY_ID, base.substringAfter("://"), base, user, pass)))
         global.edit().putString("active", LEGACY_ID).remove("base").remove("user").remove("pass").apply()
+        forgetQuick()
     }
 
     /**
@@ -548,8 +606,8 @@ class Prefs(context: Context) {
     var officialPosters: Boolean
         // TMDB's poster first for every title TMDB knows (owner, 2026-11-17: one rule, "I don't want
         // to get confused every time"); the provider's only for titles TMDB does not know.
-        get() = global.getBoolean("official_posters", true)
-        set(value) = global.edit().putBoolean("official_posters", value).apply()
+        get() = officialPostersNow(app)
+        set(value) { global.edit().putBoolean("official_posters", value).apply(); forgetQuick() }
 
     /** Picked for You and Trending (Package 3): 0 one mixed row, 1 one row with a Movies / Series switch. */
     var suggestRowsKind: Int
@@ -606,8 +664,8 @@ class Prefs(context: Context) {
 
     /** Highlighted poster rises with a glow, the others dim. */
     var posterGlow: Boolean
-        get() = global.getBoolean("poster_glow", !Look.isLightDevice(app))
-        set(value) = global.edit().putBoolean("poster_glow", value).apply()
+        get() = posterGlowNow(app)
+        set(value) { global.edit().putBoolean("poster_glow", value).apply(); forgetQuick() }
 
     /** Rotating banner at the top of Home. */
     var featuredBanner: Boolean
@@ -636,7 +694,13 @@ class Prefs(context: Context) {
         set(value) = global.edit().putInt("picture_size", value).apply()
 
     // Watched and progress: under the copy's key and its work's (Foundations fd4, WorkKeys).
-    fun isWatched(key: String): Boolean = WorkKeys.watched(sp.getStringSet("watched", emptySet()) ?: emptySet(), key)
+    fun isWatched(key: String): Boolean = WorkKeys.watched(watchedNow(), key)
+
+    /** The watched marks as they are kept, for reading only: a series page asks several times for every episode, and each look copied the whole set (17 Dec). */
+    private fun watchedNow(): Set<String> {
+        val file = sp
+        return (file as? LibraryPrefs)?.stringSetView("watched") ?: file.getStringSet("watched", emptySet()) ?: emptySet()
+    }
 
     /** Every key marked watched (for the filter's "Not watched yet": one read for a whole list). */
     fun watchedKeys(): Set<String> = HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet())
@@ -728,7 +792,8 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean("vod_hls", value).apply()
 
     // Favorites keep the whole item so the list shows without downloading the full catalogue.
-    fun favorites(type: ContentType): List<StreamItem> = readList("favorites_${type.name}").mapNotNull { streamItemFromJson(it) }
+    fun favorites(type: ContentType): List<StreamItem> =
+        kept("favorites_${type.name}", "") { list -> java.util.Collections.unmodifiableList(list.mapNotNull { streamItemFromJson(it) }) }
 
     /** When the user last looked at a followed series (provider "last_modified" seconds). */
     fun seriesSeen(seriesId: String): Long? = sp.getLong("series_seen_$seriesId", -1L).takeIf { it >= 0 }
@@ -741,7 +806,11 @@ class Prefs(context: Context) {
      * The favourites' ids, and their works' keys (Foundations fd4): a star on one copy of a film
      * shows on every copy ([WorkKeys.favourite]).
      */
-    fun favoriteIds(type: ContentType): Set<String> = favorites(type).flatMapTo(HashSet()) { listOfNotNull(it.id, WorkKeys.workOf(it)) }
+    fun favoriteIds(type: ContentType): Set<String> =
+        // (Made again when the matches change: a favourite's work key comes from its match.)
+        kept("favorites_${type.name}", "ids:${Ratings.version}") { _ ->
+            java.util.Collections.unmodifiableSet(favorites(type).flatMapTo(HashSet()) { listOfNotNull(it.id, WorkKeys.workOf(it)) })
+        }
 
     fun isFavorite(item: StreamItem): Boolean = WorkKeys.favourite(favoriteIds(item.type), item)
 
@@ -778,7 +847,7 @@ class Prefs(context: Context) {
     fun hiddenCategories(type: ContentType): Set<String> = emptySet()
 
     fun continueWatching(type: ContentType): List<WatchEntry> =
-        readList("continue").mapNotNull { watchEntryFromJson(it) }.filter { it.type == type }.sortedByDescending { it.updated }
+        kept("continue", "") { list -> list.mapNotNull { watchEntryFromJson(it) } }.filter { it.type == type }.sortedByDescending { it.updated }
 
     /** The card [key] in Continue watching takes its video's real length (nothing else about it changes). */
     fun fixProgressLength(key: String, duration: Long) {
@@ -855,6 +924,25 @@ class Prefs(context: Context) {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    /**
+     * What [make] makes of the saved list [key], kept while the saved text (and [mark]) stays the same.
+     * The text is compared, so a change by any way (a restore, Undo, another screen) is seen at the next look.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> kept(key: String, mark: String, make: (List<JSONObject>) -> T): T {
+        val text = sp.getString(key, null) ?: return make(emptyList())
+        val slot = "${activeId ?: LEGACY_ID}|$key|${mark.substringBefore(':')}"
+        val stamp = if (mark.isEmpty()) text else "$mark\n$text"
+        parsedLists[slot]?.let { (was, value) -> if (was == stamp) return value as T }
+        val list = try {
+            val arr = JSONArray(text)
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return make(list).also { parsedLists[slot] = stamp to it }
     }
 
     private fun writeList(key: String, items: List<JSONObject>) {
@@ -1291,7 +1379,7 @@ fun trailFrom(focus: View?, column: android.view.ViewGroup?, section: String): S
 
 val scaleOnFocus = View.OnFocusChangeListener { v, hasFocus ->
     FocusFx.grow(v, hasFocus)
-    val glow = Prefs(v.context).posterGlow
+    val glow = Prefs.posterGlowNow(v.context)
     // In a row or grid: the others dim a little so the highlighted one stands out.
     val parent = v.parent as? androidx.recyclerview.widget.RecyclerView ?: return@OnFocusChangeListener
     if (!glow) return@OnFocusChangeListener
@@ -1763,7 +1851,7 @@ class ItemAdapter(
             // A poster scrolling into view while the grid has the highlight arrives already dimmed
             // (Settings > Look > Highlighted poster: glow), like the others around the highlight.
             holder.image.animate().cancel()
-            val dim = grid && recycler?.hasFocus() == true && Prefs(holder.itemView.context).posterGlow
+            val dim = grid && recycler?.hasFocus() == true && Prefs.posterGlowNow(holder.itemView.context)
             val clean = holder.image as? CleanPosterView
             if (clean != null) clean.dimmed = dim else holder.image.alpha = if (dim) 0.55f else 1f
         }

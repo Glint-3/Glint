@@ -397,12 +397,19 @@ object Versions {
     /** For cards: movies and series only (live channels keep their names). */
     private val shownNames = android.util.LruCache<String, String>(4000)
     @Volatile private var shownNamesFor = -1L
+    @Volatile private var shownNamesEmptied = 0L
 
     fun shownName(item: StreamItem): String {
         if (item.type == ContentType.LIVE) return item.name
         // Kept while the scores (and with them the official names) stay the same.
         val v = Ratings.version.toLong()
-        if (shownNamesFor != v) { shownNames.evictAll(); shownNamesFor = v }
+        // (Not at every change: while the library fills, the scores change every few seconds, and emptying
+        // this each time made every card on screen work its name out again on the screen's thread. A name is
+        // kept only once its official name is known, so what is kept rarely changes: once a minute is enough.)
+        if (shownNamesFor != v) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (shownNamesFor < 0 || now - shownNamesEmptied >= 60_000L) { shownNames.evictAll(); shownNamesEmptied = now; shownNamesFor = v }
+        }
         val key = item.type.name + ":" + item.id + ":" + item.name
         shownNames.get(key)?.let { return it }
         // (Kept only once the title's official name is known: before that the answer can still change.)

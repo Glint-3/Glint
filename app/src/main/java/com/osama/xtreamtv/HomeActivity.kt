@@ -294,7 +294,7 @@ class HomeActivity : AppCompatActivity() {
         Versions.loadDubbed(this)
         lifecycleScope.launch {
             kotlinx.coroutines.delay(20_000)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { Versions.learnDubbed(this@HomeActivity, api) } }
+            kotlinx.coroutines.withContext(QuietWork.rest) { runCatching { Versions.learnDubbed(this@HomeActivity, api) } }
         }
 
         showAccount()
@@ -646,6 +646,13 @@ class HomeActivity : AppCompatActivity() {
     private fun saveSnapshot() {
         if (!::trendingAdapter.isInitialized) return
         val pl = prefs.activeId ?: return
+        // Not before the saved answers are in memory: until then asking for every card's picture here read
+        // the library card by card on the screen's thread (17 Dec, named by the detector), and past the
+        // limit of such reads a card was saved with a lesser picture. The page saved last time stays good.
+        if (!Ratings.loaded) {
+            if (!isFinishing) { window.decorView.removeCallbacks(saveSoon); window.decorView.postDelayed(saveSoon, 5_000) }
+            return
+        }
         // Each card keeps the picture it shows now, so the next start draws it before the scores are read.
         val rows = snapshotRows().associate { (key, _, _) -> key to (adapterFor(key)?.items.orEmpty().map { it.copy(image = Ratings.shownPoster(it) ?: it.image) }) }.filterValues { it.isNotEmpty() }
         if (rows.isEmpty()) return
@@ -2190,7 +2197,7 @@ class HomeActivity : AppCompatActivity() {
                 val label = try {
                     // Works, not copies (Foundations fd1): three copies of one film count once.
                     val list = allStreams(type).await()
-                    countLabel(type, if (type == ContentType.LIVE) list.size else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    countLabel(type, if (type == ContentType.LIVE) list.size else kotlinx.coroutines.withContext(QuietWork.rows) {
                         Works.count(list, prefs.activeId?.let { Taste.refs(it) })
                     })
                 } catch (e: CancellationException) {
@@ -2231,7 +2238,7 @@ class HomeActivity : AppCompatActivity() {
             }
             // Search's genre tiles too, so its first opening draws them at once (owner, 27 Nov).
             try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { SearchActivity.prepareBrowse(this@HomeActivity, api) }
+                kotlinx.coroutines.withContext(QuietWork.rest) { SearchActivity.prepareBrowse(this@HomeActivity, api) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2507,7 +2514,7 @@ class HomeActivity : AppCompatActivity() {
                 tidySwitches(currentFocus)
                 if (only == null) {
                     if ("fresh" !in prefs.homeRowHidden) {
-                        val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { freshCards(movies, series) }
+                        val fresh = kotlinx.coroutines.withContext(QuietWork.rows) { freshCards(movies, series)?.also { Ratings.readAhead(it.take(AHEAD)) } }
                         if (fresh != null) showRow(R.id.row_fresh, R.id.row_fresh_title, freshAdapter, fresh)
                     } else showRow(R.id.row_fresh, R.id.row_fresh_title, freshAdapter, emptyList())
                 }
@@ -2538,7 +2545,7 @@ class HomeActivity : AppCompatActivity() {
                 if (only != null && only != "picked") Unit
                 else if ("picked" !in prefs.homeRowHidden) {
                     val kind = if (mixed) null else ContentType.valueOf(prefs.pickedKind)
-                    val picks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Taste.picked(this@HomeActivity, movies, series, kind) }
+                    val picks = kotlinx.coroutines.withContext(QuietWork.rows) { Taste.picked(this@HomeActivity, movies, series, kind).also { p -> Ratings.readAhead(p.list.take(AHEAD).map { it.item }) } }
                     pickedBecause = picks.list.associate { "${it.item.type.name}:${it.item.id}" to it.because }
                     pickedName?.text = if (picks.personal) "Picked for you" else "Top picks for you"
                     showRow(R.id.row_picked, R.id.row_picked_title, pickedAdapter, picks.list.map { it.item })
@@ -2701,12 +2708,13 @@ class HomeActivity : AppCompatActivity() {
                 val all = allStreams(type).await()
                 if (drawn != listsSeen) return@trackLaunch
                 // Up to 100 (owner, 2026-11-13); copies of one film (HD, 4K, dubbed) take one place.
-                val top = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val top = kotlinx.coroutines.withContext(QuietWork.rows) {
                     val d = prefs.activeId?.let { Taste.refs(it) }
                     // 40 on Home (owner, 2026-11-14: few scroll further on a TV), then See all.
                     val ranked = Taste.oneEach(Ratings.topRated(all, 400), d)
-                    Taste.cards(this@HomeActivity, ranked.take(40), all, d) +
-                        (if (ranked.size > 40) listOf(StreamItem(type, "more:top", "See all", null, null, null, null, null)) else emptyList())
+                    (Taste.cards(this@HomeActivity, ranked.take(40), all, d) +
+                        (if (ranked.size > 40) listOf(StreamItem(type, "more:top", "See all", null, null, null, null, null)) else emptyList()))
+                        .also { Ratings.readAhead(it.take(AHEAD)) }
                 }
                 adapter.favorites = prefs.favoriteIds(type)
                 showRow(rowId, titleId, adapter, if (top.size >= 7) top else emptyList())
@@ -2717,6 +2725,14 @@ class HomeActivity : AppCompatActivity() {
             }
         }
     }
+
+    /**
+     * A row made again shows other cards than the saved page did: the first of them (what is on screen and
+     * just past its edge) have their saved answers read where the row is made, off the screen's thread,
+     * so the cards do not each read the library while they are drawn (only matters in the first seconds,
+     * before everything is in memory).
+     */
+    private val AHEAD = 20
 
     private fun recentRow(type: ContentType, shown: Boolean, rowId: Int, titleId: Int, adapter: ItemAdapter) {
         if (!shown) {
@@ -2730,10 +2746,10 @@ class HomeActivity : AppCompatActivity() {
                 val all = allStreams(type).await()
                 if (drawn != listsSeen) return@trackLaunch
                 // One card per title (owner's rule): copies of one film (HD, 4K, dubbed) take one place.
-                val recent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val recent = kotlinx.coroutines.withContext(QuietWork.rows) {
                     val d = prefs.activeId?.let { Taste.refs(it) }
                     val newest = all.filter { it.added > 0 }.sortedByDescending { it.added }
-                    Taste.cards(this@HomeActivity, Taste.oneEach(newest, d).take(25), all, d)
+                    Taste.cards(this@HomeActivity, Taste.oneEach(newest, d).take(25), all, d).also { Ratings.readAhead(it.take(AHEAD)) }
                 }
                 adapter.favorites = prefs.favoriteIds(type)
                 showRow(rowId, titleId, adapter, recent)

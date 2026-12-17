@@ -109,6 +109,9 @@ class LibraryPrefs(private val context: Context, private val name: String) : Sha
     @Suppress("UNCHECKED_CAST")
     override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? =
         synchronized(lock) { (data()[key] as? Set<String>)?.toMutableSet() ?: defValues }
+    /** The saved set itself, not a copy: for reading only (it is never changed once kept; a change puts a new one). */
+    @Suppress("UNCHECKED_CAST")
+    fun stringSetView(key: String): Set<String>? = synchronized(lock) { data()[key] as? Set<String> }
     override fun getInt(key: String, defValue: Int): Int = synchronized(lock) { (data()[key] as? Number)?.toInt() ?: defValue }
     override fun getLong(key: String, defValue: Long): Long = synchronized(lock) { (data()[key] as? Number)?.toLong() ?: defValue }
     override fun getFloat(key: String, defValue: Float): Float = synchronized(lock) { (data()[key] as? Number)?.toFloat() ?: defValue }
