@@ -544,7 +544,10 @@ object Ratings {
     }
 
     /** At most this many titles read alone before [loaded]: the hero and what is on screen, never a whole grid. */
-    private const val EARLY_MAX = 120
+    private const val EARLY_MAX = 240
+
+    /** Of those, what [readAhead] may read: the rest is kept for what the screen asks for itself. */
+    private const val AHEAD_MAX = 160
 
     /**
      * The saved answers of the titles Home's saved page will show, read one by one before everything is in
@@ -556,7 +559,7 @@ object Ratings {
         var read = 0
         var met = 0
         for (item in items) {
-            if (loaded || early.size + earlyNone.size >= EARLY_MAX / 2) break
+            if (loaded || early.size + earlyNone.size >= AHEAD_MAX) break
             if (item.type == ContentType.LIVE) continue
             val key = cacheKey(item.type, item.ratingId ?: item.id)
             if (early.containsKey(key) || key in earlyNone) { met++; continue }
@@ -564,7 +567,7 @@ object Ratings {
             if (e != null) early[key] = e else earlyNone.add(key)
             read++
         }
-        if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSpeed", "cards ahead: $read read, $met already there, of ${items.size} asked, in ${android.os.SystemClock.elapsedRealtime() - t0} ms${if (loaded) " (everything was in memory first)" else ""}")
+        if (BuildConfig.GLINT_TEST && read > 0) android.util.Log.i("GlintSpeed", "cards ahead: $read read, $met already there, of ${items.size} asked, in ${android.os.SystemClock.elapsedRealtime() - t0} ms${if (loaded) " (everything was in memory first)" else ""}")
     }
 
     /** Answers read one by one before [loaded] (dropped once everything is in memory). */

@@ -532,6 +532,15 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
             setTextColor(colors)
             alpha = 0.7f
             text = says ?: status(o.key)
+            // The lists' age is read from storage: off the screen's thread, the words follow a moment later.
+            if (says == null && o.key == "refresh") {
+                val line = this
+                val api = Session.api(activity)
+                if (api != null) kotlin.concurrent.thread(name = "lists-age") {
+                    val words = age(runCatching { api.listsSavedAt() }.getOrDefault(0L))
+                    line.post { if (line.text.toString() != words) line.text = words }
+                }
+            }
         })
         setOnClickListener { press(o.key, this) }
     }
@@ -539,11 +548,14 @@ class QuickMenu(private val activity: AppCompatActivity, private val host: Host)
     private fun status(key: String): String = when (key) {
         "sleep" -> GlintIdle.sleepTimerMinutesLeft().let { if (it <= 0) "Off" else "$it min" }
         // How old the lists are.
-        "refresh" -> Session.api(activity)?.listsSavedAt()?.takeIf { it > 0 }?.let { at ->
-            val min = (System.currentTimeMillis() - at) / 60_000
-            when { min < 2 -> "Just now"; min < 60 -> "$min min ago"; min < 48 * 60 -> "${min / 60} h ago"; else -> "${min / 1440} days ago" }
-        }.orEmpty()
+        "refresh" -> age(Session.api(activity)?.listsSavedAtKnown() ?: 0L)
         else -> ""
+    }
+
+    private fun age(at: Long): String {
+        if (at <= 0) return ""
+        val min = (System.currentTimeMillis() - at) / 60_000
+        return when { min < 2 -> "Just now"; min < 60 -> "$min min ago"; min < 48 * 60 -> "${min / 60} h ago"; else -> "${min / 1440} days ago" }
     }
 
     private val pageRuns = HashMap<String, () -> Unit>()

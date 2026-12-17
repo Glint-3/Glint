@@ -347,6 +347,9 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
         return value
     }
 
+    /** [listsSavedAt] as last looked at, without touching storage: for the screen's thread. Null when never looked. */
+    fun listsSavedAtKnown(): Long? = savedAtSeen?.takeIf { it.first == listId }?.third
+
     /** The name of this account's folder of saved lists. */
     val listId: String get() = md5(account.base + "|" + account.username)
 

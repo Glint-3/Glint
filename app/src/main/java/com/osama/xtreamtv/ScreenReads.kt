@@ -28,7 +28,7 @@ object ScreenReads {
         val mine = stack.filter { it.className.startsWith(own) && !it.className.startsWith(own + "ScreenReads") }
         if (mine.isEmpty()) return stack.firstOrNull { !it.className.startsWith("android.os.StrictMode") && !it.className.startsWith("dalvik.") && !it.className.startsWith("java.lang.Thread") }
             ?.let { "(not Glint's own) " + it.className.substringAfterLast('.') + "." + it.methodName } ?: "(unknown)"
-        return mine.take(4).joinToString(" < ") { it.className.removePrefix(own).substringBefore('$') + "." + it.methodName + ":" + it.lineNumber }
+        return mine.take(7).joinToString(" < ") { it.className.removePrefix(own).substringBefore('$') + "." + it.methodName + ":" + it.lineNumber }
     }
 
     /** The list so far, most often first. */
