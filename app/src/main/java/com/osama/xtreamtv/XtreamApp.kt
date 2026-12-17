@@ -107,17 +107,27 @@ class XtreamApp : Application(), ImageLoaderFactory {
             StorageUse.logLibraryForTests(this)
         }, "storage-log").apply { priority = Thread.MIN_PRIORITY }.start()
         ProviderNote.init(this)
+        // Test builds, when asked: storage read on the screen's thread is named (ScreenReads).
+        ScreenReads.start(this)
         Ratings.init(this)
         // What Home asks the library for while it is being made (My list, Continue watching, watched marks, the
         // episodes' works, the weekly list, the pages' extras) is read now, on its own thread: the first look
         // read the library on the screen's thread (code audit, 17 Dec).
         Thread({
             runCatching {
-                val names = listOfNotNull(Prefs.activeIdNow(this)?.takeIf { it != "legacy" }?.let { "playlist_$it" }, "episode_works", "trending", "new_episodes")
+                val names = listOfNotNull(Prefs.activeIdNow(this)?.takeIf { it != "legacy" }?.let { "playlist_$it" }, "episode_works", "trending", "new_episodes", "glint_dubbed_refs")
                 for (n in names) (Stores.open(this, n) as? LibraryPrefs)?.readable()
                 RatingsExtras.readAhead()
             }
         }, "stores-ahead").start()
+        // The cards of Home's saved page: their saved answers, before the cards are drawn (on its own thread, beside
+        // the stores: both are wanted in Home's first second). The first cards of every row first, then the ones
+        // after them: a row also asks for the posters just past its edge.
+        Thread({
+            runCatching {
+                Prefs.activeIdNow(this)?.let { pl -> HomeSnapshot.load(this, pl) }?.let { snap -> Ratings.readAhead(snap.rows.values.flatMap { it.take(8) } + snap.rows.values.flatMap { it.drop(8).take(12) }) }
+            }
+        }, "cards-ahead").start()
         // Once a day, also on a TV without a family library: what can be fetched again is kept like a cache (CacheExpiry),
         // a few minutes after the start, when the start's own work is done; it waits its turn like other big jobs.
         Thread({
