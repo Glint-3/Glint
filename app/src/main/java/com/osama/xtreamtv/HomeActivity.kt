@@ -455,6 +455,8 @@ class HomeActivity : AppCompatActivity() {
         Session.listWatchers.add(listsChanged)
         api.refreshOldLists()
         if (listsSeen != Session.listsVersion) takeNewLists() else loadNewEpisodes()
+        // A look that finds a new episode while Home is open shows it at once, not at the next visit (17 Dec).
+        NewEpisodes.onChanged = { runOnUiThread { if (!isFinishing && !isDestroyed) loadNewEpisodes() } }
         refreshStars()
         prepareSections()
         // Scores found while away (a title's page, pre-fill) show on the cards already there.
@@ -547,6 +549,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        NewEpisodes.onChanged = null
         rememberHighlight()
         // Coming back, the highlight returns to where it was; rows refilling must not move it.
         remoteUsed = true

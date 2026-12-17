@@ -50,7 +50,11 @@ object TitleArt {
      */
     suspend fun art(context: Context, item: StreamItem): GlintArt.Art? {
         if (item.type == ContentType.LIVE) return null
-        knownArt(context, item)?.let { return it }
+        // The known pictures are a read of the library: never on the screen's thread (owner's TV, 17 Dec: Home stood
+        // still 6 s when the idle picture frame's read waited for a nearly full disk).
+        val known = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { knownArt(context, item) } else knownArt(context, item)
+        known?.let { return it }
         return try {
             GlintArt.find(context, item)
         } catch (e: kotlinx.coroutines.CancellationException) {
