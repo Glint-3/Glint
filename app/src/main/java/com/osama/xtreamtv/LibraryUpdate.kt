@@ -106,6 +106,16 @@ object LibraryUpdate {
 
     private fun due(app: Context): Boolean = System.currentTimeMillis() - prefs(app).getLong("daily_ok_at", 0L) >= EVERY_MS
 
+    /**
+     * Someone is using the remote (owner's TV, 17 Dec: the update wrote for 3 to 5 minutes while Home was being
+     * browsed, and Home stood still): a run waits for [QUIET_MS] without a key. Not for ever: a TV that is never left
+     * alone with Glint open updates anyway once the last good update is [BEHIND_MS] old (plain; unit tested).
+     */
+    internal fun remoteInUse(upNow: Long, lastKey: Long, wallNow: Long, lastOk: Long): Boolean =
+        lastKey > 0L && upNow - lastKey < QUIET_MS && lastOk > 0L && wallNow - lastOk < BEHIND_MS
+    internal const val QUIET_MS = 5 * 60_000L
+    internal const val BEHIND_MS = 3 * 24 * 3_600_000L
+
     /** A player is open (a film, an episode or Live): nothing runs then. */
     private fun playing() = RatingsFill.playerIsOpen || livePlaying
 
@@ -128,6 +138,7 @@ object LibraryUpdate {
         val s = LibraryJob.state.step
         if (s == LibraryJob.Step.CHECKING || s == LibraryJob.Step.DOWNLOADING || s == LibraryJob.Step.TAKING_IN) return "library download running"
         if (playing()) return "a player is open"
+        if (reason != "test" && remoteInUse(SystemClock.uptimeMillis(), Diag.lastKeyAt, System.currentTimeMillis(), prefs(app).getLong("daily_ok_at", 0L))) return "the remote is in use"
         return null
     }
 

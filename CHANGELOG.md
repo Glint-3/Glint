@@ -2,6 +2,13 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.1.1
+
+- Home no longer stands still while the library updates: the daily update waits until the remote has been quiet for five minutes.
+- "New episodes of your series" keeps its cards when your provider is slow to answer, looks again sooner, and shows a new episode on Home at once.
+- On a TV with little room, Glint keeps fewer posters, clears what an update and the trailer player leave behind, and stops the library growing in the background.
+- On a tablet, the Add playlist page is the form alone; the "with your phone" way is for TVs.
+
 ## Glint 3.1.0
 
 - Glint on a tablet: the same look, used by touch. In the player, double tap to jump, swipe up for episodes, and slide the edges for brightness and volume.

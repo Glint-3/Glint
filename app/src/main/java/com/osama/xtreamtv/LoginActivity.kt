@@ -191,6 +191,14 @@ class LoginActivity : AppCompatActivity() {
         // Both panels the same height (the taller one sets it), so the page reads as one block.
         findViewById<View>(R.id.phone_panel).let { it.layoutParams = (it.layoutParams as android.widget.LinearLayout.LayoutParams).apply { width = 0; weight = 1f; height = android.view.ViewGroup.LayoutParams.MATCH_PARENT } }
         findViewById<View>(R.id.form_panel).let { it.layoutParams = (it.layoutParams as android.widget.LinearLayout.LayoutParams).apply { width = 0; weight = 1f } }
+        // A tablet or phone types here itself: no "with your phone" way (owner, 15 Dec: that way is for TVs only).
+        // The form alone, in the middle, no wider than a form reads well.
+        if (Device.isTouch(this)) {
+            findViewById<View>(R.id.phone_panel).visibility = View.GONE
+            (findViewById<View>(R.id.login_panels) as? android.widget.LinearLayout)?.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            findViewById<View>(R.id.form_panel).let { it.layoutParams = (it.layoutParams as android.widget.LinearLayout.LayoutParams).apply { width = (560 * resources.displayMetrics.density).toInt(); weight = 0f } }
+            findViewById<TextView>(R.id.form_title).text = if (editing != null) "Edit your playlist" else "Type your playlist's details"
+        }
         // The highlight's path: Server, Username, Password, Next; the eye beside Password; Restore beside Next.
         password.nextFocusDownId = R.id.login
         eye.nextFocusDownId = R.id.login
@@ -217,7 +225,7 @@ class LoginActivity : AppCompatActivity() {
         setUpKeyboard()
         (if (editing == null) server else name).requestFocus()
         // The phone way shows straight away: nothing to press before scanning.
-        window.decorView.post { openPhone() }
+        if (!Device.isTouch(this)) window.decorView.post { openPhone() }
     }
 
     // ---- Package 5, item 1 (approved 2026-11-13): add or edit a playlist from the phone ----
@@ -525,6 +533,8 @@ class LoginActivity : AppCompatActivity() {
             typing(false, f)
             if (done) loginButton.requestFocus() else f.edit.requestFocus()
         })
+        // A tablet or phone types with its own keyboard (Glint's sits in the phone panel, which is not shown there).
+        if (Device.isTouch(this)) return
         for (f in list) {
             (f.edit as? KeyboardEditText)?.onKeyboard = null
             f.edit.showSoftInputOnFocus = false

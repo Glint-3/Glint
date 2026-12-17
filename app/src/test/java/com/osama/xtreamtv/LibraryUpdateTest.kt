@@ -393,4 +393,17 @@ class LibraryUpdateTest {
             "groups.89e5a5ec.tsv.gz", "playlist-keys2.gz", "manifest.json", "updates", "pages-cache", "names.97321e34.json.gz.part")
         assertEquals(names.take(3), LibraryUpdate.unreadFirstFiles(names))
     }
+    @Test fun theDailyUpdateWaitsWhileTheRemoteIsInUseButNotForEver() {
+        val hour = 3_600_000L
+        val now = 1_000 * hour
+        // A key a minute ago, updated yesterday: wait.
+        assertTrue(LibraryUpdate.remoteInUse(upNow = 600_000, lastKey = 540_000, wallNow = now, lastOk = now - 24 * hour))
+        // Quiet for five minutes: go.
+        assertFalse(LibraryUpdate.remoteInUse(600_000, 300_000, now, now - 24 * hour))
+        // No key since Glint started (the sleeping TV's job): go.
+        assertFalse(LibraryUpdate.remoteInUse(600_000, 0, now, now - 24 * hour))
+        // Three days behind: go even while browsing. Never updated: go.
+        assertFalse(LibraryUpdate.remoteInUse(600_000, 540_000, now, now - 73 * hour))
+        assertFalse(LibraryUpdate.remoteInUse(600_000, 540_000, now, 0))
+    }
 }

@@ -25,13 +25,20 @@ object SpaceGuard {
     /** Tests: a made-up free space in MB (null = the real one). */
     @Volatile internal var freeForTest: Long? = null
 
-    /** The next level from the last one and the free MB (the gap: LOW stays until [BACK_MB]). */
-    internal fun next(was: Level, freeMb: Long): Level = when {
-        freeMb < 0 -> was
-        freeMb < CRITICAL_MB -> Level.CRITICAL
-        freeMb < LOW_MB -> Level.LOW
-        was != Level.OK && freeMb < BACK_MB -> Level.LOW
-        else -> Level.OK
+    /**
+     * The next level from the last one and the free MB (the gap: LOW stays until [BACK_MB]). The room counted is what
+     * is free ABOVE [reserveMb], the part Android keeps for itself and below which it refuses every install (owner's
+     * TV, 17 Dec: 218 MB free with 210 MB kept by Android was still "ok" here, and the library went on growing).
+     */
+    internal fun next(was: Level, freeMb: Long, reserveMb: Long = 0): Level {
+        if (freeMb < 0) return was
+        val room = freeMb - reserveMb.coerceAtLeast(0)
+        return when {
+            room < CRITICAL_MB -> Level.CRITICAL
+            room < LOW_MB -> Level.LOW
+            was != Level.OK && room < BACK_MB -> Level.LOW
+            else -> Level.OK
+        }
     }
 
     fun level(): Level {
@@ -41,8 +48,9 @@ object SpaceGuard {
             val free = freeForTest ?: runCatching { StorageUse.freeBytes(Ratings.appContext) / MB }.getOrDefault(-1L)
             lastFreeMb = free
             val was = level
-            level = next(was, free)
-            if (level != was) Diag.log("storage", "low storage guard: ${was.name} -> ${level.name} ($free MB free)")
+            val reserve = if (freeForTest != null) 0L else runCatching { StorageUse.reserveBytes(Ratings.appContext) / MB }.getOrDefault(0L)
+            level = next(was, free, reserve)
+            if (level != was) Diag.log("storage", "low storage guard: ${was.name} -> ${level.name} ($free MB free, Android keeps $reserve MB)")
         }
         return level
     }
