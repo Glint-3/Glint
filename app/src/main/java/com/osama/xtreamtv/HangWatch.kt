@@ -97,7 +97,7 @@ object HangWatch {
      * "Class.method:line < …": the top two lines (what it was doing) and the first six of the app's
      * own code (who asked for it). Class names without their package.
      */
-    private fun place(stack: Array<StackTraceElement>): String {
+    internal fun place(stack: Array<StackTraceElement>): String {
         fun name(e: StackTraceElement) = "${e.className.substringAfterLast('.')}.${e.methodName}:${e.lineNumber}"
         val top = stack.take(2)
         val ours = stack.drop(2).filter { it.className.startsWith("com.osama.") }.take(6)

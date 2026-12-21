@@ -142,6 +142,17 @@ object FamilyReports {
         }
     }
 
+    /** From Diag at a start: the last run froze on [screen] and never answered again. Android's own word on it comes first. */
+    fun frozenLastTime(at: Long, screen: String, where: String) {
+        if (!::app.isInitialized) return
+        io.execute {
+            if (anrTold) return@execute
+            bump("freezes")
+            enqueue("freeze", problemBody("freeze", at, "freeze@$screen", "Glint was closed before it answered again", where, freezeMs = 5_000, screen = screen))
+        }
+    }
+    private var anrTold = false   // (io thread only)
+
     @Volatile private var markAt = 0L
     @Volatile private var markScreen = ""
     @Volatile private var markType: String? = null
@@ -343,6 +354,7 @@ object FamilyReports {
             android.app.ApplicationExitInfo.REASON_CRASH -> attachExit(exit)
             android.app.ApplicationExitInfo.REASON_ANR -> {
                 bump("freezes")
+                anrTold = true
                 enqueue("freeze", problemBody("freeze", info.timestamp, "anr@${lastScreen()}", "Android said Glint was not answering", "", exit = exit, screen = lastScreen()))
             }
             android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> {
@@ -497,7 +509,7 @@ object FamilyReports {
         if (!BuildConfig.GLINT_TEST || !::app.isInitialized) return
         io.execute {
             when (what) {
-                "daily" -> { sp.edit().putString("day", "2000-01-01").apply(); rollDay() }
+                "daily" -> { sp.edit().putString("day", "2000-01-01").remove("sent_day").apply(); rollDay() }   // (and the day's limit starts again)
                 "freeze" -> { bump("freezes"); enqueue("freeze", problemBody("freeze", System.currentTimeMillis(), "freeze@${Diag.screen}", "test", "", freezeMs = 5200, screen = Diag.screen)) }
                 else -> enqueue("marked", problemBody("marked", System.currentTimeMillis(), Diag.screen, "Other", "", screen = Diag.screen))
             }

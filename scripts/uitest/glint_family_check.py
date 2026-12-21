@@ -8,6 +8,7 @@ running); the family's own code and dashboard are never used, and the made-up co
 
   numbers      the daily line arrives with the version, the time to Home and the switches acting
   switches     two set on the dashboard act on the TV and are said so; taken off, they go off
+  freeze       one that never ended (Glint closed meanwhile) is told at the next start
   full report  asked for once, it arrives once, with the lines the Share report has, and no login or address
 Prints PASS / FAIL lines for scripts/test.py.
 """
@@ -62,7 +63,13 @@ try:
     dash()
 except (OSError, ValueError):
     server = subprocess.Popen([sys.executable, os.path.join(HERE, "mock_server.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(2)
+    for _ in range(40):
+        time.sleep(0.5)
+        try:
+            dash()
+            break
+        except (OSError, ValueError):
+            pass
 adb("reverse", "tcp:8090", "tcp:8090")
 dash("set=&ask=&forget=1")
 # The day's count of sends starts again (the test app's own file; a debuggable build only).
@@ -114,6 +121,19 @@ try:
     three = daily()
     result(bool(three) and three.get("sw") == [], "switches: taken off, they go off", str((three or {}).get("sw")))
     result(len(dash()["full"]) == 1, "full report: sent once, not again", str(len(dash()["full"])))
+    # A freeze nobody waited for: the screen stands still, Glint is closed, and the next start tells it.
+    # (In the background: "am broadcast" waits for the answer, and Glint must be closed while it still stands still.)
+    adb("shell", f"am broadcast -a {PKG}.PROBLEM -p {PKG} --es kind stuck >/dev/null 2>&1 &")
+    time.sleep(8)
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-n", PKG + "/com.osama.xtreamtv.PlaylistsActivity", "--ez", "glint_open_active", "true")
+    told = []
+    for _ in range(25):
+        time.sleep(2)
+        told = [s for s in dash()["seen"] if s.get("kind") == "freeze"]
+        if told:
+            break
+    result(len(told) == 1, "a freeze that never ended: told at the next start", f"{len(told)} told")
     result("FATAL" not in adb("logcat", "-d", "-s", "AndroidRuntime:E"), "no crash")
 finally:
     library("--es", "family_test", "off")

@@ -87,4 +87,12 @@ class FamilySwitchesTest {
         assertEquals(3000L, FamilyReports.middle(listOf(9000, 3000, 2000)))
         assertEquals(3000L, FamilyReports.middle(listOf(4000, 3000)))
     }
+
+    /** A freeze that never ended: the note is read back whole, and a broken one is dropped. */
+    @Test fun stuckNoteIsReadBack() {
+        assertEquals(Triple(1797869627016L, "Home", "A.b:1 < C.d:2"), stuckNote("1797869627016\tHome\tA.b:1 < C.d:2"))
+        assertNull(stuckNote("x\tHome\tA"))
+        assertNull(stuckNote("1797869627016\tHome"))
+        assertNull(stuckNote(""))
+    }
 }

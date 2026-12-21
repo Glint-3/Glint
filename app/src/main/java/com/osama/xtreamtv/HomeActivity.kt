@@ -1219,9 +1219,9 @@ class HomeActivity : AppCompatActivity() {
         val shadeFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.SHADE")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(shadeSwitch, shadeFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(shadeSwitch, shadeFilter)
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) runCatching { unregisterReceiver(shadeSwitch) } })
-        // adb shell am broadcast -a com.osama.xtreamtv.glinttest.PROBLEM --es kind marked|freeze|daily: a family problem report now.
+        // adb shell am broadcast -a com.osama.xtreamtv.glinttest.PROBLEM --es kind marked|freeze|daily: a family problem report now; stuck: the screen stands still for 20 s.
         val problemTest = object : android.content.BroadcastReceiver() {
-            override fun onReceive(c: android.content.Context, i: android.content.Intent) { FamilyReports.sendForTests(i.getStringExtra("kind") ?: "marked") }
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (i.getStringExtra("kind") == "stuck") Thread.sleep(20_000) else FamilyReports.sendForTests(i.getStringExtra("kind") ?: "marked") }
         }
         val problemFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.PROBLEM")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(problemTest, problemFilter, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(problemTest, problemFilter)
