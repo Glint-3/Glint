@@ -26,6 +26,10 @@ object WhatsNew {
     class Note(val build: Int, val symbol: Int, val title: String, val text: String)
 
     val NOTES = listOf(
+        // (The released app counts from 1001; the lines below 1000 are the test builds'.)
+        Note(1008, R.drawable.ic_g_speed, "New episodes, always there", "A series you have finished stays followed, and its card opens the version you watched last."),
+        Note(1008, R.drawable.ic_g_download, "Updates find you", "A new Glint is offered when you open the app. No need to look for it."),
+        Note(1008, R.drawable.ic_g_check, "Just open and watch", "The family library finishes in small steps, also while you watch."),
         Note(145, R.drawable.ic_g_speed, "Steadier on smaller TVs", "Big background work now waits its turn, so the remote always answers."),
         Note(142, R.drawable.ic_g_lock, "A PIN lock", "Lock Settings, playlist changes, one playlist or adult categories. Settings, Playlists and backup, Lock."),
         Note(142, R.drawable.ic_g_user, "New avatars", "Sixteen picture avatars for your playlists. Hold OK on a playlist, Change avatar."),
@@ -54,7 +58,7 @@ object WhatsNew {
         // above carry test-build numbers (review 10 Dec: every new TV would have opened on "What's new").
         // A line for a release carries that release's build number (1001 and up).
         if (seen == 0 && !BuildConfig.GLINT_TEST) return
-        val fresh = NOTES.filter { it.build > seen }.take(3)
+        val fresh = NOTES.filter { it.build in (seen + 1)..now }.take(3)
         if (fresh.isEmpty()) return
         Diag.log("start", "what's new shown (from build $seen to $now, ${fresh.size} lines)")
         show(a, fresh, all = false)

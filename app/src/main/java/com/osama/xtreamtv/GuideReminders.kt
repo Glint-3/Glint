@@ -47,6 +47,8 @@ object GuideReminders {
     /** From the app's start: a look every 20 seconds while the app runs. */
     fun init(context: Context) {
         app = context.applicationContext
+        // The saved reminders come into memory off the screen's thread, before the first look needs them.
+        Thread({ runCatching { all(context.applicationContext) } }, "reminders-read").apply { isDaemon = true; start() }
         main.removeCallbacks(tick)
         main.postDelayed(tick, 20_000)
     }

@@ -416,6 +416,7 @@ object RatingsFill {
     /** The player's state: [open] while its screen shows; the fill slows down or waits. */
     fun player(open: Boolean, isPlaying: Boolean, isBuffering: Boolean) {
         if (isPlaying && !playing) steadySince = SystemClock.uptimeMillis()
+        if (open != playerOpen) PlayRoom.forget()
         playerOpen = open
         playing = open && isPlaying
         buffering = open && isBuffering

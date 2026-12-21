@@ -326,6 +326,32 @@ class XtreamApp : Application(), ImageLoaderFactory {
                     }
                 }
             }, android.content.IntentFilter("com.osama.xtreamtv.debug.NEWCHECK"), if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Context.RECEIVER_EXPORTED else 0)
+            // Test builds: a series watched to its last episode (as the player leaves it), then a look for new episodes:
+            //   adb shell am broadcast -a com.osama.xtreamtv.debug.SERIESDONE [--es sid 600003] [--ez watch false]
+            // Without "sid" the playlist's first series; "watch false" only looks. Numbers only in the log (NewCheck).
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    val api = Session.api(context) ?: return
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        runCatching {
+                            val prefs = Prefs(context)
+                            val sid = intent.getStringExtra("sid") ?: Session.all(api, ContentType.SERIES).first().id
+                            val eps = api.seriesInfo(sid).seasons.values.flatten()
+                            if (intent.getBooleanExtra("watch", true)) {
+                                val last = eps.maxWith(compareBy({ it.season }, { it.number ?: 0 }))
+                                prefs.setWatchedAll(eps.map { "ep_${it.id}" }, true)
+                                prefs.saveProgress(WatchEntry("ep_${last.id}", ContentType.SERIES, last.id, last.ext, "Series $sid", last.label(), null,
+                                    seriesId = sid, updated = System.currentTimeMillis()))
+                                prefs.removeProgress("ep_${last.id}")
+                            }
+                            NewEpisodes.refresh(context, api, force = true)
+                            val f = NewEpisodes.cached(context).firstOrNull { it.seriesId == sid }
+                            android.util.Log.i("NewCheck", "series $sid: ${eps.size} episodes, in Continue watching ${prefs.continueWatching(ContentType.SERIES).any { it.seriesId == sid }}, " +
+                                "followed ${sid in prefs.followedSeriesIds()}, card ${f?.let { it.label + " (" + it.count + " new)" } ?: "none"}")
+                        }.onFailure { android.util.Log.i("NewCheck", "failed: $it") }
+                    }
+                }
+            }, android.content.IntentFilter("com.osama.xtreamtv.debug.SERIESDONE"), if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Context.RECEIVER_EXPORTED else 0)
             // Test builds: adb shell am broadcast -a com.osama.xtreamtv.debug.ARRANGE (opens Arrange Home rows).
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(context: android.content.Context, intent: android.content.Intent) {

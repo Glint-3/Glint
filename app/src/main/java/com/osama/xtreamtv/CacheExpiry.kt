@@ -48,14 +48,14 @@ object CacheExpiry {
             return db.rawQuery("SELECT ref FROM titles WHERE type = ? AND id = ? AND ref LIKE 'tmdb/%' LIMIT 1", arrayOf(type, id)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }
         db.rawQuery(
-            "SELECT k, v FROM store WHERE name LIKE 'playlist_%' AND (k LIKE 'favorites_%' OR k = 'continue' OR k = 'watched' OR k LIKE 'pos_w:%')", null,
+            "SELECT k, v FROM store WHERE name LIKE 'playlist_%' AND (k LIKE 'favorites_%' OR k = 'continue' OR k = 'continue_series' OR k = 'watched' OR k LIKE 'pos_w:%')", null,
         ).use { c ->
             while (c.moveToNext()) {
                 val k = c.getString(0); val v = c.getString(1) ?: ""
                 // Work keys ("w:tmdb/show/1399:s2:e6") in the key or the value.
                 REF.findAll(k).forEach { keep.add(it.value) }
                 REF.findAll(v).forEach { keep.add(it.value) }
-                if (k == "continue" || k.startsWith("favorites_")) runCatching {
+                if (k == "continue" || k == "continue_series" || k.startsWith("favorites_")) runCatching {
                     val a = JSONArray(v)
                     for (i in 0 until a.length()) {
                         val o = a.optJSONObject(i) ?: continue

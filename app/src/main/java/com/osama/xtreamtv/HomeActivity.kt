@@ -187,7 +187,7 @@ class HomeActivity : AppCompatActivity() {
             onLongClick = { _, item ->
                 confirmRemoveProgress(this, prefs, item) {
                     // The other copies of the same title go with it: one of them would come up as the card otherwise.
-                    continueBehind[item.id]?.forEach { prefs.removeProgress(it) }
+                    continueBehind[item.id]?.forEach { prefs.removeByHand(it) }
                     askedByUser(); loadLocalRows()
                 }
             },
@@ -302,7 +302,7 @@ class HomeActivity : AppCompatActivity() {
         loadRecentlyAdded()
         // Messages (an update, a crash report to share) wait until Home is on screen: never over
         // the start screen while the Glint word is being drawn (owner, 2026-11-17).
-        whenHomeShown { Updates.checkQuietly(this, lifecycleScope); window.decorView.postDelayed({ if (!isFinishing) WhatsNew.maybeShow(this) }, 1200) }
+        whenHomeShown { homeShownOnce = true; Updates.checkQuietly(this, lifecycleScope); window.decorView.postDelayed({ if (!isFinishing) WhatsNew.maybeShow(this) }, 1200) }
         // Make sure the TV home screen's "Play next" row has everything in Continue watching.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val playlist = prefs.activeId ?: "legacy"
@@ -404,11 +404,14 @@ class HomeActivity : AppCompatActivity() {
     /** A tab's page was opened from the top bar: back on Home the highlight goes to the first row. */
     private var backFromTab = false
 
+    private var homeShownOnce = false
+
     override fun onResume() {
         super.onResume()
         // Back on Home from a page it opened: Home comes up out of the dark it left in (PageFade).
         TitleOpen.mark("Home resumes")
         backPressedHere = false
+        if (homeShownOnce) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) Updates.checkQuietly(this, lifecycleScope) }, 1_500)   // (the first time: when Home is on screen)
         PageFade.arrive(this, R.id.tile_home)
         TitleOpen.rowsBack(findViewById(R.id.home_rows))
         if (::hero.isInitialized) hero.resume()
@@ -455,6 +458,7 @@ class HomeActivity : AppCompatActivity() {
         Session.listWatchers.add(listsChanged)
         api.refreshOldLists()
         if (listsSeen != Session.listsVersion) takeNewLists() else loadNewEpisodes()
+        NewEpisodes.lookIfMoved(this, api)
         // A look that finds a new episode while Home is open shows it at once, not at the next visit (17 Dec).
         NewEpisodes.onChanged = { runOnUiThread { if (!isFinishing && !isDestroyed) loadNewEpisodes() } }
         refreshStars()

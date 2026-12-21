@@ -41,6 +41,21 @@ series = [{"num": i, "name": LONG if i == 1 else f"Show {i}", "series_id": 900 +
           for i in range(6525 if BIG else 120)]
 
 
+# "/new/901" on this server gives series 901 one more episode from then on: a provider adding a new one.
+came = set()
+
+
+def with_new(sid, seasons):
+    if sid not in came:
+        return seasons
+    last = max(seasons, key=int)
+    row = dict(seasons[last][-1])
+    row["episode_num"] = int(row["episode_num"]) + 1
+    row["id"] = str(int(row["id"]) + 5000000)
+    row["title"] = f"Episode {row['episode_num']}"
+    return {**seasons, last: seasons[last] + [row]}
+
+
 def episodes(sid):
     if BIG:
         # Like the longest real series (daily shows): one season of 300 episodes, each with its own still.
@@ -52,6 +67,41 @@ def episodes(sid):
                       "container_extension": "mp4", "season": s,
                       "info": {"plot": "Something happens.", "duration": "00:42:00"}} for e in range(1, 13)]
             for s in range(1, 9)}
+
+
+# A made-up family library's catch-up (21 Dec): 128 small files, as the real one has, to check that a TV used in short
+# sessions, or only for watching, still gets all of it. No real title, nothing signed; the app's test builds only.
+steps = {}
+pack = {"n": 0}
+
+
+def make_steps():
+    import gzip, hashlib, random
+    if steps:
+        return
+    r = random.Random(7)
+    for n in range(128):
+        lines = []
+        for k in range(170):
+            i = r.randrange(280)
+            lines.append(json.dumps({"card": {"id": f"m{900000 + n * 1000 + k}", "n": [f"Movie {i}" if k % 5 == 0 else f"Unknown {n} {k}"], "y": 1950 + r.randrange(75),
+                                              "o": "%0600x" % r.getrandbits(2400)}}))
+        data = gzip.compress("\n".join(lines).encode(), mtime=0)
+        steps[n] = (data, hashlib.sha256(data).hexdigest())
+
+
+def long_film():
+    """The eight test segments again and again: a film of about 40 minutes."""
+    import re
+    text = open(os.path.join(HLS_DIR, "full.m3u8"), encoding="utf-8").read()
+    segs = re.findall(r"#EXTINF:([\d.]+),[^\n]*\n([^#\s]+)", text)
+    secs = sum(float(d) for d, _ in segs)
+    out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:12", "#EXT-X-PLAYLIST-TYPE:VOD"]
+    for _ in range(int(2400 / max(secs, 1)) + 1):
+        out.append("#EXT-X-DISCONTINUITY")
+        for d, name in segs:
+            out += [f"#EXTINF:{d},", f"{BASE}/hls/{name}"]
+    return "\n".join(out + ["#EXT-X-ENDLIST", ""])
 
 
 def poster(seed):
@@ -119,6 +169,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(poster(parts[1]), "image/png")
         if parts[0] == "hls":
             return self.send_hls(parts[1])
+        if parts[0] == "steps.json":
+            make_steps()
+            # Packed again under a new day at every ask, as the real one is every day: the old paths are gone.
+            pack["n"] += 1
+            return self.send_json([{"path": f"updates/delta/2027-01-{pack['n']:02d}/{k}.gz", "size": len(d), "sha": h} for k, (d, h) in steps.items()])
+        if parts[0] == "lib" and len(parts) > 3:
+            make_steps()
+            here = parts[-2] == f"2027-01-{pack['n']:02d}"
+            got = steps.get(int(parts[-1].split(".")[0])) if here else None
+            if got:
+                return self.send_body(got[0], "application/octet-stream")
+            self.send_response(404)
+            return self.end_headers()
+        if parts[0] in ("movie", "series") and len(parts) == 4 and os.environ.get("MOCK_LONG"):
+            return self.send_body(long_film().encode(), "application/vnd.apple.mpegurl")
+        if parts[0] == "new" and len(parts) == 2 and parts[1].isdigit():
+            came.add(int(parts[1]))
+            return self.send_json({"new": sorted(came)})
         if parts[0] in ("movie", "series") and len(parts) == 4 and os.environ.get("MOCK_TRACKS"):
             return self.send_hls("video.m3u8" if os.environ["MOCK_TRACKS"] == "plain" else "master.m3u8")
         if parts[0] in ("live", "movie", "series") and len(parts) == 4:
@@ -158,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
                                                   "container_extension": "mp4"}})
         if action == "get_series_info":
             return self.send_json({"info": {"plot": "A test series.", "genre": "Drama", "rating": "8"},
-                                   "episodes": episodes(int(q.get("series_id", "0")))})
+                                   "episodes": with_new(int(q.get("series_id", "0")), episodes(int(q.get("series_id", "0"))))})
         self.send_json({"epg_listings": []} if action == "get_short_epg" else [])
 
     def log_message(self, fmt, *args):

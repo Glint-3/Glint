@@ -85,6 +85,8 @@ class PlaylistsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Only a check's own start keeps What's new quiet (30 Nov, set first: the quick start below returns early; the mark stayed for the whole run, so a normal open after a check showed nothing).
+        if (BuildConfig.GLINT_TEST && intent.getBooleanExtra("glint_newer", false))
+            Updates.testLatest = Updates.Release(Updates.currentBuild + 1, "https://example.invalid/glint.apk", "3.1.9", 40L * 1024 * 1024, listOf("A made-up new version"))
         WhatsNew.underTest = BuildConfig.GLINT_TEST && intent.getBooleanExtra("glint_open_active", false)
         // Storage windows check (4 Dec): Home offers a made-up update from the computer's test server.
         if (BuildConfig.GLINT_TEST && intent.getBooleanExtra("glint_names_rebuild", false)) Thread { runCatching { Ratings.db.rebuildNamesForTests = true } }.start()

@@ -103,7 +103,9 @@ def start(kind):
     # takes every tap until it is answered (GitHub's fresh tablet, 16 Dec: Settings and Live TV "did not open").
     adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     adb("shell", "am", "force-stop", PKG)
-    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    # The checks' own start, as on the TV: a plain one shows "What's new" over Home once after a version change, and
+    # it takes every tap (GitHub, 17 Dec: Home, Settings and Live TV "did not open" on 3.1.2's first night).
+    adb("shell", "am", "start", "-n", PKG + "/com.osama.xtreamtv.PlaylistsActivity", "--ez", "glint_open_active", "true")
     for _ in range(40):
         wait(2)
         if page() == "HomeActivity" and find(nodes(), rid="tile_live"):

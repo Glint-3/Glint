@@ -135,26 +135,79 @@ object NewEpisodes {
         }.getOrDefault(emptyList())
     }
 
+    /** The series to look at, in the order that decides which version of one series counts: watched last first, then My list.
+     *  A look asks for [MAX_SERIES] at most: long watched ones give their places to My list's, down to half of them. Plain; unit tested. */
+    internal fun followed(watched: List<Prefs.WatchedSeries>, myList: List<Prefs.WatchedSeries>): LinkedHashMap<String, Pair<String, String?>> {
+        val out = LinkedHashMap<String, Pair<String, String?>>()
+        val seen = watched.sortedByDescending { it.at }.distinctBy { it.seriesId }
+        val listed = myList.count { m -> seen.none { it.seriesId == m.seriesId } }
+        for (s in seen.take(maxOf(MAX_SERIES / 2, MAX_SERIES - listed)) + myList) out.putIfAbsent(s.seriesId, s.title to s.image)
+        return out
+    }
+
+    /** Back on Home after watching: another series or version than at the last look is looked at now, in its turn. */
+    fun lookIfMoved(context: Context, api: XtreamApi) {
+        val app = context.applicationContext
+        val prefs = Prefs(app)
+        val pl = prefs.activeId ?: return
+        val newest = prefs.watchedSeries().firstOrNull()?.seriesId ?: return
+        if (store(app).getLong("at_$pl", 0) == 0L || newest == store(app).getString("newest_$pl", "")) return
+        Jobs.launch("new episodes look", Jobs.Priority.REST, kotlinx.coroutines.Dispatchers.IO, Jobs.Service.PROVIDER) {
+            kotlinx.coroutines.delay(5_000)
+            runCatching { refresh(app, api) }
+        }
+    }
+
+    /**
+     * Once per playlist: series finished before Glint kept them ([Prefs.watchedSeries], 21 Dec) come back. They are
+     * known from the earlier looks ("known2_<playlist>_<series>") and from the watched marks of their episodes.
+     */
+    private suspend fun recall(prefs: Prefs, api: XtreamApi, st: android.content.SharedPreferences, pl: String) {
+        if (st.getBoolean("recalled_$pl", false)) return
+        val refs = Taste.refs(pl)?.refOf ?: return
+        val shows = prefs.watchedKeys().mapNotNull { showOf(it) }.toSet()
+        val head = "known2_${pl}_"
+        val looked = st.all.keys.filter { it.startsWith(head) }.map { it.removePrefix(head) }
+        val all = runCatching { Session.all(api, ContentType.SERIES) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val byId = all.associateBy { it.id }
+        val have = (prefs.watchedSeries().map { it.seriesId } + prefs.continueWatching(ContentType.SERIES).mapNotNull { it.seriesId } + prefs.favorites(ContentType.SERIES).map { it.id })
+            .mapNotNull { refs["${ContentType.SERIES.name}:$it"] }.toHashSet()
+        var back = 0
+        for (sid in looked) {
+            val ref = refs["${ContentType.SERIES.name}:$sid"] ?: continue
+            val item = byId[sid] ?: continue
+            if (ref !in shows || !have.add(ref)) continue
+            prefs.noteWatchedSeries(Prefs.WatchedSeries(sid, item.name, item.image, 1L))
+            back++
+        }
+        st.edit().putBoolean("recalled_$pl", true).apply()
+        Diag.log("lists", "new episodes: $back finished series followed again")
+    }
+
+    /** The show of a watched episode's work key: "w:tmdb/show/1399:s2:e6" -> "tmdb/show/1399". Plain; unit tested. */
+    internal fun showOf(key: String): String? = Regex("^w:(.+):s\\d+:e\\d+$").find(key)?.groupValues?.get(1)
+
     /** Looks again when the last look is old enough. Off the screen's thread. */
     suspend fun refresh(context: Context, api: XtreamApi, force: Boolean = false) {
         val prefs = Prefs(context)
         val pl = prefs.activeId ?: return
         val st = store(context)
         val now = System.currentTimeMillis()
-        if (!force && now - st.getLong("at_$pl", 0) < EVERY_MS) return
-        // The user's series: My list, and what is being watched (newest first).
-        val mine = LinkedHashMap<String, Pair<String, String?>>()
-        for (e in prefs.continueWatching(ContentType.SERIES).sortedByDescending { it.updated }) {
-            val sid = e.seriesId ?: continue
-            mine.putIfAbsent(sid, e.title to e.image)
-        }
-        for (s in prefs.favorites(ContentType.SERIES)) mine.putIfAbsent(s.id, s.name to s.image)
+        recall(prefs, api, st, pl)
+        val watchedList = prefs.watchedSeries()
+        // Another version watched since the last look: the row must change to it now, not two hours later (21 Dec).
+        val newest = watchedList.firstOrNull()?.seriesId.orEmpty()
+        if (!force && now - st.getLong("at_$pl", 0) < EVERY_MS && newest == st.getString("newest_$pl", "")) return
+        // The user's series: what is watched (the version watched last first, also when all of it is seen), then My list.
+        val watchedHere = watchedList +
+            prefs.continueWatching(ContentType.SERIES).mapNotNull { e -> e.seriesId?.let { Prefs.WatchedSeries(it, e.title, e.image, e.updated) } }
+        val mine = followed(watchedHere, prefs.favorites(ContentType.SERIES).map { Prefs.WatchedSeries(it.id, it.name, it.image, 0L) })
         val found = ArrayList<Fresh>()
         // One card per series: two entries of one work (an English and a French copy) are one series
         // (owner, 4 Dec: Game of Thrones and Chernobyl each twice on Home).
         val refs = Taste.refs(pl)
         val works = HashSet<String>()
-        val watching = prefs.continueWatching(ContentType.SERIES).mapNotNull { it.seriesId }.toSet()
+        val watching = watchedHere.map { it.seriesId }.toSet()
         // The last look's cards, kept for a series the provider does not answer for this time (17 Dec: a look
         // while the provider was busy took the card away and waited two hours to look again).
         val last = HashMap<String, JSONObject>()
@@ -210,7 +263,8 @@ object NewEpisodes {
         for (o in carried) a.put(o)
         val text = a.toString()
         val changed = text != st.getString("list_$pl", null)
-        st.edit().putString("list_$pl", text).putLong("at_$pl", stampFor(now, looked, unanswered, st.getLong("at_$pl", 0))).apply()
+        st.edit().putString("list_$pl", text).putLong("at_$pl", stampFor(now, looked, unanswered, st.getLong("at_$pl", 0)))
+            .putString("newest_$pl", newest).apply()
         android.util.Log.i("GlintSpeed", "new episodes: ${found.size} of ${mine.size} series")
         Diag.log("lists", lookLine(looked, unanswered, ended, overLimit, found.size))
         if (changed) runCatching { onChanged?.invoke() }
