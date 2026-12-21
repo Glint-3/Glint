@@ -739,6 +739,7 @@ class XtreamApp : Application(), ImageLoaderFactory {
         // Little room above what Android keeps for itself (owner's TV, 17 Dec: 218 MB free, 210 kept): half the least.
         val reserve = runCatching { StorageUse.reserveBytes(this) }.getOrDefault(0L)
         if (TempFiles.tight(free / mb, reserve / mb)) return 30 * mb
+        if (FamilySwitches.on(FamilySwitches.LIGHT)) return 60 * mb   // asked for on the family dashboard
         return (free / 10).coerceIn(60 * mb, 250 * mb)
     }
 }

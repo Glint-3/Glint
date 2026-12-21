@@ -69,7 +69,11 @@ object LibraryUpdate {
             }
         }
         // A TV still taking its library in starts sooner: it may be used in short sessions only.
-        main.postDelayed(tick, if (settingUp(app)) SETTING_UP_MS + 2_000L else FIRST_MINUTE_MS + 5_000L)
+        // (Looked up on its own thread: the settings are read from storage, and this runs while the app starts.)
+        Thread({
+            val first = if (runCatching { settingUp(app) }.getOrDefault(false)) SETTING_UP_MS + 2_000L else FIRST_MINUTE_MS + 5_000L
+            main.postDelayed(tick, first)
+        }, "library-first-look").apply { isDaemon = true; start() }
         runCatching { scheduleJob(app) }.onFailure { Diag.log("library", "daily job not scheduled: ${it.javaClass.simpleName}") }
     }
 
@@ -822,7 +826,7 @@ object LibraryUpdate {
 
     /** The report's body: exactly these fields, nothing else (main's rules). Plain; unit tested. */
     internal fun reportBody(id: String, nick: String, fm: Int, ft: Int, sm: Int, st: Int, lv: Int, behind: Int, app: String, android: Int, pl: String? = null, pn: Int = 0,
-                   joined: Long = 0L, was: String? = null, setup: Setup? = null): String =
+                   joined: Long = 0L, was: String? = null, setup: Setup? = null, sw: org.json.JSONArray? = null): String =
         JSONObject().put("id", id).put("nick", nick).put("fm", fm).put("ft", ft).put("sm", sm).put("st", st)
             .put("lv", lv).put("behind", behind).put("app", app).put("android", android)
             .apply { if (pl != null) { put("pl", pl); put("pn", pn) } }
@@ -830,7 +834,9 @@ object LibraryUpdate {
             .apply { if (setup != null) { put("setup", setup.stage); if (setup.all > 0) { put("sd", setup.done); put("so", setup.all) } } }
             // when the code was given on this TV (a TV removed on the dashboard and given the code again comes back), and
             // once, the TV's earlier random code (its card is carried over instead of a second one)
-            .apply { if (joined > 0) put("joined", joined); if (was != null && was != id) put("was", was) }.toString()
+            .apply { if (joined > 0) put("joined", joined); if (was != null && was != id) put("was", was) }
+            // the dashboard's switches that act on this TV now; asking for its answer (FamilySwitches)
+            .apply { if (sw != null) put("sw", sw) }.toString()
 
     /**
      * This TV's report code (owner, 28 Nov: one TV must stay one card, also after the app is installed again): made
@@ -889,11 +895,11 @@ object LibraryUpdate {
         val pn = (Prefs(app).playlists().indexOfFirst { it.id == pl } + 1).coerceIn(0, 99)   // 0 = not found (main's review)
         val setup = setup(app)
         val body = reportBody(id, nick(app), fm, ft, sm, st, version, behind, appVersion(BuildConfig.VERSION_NAME), androidMajor, playlistCode(app, pl), pn,
-            LibraryCode.givenAt(app), was, setup)
+            LibraryCode.givenAt(app), was, setup, FamilySwitches.names())
         reportTriedAt = SystemClock.elapsedRealtime()
-        val status = LibraryFetch.postReport(server, code, body)
+        val status = LibraryFetch.postReport(server, code, body) { FamilySwitches.answered(it) }
         sp.edit().putInt("report_behind", behind).apply {
-            if (setup != null) { if (status != 0) putLong("setup_told_at", System.currentTimeMillis()) }
+            if (setup != null) { if (status in 200..499) putLong("setup_told_at", System.currentTimeMillis()) }
             else if (reportTaken(status)) putLong("report_ok_at", System.currentTimeMillis())
         }.apply()
         // For the TV's own report: a refusal was never seen anywhere (21 Dec).

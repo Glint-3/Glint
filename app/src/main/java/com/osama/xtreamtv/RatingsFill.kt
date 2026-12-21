@@ -467,6 +467,8 @@ object RatingsFill {
     private fun tick() {
         val background = foreground == 0
         if (background && !idleRun) return
+        // Paused for this TV on the family dashboard (21 Dec): cards on screen still get theirs, the daily update runs.
+        if (FamilySwitches.on(FamilySwitches.PAUSE)) { state = State.OFF; endIdleRun("paused on the family dashboard"); return }
         // With a family library and no keys (or a refused key) it still runs: the library's matches, the
         // running-time pick and the provider's own answers; MDBList and TMDB are left out (library by code, 26 Nov).
         if (!Ratings.fillWhole || !(Ratings.isOn || Ratings.libraryOn)) { state = State.OFF; endIdleRun("the fill is switched off"); return }
@@ -1073,6 +1075,7 @@ object RatingsFill {
     private fun providerTick() {
         val background = foreground == 0
         if (background && !idleRun) return
+        if (FamilySwitches.on(FamilySwitches.PAUSE)) return
         if (!Ratings.fillOn || !Ratings.askProvider) return
         if (background && !Ratings.fillWhenIdle) return
         if (libraryApplying) return

@@ -112,6 +112,7 @@ object Diag {
             previous?.uncaughtException(thread, error)
         }
         io.execute { prune() }
+        FamilySwitches.init(application)
         FamilyReports.init(application)
         // The last session was in front of you and didn't end normally (no crash recorded): Android
         // closed it, usually for memory (2026-11-07: only guessed from a freeze followed by silence).
@@ -386,6 +387,9 @@ object Diag {
         io.execute { runCatching { File(app.filesDir, "debug_report.txt").writeText(report("Test report", sp.getLong("diag_shared_upto", 0L)).first) } }
     }
 
+    /** The Share report's own text, for the family dashboard ([FullReport]): nothing is marked as shared or cleared by it. */
+    internal fun fullReport(): String = synchronized(this) { report("Full report · ${stamp.format(Date())}", sp.getLong("diag_shared_upto", 0L)).first }
+
     private fun report(name: String, since: Long): Pair<String, Long> {
         prune()
         val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
@@ -423,6 +427,8 @@ object Diag {
      * The report's summary (2026-11-07): what went wrong and how fast things were, in one block, with
      * stable names ("  crashes: 0") so the computer can compare it with the previous report.
      */
+    private val HANG_S = Regex("blocked (?:over )?([0-9.]+) s")
+
     private fun summary(lines: List<String>, scope: String): String {
         val entries = lines.mapNotNull { l -> l.split('\t', limit = 4).takeIf { it.size == 4 }?.let { it[2] to it[3] } }
         fun count(kind: String, test: (String) -> Boolean = { true }) = entries.count { it.first == kind && test(it.second) }
@@ -452,7 +458,8 @@ object Diag {
         line("ended unexpectedly", count("ended"))
         line("freezes", count("freeze"))
         // The screen's thread blocked for over a second (HangWatch, fd19): how often, and the screen it happened on most.
-        line("screen thread blocked over 1 s", count("hang"))
+        line("screen thread blocked over 1 s", count("hang") { t -> (HANG_S.find(t)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f) >= 1f })
+        line("screen thread blocked 0.7 to 1 s", count("hang") { t -> (HANG_S.find(t)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f) < 1f })
         entries.filter { it.first == "hang" }.mapNotNull { Regex(" on ([A-Za-z]+) · at ").find(it.second)?.groupValues?.get(1) }
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { line("blocked most on", "${it.key} (${it.value}x)") }
         line("highlight moved by itself", ui("moved by itself"))

@@ -82,6 +82,8 @@ CHECKS = {
                     ["glint_reads_check.py"], "Smooth screen"),
     "short":       ("Open and watch: a TV used only in short sessions (open, play within about 10 seconds, watch, off) takes its whole library in, step by step, and the film never stops for it (Glint test app, made-up playlist and library)",
                     ["glint_short_sessions_check.py"], "Smooth screen"),
+    "family":      ("The family dashboard: a TV's daily numbers arrive, its switches act and go off again, and the full report it is asked for is the Share report, with no login in it (Glint test app, made-up dashboard)",
+                    ["glint_family_check.py"], "Device health"),
     "perf":        ("Glint speed and smoothness: cold start, Movies and Series first rows, page switch, 20 rows down and along a row frame by frame, memory (Glint test app; GitHub uses the big playlist)",
                     ["glint_perf_check.py"], "3.0 motion"),
     "speed":       ("Glint Home: shown whole after a cold start, and the hero's change of title, against the targets (Glint test app)",
@@ -120,13 +122,15 @@ LEVELS = {
     "reads":  ["reads"],
     # Open and watch (21 Dec): Glint's own work never needs the app left open and idle.
     "short":  ["short"],
+    # Step 2 (21 Dec): what the family dashboard gets from a TV and may ask of it.
+    "family": ["family"],
     # Foundations: the name rules, as a unit test on this computer (no device).
     "golden": ["golden", "golden-categories", "golden-channels", "moving"],
     # Foundations fd14: what is wrong in the library, counted by the app on the connected device.
     "data":   ["data"],
 }
 MINUTES = {"quick": "3-4", "push": "about 16", "player": "about 8", "look": "about 15", "home": "about 6", "movies": "about 5", "title": "about 5", "glint-player": "about 5",
-           "pages": "about 26", "more": "about 6", "perf": "about 8", "golden": "about 1", "data": "about 2", "tablet": "about 5", "reads": "about 4", "short": "about 8"}
+           "pages": "about 26", "more": "about 6", "perf": "about 8", "golden": "about 1", "data": "about 2", "tablet": "about 5", "reads": "about 4", "short": "about 8", "family": "about 4"}
 
 
 def version():
@@ -285,7 +289,7 @@ def main():
         print("NOTE: this level was written for the 2.x screens and is retired on the glint branch (TESTS.md). "
               "For Glint use: python scripts/test.py home")
     # "home" checks the Glint test app as it is on the device: nothing is built or installed.
-    if level not in ("home", "movies", "title", "glint-player", "pages", "perf", "golden", "data", "reads", "short"):
+    if level not in ("home", "movies", "title", "glint-player", "pages", "perf", "golden", "data", "reads", "short", "family"):
         build()
     results = {}
     for name in LEVELS[level]:

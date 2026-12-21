@@ -211,6 +211,11 @@ object LibraryJob {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: android.content.Intent) {
                 i.getStringExtra("server")?.let { LibraryCode.setServerForTests(app, it.ifBlank { null }) }
+                // --es family_test on|off: a made-up family code for the made-up dashboard (glint_family_check.py). Never over a real code.
+                when (i.getStringExtra("family_test")) {
+                    "on" -> if (LibraryCode.saved(app) == null && LibraryCode.server(app).startsWith("http://127.0.0.1")) LibraryCode.save(app, "TESTTEST")
+                    "off" -> if (LibraryCode.saved(app) == "TESTTEST") LibraryCode.forget(app, tell = false)
+                }
                 if (i.getBooleanExtra("forget", false)) {
                     LibraryCode.forget(app)
                     app.getSharedPreferences("library", Context.MODE_PRIVATE).edit().remove("asked").remove("version").remove("folder").remove("pending").remove("undo_kept").apply()

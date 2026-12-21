@@ -1505,7 +1505,7 @@ class SettingsActivity : AppCompatActivity() {
         if (FamilyReports.available(this@SettingsActivity)) add(Toggle("family_problems", "Send problems to the family dashboard",
             if (Diag.includeTitles) "Crashes, freezes and how Glint runs on this TV. Titles are included." else "Crashes, freezes and how Glint runs on this TV. Never logins or what you watch.",
             { FamilyReports.on }, { FamilyReports.on = it }, true,
-            Help("A crash, a freeze or a problem you mark goes to the family dashboard at once; a short daily line says how Glint ran. Never logins, addresses, playlist names or what you watch.")))
+            Help("A crash, a freeze or a problem you mark goes to the family dashboard at once; a short daily line says how Glint ran, and the dashboard can ask for this report. From there Glint can also be made lighter on a weak TV. Never logins, addresses or playlist names; titles only when they are included above.")))
         add(Choice("diag_keep", "Keep the report for", null, Diag.KEEP_DAYS.map { "$it days" }, { Diag.KEEP_DAYS.indexOf(Diag.keepDays).coerceAtLeast(0) }, { Diag.keepDays = Diag.KEEP_DAYS[it] }, null,
             Help("Older entries go after this many days.")))
         val d = diagNow()

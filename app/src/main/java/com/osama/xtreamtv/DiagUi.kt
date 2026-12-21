@@ -274,7 +274,8 @@ object DiagUi {
                 c.dialog.dismiss()
                 sharing(activity, clear = false)
             }
-            c.choice(choices, "Share, then clear", "What was sent is deleted from the TV. Recording goes on.") {
+            c.choice(choices, "Share, then clear", if (FamilyReports.available(activity) && FamilyReports.on) "What was sent is deleted from the TV, and this TV's reports from the family dashboard. Its daily numbers stay there. Recording goes on."
+                else "What was sent is deleted from the TV. Recording goes on.") {
                 c.dialog.dismiss()
                 sharing(activity, clear = true)
             }

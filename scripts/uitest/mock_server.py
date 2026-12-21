@@ -90,6 +90,12 @@ def make_steps():
         steps[n] = (data, hashlib.sha256(data).hexdigest())
 
 
+# A made-up family dashboard (21 Dec): takes a TV's reports and answers with the switches and the request set on it
+# ("/dash?set=light_mode,pause_background&ask=a1"); "/dash" alone says what came. The words are those agreed with the
+# family library (keeper/FORMAT.md). Test builds only.
+dash = {"set": [], "ask": None, "seen": [], "full": []}
+
+
 def long_film():
     """The eight test segments again and again: a film of about 40 minutes."""
     import re
@@ -159,6 +165,25 @@ class Handler(BaseHTTPRequestHandler):
         with open(os.path.join(HLS_DIR, os.path.basename(name)), "rb") as f:
             return self.send_body(f.read(), "video/mp2t")
 
+    def do_POST(self):
+        u = urlparse(self.path)
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        if u.query == "full=1":
+            import gzip
+            ask = self.headers.get("X-Glint-Ask", "")
+            detailed = any(s["name"] == "detailed_reports" for s in dash["set"])
+            if not (ask == dash["ask"] or ask == "update" or (ask == "daily" and detailed)):
+                self.send_response(409); self.send_header("Content-Length", "0"); return self.end_headers()
+            dash["full"].append({"ask": ask, "app": self.headers.get("X-Glint-App"), "packed": len(body), "text": gzip.decompress(body).decode()})
+            if ask == dash["ask"]:
+                dash["ask"] = None
+            return self.send_body(b"ok", "text/plain")
+        o = json.loads(body or b"{}")
+        dash["seen"].append({k: o.get(k) for k in ("kind", "day", "counts", "health", "sw", "setup", "sd", "so") if k in o} | {"app": o.get("app") or (o.get("tv") or {}).get("app")})
+        if "sw" not in o:
+            return self.send_body(b"ok", "text/plain")
+        self.send_json({"ok": True, "set": dash["set"], "ask": dash["ask"]})
+
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -169,6 +194,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(poster(parts[1]), "image/png")
         if parts[0] == "hls":
             return self.send_hls(parts[1])
+        if parts[0] == "dash":
+            q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
+            if "set" in q:
+                dash["set"] = [{"name": n} for n in q["set"].split(",") if n]
+            if "ask" in q:
+                dash["ask"] = q["ask"] or None
+            if "forget" in q:
+                dash["seen"], dash["full"] = [], []
+            return self.send_json({"set": dash["set"], "ask": dash["ask"], "seen": dash["seen"],
+                                   "full": [{k: v for k, v in f.items() if k != "text"} for f in dash["full"]]})
+        if parts[0] == "dash-full":
+            return self.send_body((dash["full"][-1]["text"] if dash["full"] else "").encode(), "text/plain; charset=utf-8")
         if parts[0] == "steps.json":
             make_steps()
             # Packed again under a new day at every ask, as the real one is every day: the old paths are gone.
