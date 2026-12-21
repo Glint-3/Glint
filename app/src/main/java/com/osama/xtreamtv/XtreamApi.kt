@@ -468,17 +468,28 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
         if (action !in CACHED_ACTIONS) return null
         val dir = listCacheDir() ?: return null
         val file = File(dir, md5(params.joinToString("&") { p -> p.first + "=" + p.second }) + ".json")
+        dropRefusal(file)
         val url = StringBuilder(base).append("/player_api.php?username=").append(user).append("&password=").append(pass)
         for ((k, v) in params) url.append('&').append(k).append('=').append(Uri.encode(v))
         if (file.exists() && System.currentTimeMillis() - file.lastModified() < LIST_CACHE_MS) return file
         if (file.exists()) { refreshInBackground(url.toString(), file, action ?: ""); return file }
         return try {
             val body = httpGet(url.toString()) { bytes, share -> listProgress?.invoke(action ?: "", "download", bytes, share) }
+            if (ListCheck.refused(body.take(ListCheck.HEAD))) throw IOException("The provider refused the list")
             writeWhole(file, body)
             metaFile(file).delete()
             file
         } catch (e: IOException) {
             if (file.exists()) file else throw e
+        }
+    }
+
+    /** A refusal saved as a list by an earlier Glint (up to 3.1.2) goes, so the real list is asked for now, not hours later. */
+    private fun dropRefusal(file: File) {
+        if (!file.exists() || file.length() > ListCheck.HEAD) return
+        if (runCatching { ListCheck.refused(file.readText()) }.getOrDefault(false)) {
+            file.delete(); metaFile(file).delete()
+            Diag.log("lists", "a saved refusal removed, the list is asked for again")
         }
     }
 
@@ -809,6 +820,7 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
         } else {
             null
         }
+        cacheFile?.let { dropRefusal(it) }
         val fresh = cacheFile != null && cacheFile.exists() && System.currentTimeMillis() - cacheFile.lastModified() < LIST_CACHE_MS
         val text = if (fresh) {
             cacheFile!!.readText()
@@ -818,7 +830,9 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
             cacheFile.readText()
         } else {
             try {
-                httpGet(url.toString()).also { body -> cacheFile?.let { f -> runCatching { writeWhole(f, body); metaFile(f).delete() } } }
+                httpGet(url.toString()).also { body -> cacheFile?.let { f ->
+                    if (ListCheck.refused(body.take(ListCheck.HEAD))) throw IOException("The provider refused the list")
+                    runCatching { writeWhole(f, body); metaFile(f).delete() } } }
             } catch (e: IOException) {
                 // Offline or server hiccup: an old list is better than none.
                 if (cacheFile != null && cacheFile.exists()) cacheFile.readText() else throw e
@@ -950,6 +964,10 @@ class XtreamApi(val account: Account, private val cacheDir: File? = null) {
                         }
                     }
                     sha1 = ListCheck.hex(md.digest())
+                    // Only a list may take a saved list's place: a refused login or an error page never does (21 Dec).
+                    val head = ByteArray(ListCheck.HEAD)
+                    val got = java.io.FileInputStream(tmp).use { it.read(head) }.coerceAtLeast(0)
+                    if (ListCheck.notAList(String(head, 0, got, Charsets.UTF_8))) throw IOException("Not a list")
                 }
                 val answer = ListCheck.decide(code, saved?.sha1, sha1, hasContent)
                 val etag = response.header("ETag")

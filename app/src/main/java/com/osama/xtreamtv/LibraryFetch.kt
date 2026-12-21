@@ -351,9 +351,9 @@ object LibraryFetch {
      * status (200 ok, 429 already today, 400 refused, 410 this TV was removed on the dashboard), 0 when the library
      * could not be reached. Nothing is retried.
      */
-    fun postReport(server: String, code: String, json: String): Int = try {
+    fun postReport(server: String, code: String, json: String, answer: ((String) -> Unit)? = null): Int = try {
         val body = json.toRequestBody("application/json".toMediaType())
-        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/report")).post(body).build()).execute().use { it.code }
+        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/report")).post(body).build()).execute().use { heard(it, answer) }
     } catch (e: IOException) { 0 }
 
     /**
@@ -372,9 +372,22 @@ object LibraryFetch {
      * A problem report (FamilyReports, format v1). The answer's status (200 kept, 400 not this format, 413 too big,
      * 429 the day's 5 are used, 410 removed on the dashboard, 403 family full), 0 when the library could not be reached.
      */
-    fun postProblem(server: String, code: String, json: String): Int = try {
+    fun postProblem(server: String, code: String, json: String, answer: ((String) -> Unit)? = null): Int = try {
         val body = json.toRequestBody("application/json".toMediaType())
-        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/problem")).post(body).build()).execute().use { it.code }
+        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/problem")).post(body).build()).execute().use { heard(it, answer) }
+    } catch (e: IOException) { 0 }
+
+    /** The answer's status; its text (the dashboard's switches, small) is handed on with 200 and 429 only. */
+    private fun heard(r: okhttp3.Response, answer: ((String) -> Unit)?): Int {
+        if (answer != null && (r.code == 200 || r.code == 429)) runCatching { String(capped(r.body, 16 * 1024), Charsets.UTF_8) }.getOrNull()?.let { text -> runCatching { answer(text) } }
+        return r.code
+    }
+
+    /** The full report, packed ([FullReport]): 200 kept, 409 not asked for, 413 too big, 410 removed on the dashboard, 0 not reached. */
+    fun postFullReport(server: String, code: String, gzip: ByteArray, tv: String, ask: String, app: String): Int = try {
+        val body = gzip.toRequestBody("application/gzip".toMediaType())
+        http.newCall(Request.Builder().url(url(server, LibraryCode.folderOf(code), "updates/problem?full=1")).post(body)
+            .header("X-Glint-Tv", tv).header("X-Glint-Ask", ask).header("X-Glint-App", app).build()).execute().use { it.code }
     } catch (e: IOException) { 0 }
 
     /**

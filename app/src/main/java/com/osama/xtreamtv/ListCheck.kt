@@ -51,6 +51,28 @@ object ListCheck {
         else -> Answer.CHANGED
     }
 
+    /**
+     * Is this answer something that is not a list at all? (21 Dec: a provider's "login refused", an error page or the
+     * account's facts replaced the saved playlist, and Glint was empty until the next check.) [head]: how the answer
+     * begins. For a list that is already saved: anything of this kind keeps the saved one.
+     */
+    fun notAList(head: String): Boolean {
+        val t = head.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        return t.isNotEmpty() && t[0] != '[' && (t[0] != '{' || t.contains("\"user_info\""))
+    }
+
+    /**
+     * An answer that must never be saved or shown as an empty playlist: a refused login, or a web page. (The account's
+     * facts with the login accepted are some panels' answer to a kind they do not have, such as series: that is empty.)
+     */
+    fun refused(head: String): Boolean {
+        val t = head.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        return t.startsWith("<") || (t.startsWith("{") && t.contains("\"user_info\"") && REFUSED.containsMatchIn(t))
+    }
+    private val REFUSED = Regex("\"auth\"\\s*:\\s*\"?(0|false)\\b")
+    /** How much of an answer [notAList] and [refused] look at. */
+    const val HEAD = 2048
+
     /** A byte that is not blank (a list made only of spaces and line ends is an empty answer). */
     fun isContent(b: Int): Boolean = b != ' '.code && b != '\n'.code && b != '\r'.code && b != '\t'.code
 

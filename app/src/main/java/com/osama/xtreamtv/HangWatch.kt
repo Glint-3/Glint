@@ -25,7 +25,10 @@ import android.os.SystemClock
  */
 object HangWatch {
 
-    private const val LIMIT_MS = 1_000L
+    /** From here a stop is noted (21 Dec: the plan's goal is none over 0.7 s, and only stops of a second were seen). */
+    private const val LIMIT_MS = 700L
+    /** From here it counts in the day's "stalls", as it always has: the versions stay comparable. */
+    private const val COUNT_MS = 1_000L
     private const val EVERY_MS = 60_000L
     private const val START_MS = 20_000L
     /** Long enough: a longer block is reported with this as its length ("over 30 s"). */
@@ -38,6 +41,7 @@ object HangWatch {
     @Volatile private var started = false
 
     private var lastLogAt = 0L
+    private var lastMs = 0L
     private var skipped = 0
 
     fun start() {
@@ -73,13 +77,15 @@ object HangWatch {
             val screen = Diag.screen
             while (answered != asked && SystemClock.uptimeMillis() - stuckSince < LONGEST_MS) Thread.sleep(50)
             val ms = SystemClock.uptimeMillis() - stuckSince
-            FamilyReports.count("stalls")
+            FamilyReports.stopped(ms, counts = ms >= COUNT_MS)
             val now = SystemClock.uptimeMillis()
-            if (lastLogAt != 0L && now - lastLogAt < EVERY_MS) {
+            // One line a minute, but a much longer stop is never hidden behind a short one.
+            if (lastLogAt != 0L && now - lastLogAt < EVERY_MS && ms < lastMs * 2) {
                 skipped++
                 continue
             }
             lastLogAt = now
+            lastMs = ms
             val length = if (ms >= LONGEST_MS) "over ${LONGEST_MS / 1000} s" else "${ms / 100 / 10.0} s"
             val more = if (skipped > 0) " · $skipped more in the last minute" else ""
             skipped = 0
@@ -91,7 +97,7 @@ object HangWatch {
      * "Class.method:line < …": the top two lines (what it was doing) and the first six of the app's
      * own code (who asked for it). Class names without their package.
      */
-    private fun place(stack: Array<StackTraceElement>): String {
+    internal fun place(stack: Array<StackTraceElement>): String {
         fun name(e: StackTraceElement) = "${e.className.substringAfterLast('.')}.${e.methodName}:${e.lineNumber}"
         val top = stack.take(2)
         val ours = stack.drop(2).filter { it.className.startsWith("com.osama.") }.take(6)

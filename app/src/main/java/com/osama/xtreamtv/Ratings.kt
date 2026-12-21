@@ -536,9 +536,15 @@ object Ratings {
             early[key]?.let { return it }
             if (key in earlyNone) return null
             if (early.size + earlyNone.size >= EARLY_MAX) return null
-            val e = runCatching { db.loadOne(key) }.getOrNull()
-            if (e != null) early[key] = e else earlyNone.add(key)
-            return e
+            // Read on its own thread and waited for a moment only: the screen never stands behind a busy library
+            // (21 Dec). Late: not known yet, and remembered for the next ask.
+            if (earlyLate?.isDone == false) return null
+            val asked = runCatching {
+                earlyReader.submit(java.util.concurrent.Callable { db.loadOne(key).also { e -> if (e != null) early[key] = e else earlyNone.add(key) } })
+            }.getOrNull() ?: return null
+            return try {
+                asked.get(EARLY_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (e: java.util.concurrent.TimeoutException) { earlyLate = asked; null } catch (e: Exception) { null }
         }
         return cache[cacheKey(type, id)]
     }
@@ -572,6 +578,9 @@ object Ratings {
 
     /** Answers read one by one before [loaded] (dropped once everything is in memory). */
     private val early = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+    private const val EARLY_WAIT_MS = 120L
+    @Volatile private var earlyLate: java.util.concurrent.Future<*>? = null
+    private val earlyReader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "answer-early").apply { isDaemon = true } }
     private val earlyNone: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     /** The title's official poster (TMDB's picture, as the scores service gives it), or null. */

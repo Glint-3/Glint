@@ -24,7 +24,9 @@ import java.util.zip.GZIPInputStream
  * match counts sent for the family dashboard (when "Share match counts" is on).
  *
  * When: the screen comes on, once the playlist's lists are loaded (looked at each minute after the first; a run that
- * did not finish is tried again after 30 minutes, at most), and Android's job scheduler once a day while the TV sleeps. Never while a video or a live channel plays, never
+ * did not finish is tried again after 30 minutes, at most), and Android's job scheduler once a day while the TV sleeps.
+ * While a film plays with plenty loaded ahead ([PlayRoom]) too, one small step at a time, each remembered (owner, 21 Dec:
+ * open and watch); a live channel allows only downloading. Never
  * during the first library download, Restore or Undo; at most once in 20 hours.
  * Logs counts and times only: never the code, the folder, an address, a name or a title.
  */
@@ -58,13 +60,20 @@ object LibraryUpdate {
         val tick = object : Runnable {
             override fun run() {
                 val now = SystemClock.elapsedRealtime()
-                if (LibraryCode.saved(app) != null && due(app) && !running.get() && listsReady() && lookAgain(now, triedAt)) maybe(app, "open")
-                main.postDelayed(this, LOOK_MS)
+                // A first download the TV stopped (L2), or that met no internet yet (a TV wakes before its Wi-Fi): carried on.
+                if (resumedAt == 0L || now - resumedAt >= RESUME_MS) { resumedAt = now; runCatching { LibraryJob.resume(app) } }
+                if (settingUp(app)) readLists(app)
+                if (hasCode(app) && due(app) && !running.get() && listsReady() && lookAgain(now, triedAt)) maybe(app, "open")
+                else if (reportWaits(app, now)) reportAlone(app)
+                main.postDelayed(this, if (settingUp(app)) SETTING_UP_MS else LOOK_MS)
             }
         }
-        main.postDelayed(tick, FIRST_MINUTE_MS + 5_000L)
-        // A first download the TV stopped (L2): carried on after the first minute, as the daily update waits too.
-        main.postDelayed({ runCatching { LibraryJob.resume(app) } }, FIRST_MINUTE_MS)
+        // A TV still taking its library in starts sooner: it may be used in short sessions only.
+        // (Looked up on its own thread: the settings are read from storage, and this runs while the app starts.)
+        Thread({
+            val first = if (runCatching { settingUp(app) }.getOrDefault(false)) SETTING_UP_MS + 2_000L else FIRST_MINUTE_MS + 5_000L
+            main.postDelayed(tick, first)
+        }, "library-first-look").apply { isDaemon = true; start() }
         runCatching { scheduleJob(app) }.onFailure { Diag.log("library", "daily job not scheduled: ${it.javaClass.simpleName}") }
     }
 
@@ -89,6 +98,110 @@ object LibraryUpdate {
         Thread({ run(app, reason) }, "library-update").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
 
+    /** When the match report was last tried by itself (elapsed time), 0 = not since Glint started. */
+    @Volatile private var reportTriedAt = 0L
+
+    /** The dashboard's answer that ends the day's report: taken, or already there today (plain; unit tested). */
+    internal fun reportTaken(status: Int): Boolean = status == 200 || status == 429
+
+    /** A report is still owed: none taken in the last [EVERY_MS], and the last try is [REPORT_RETRY_MS] old (plain; unit tested). */
+    internal fun reportOwed(wallNow: Long, takenAt: Long, now: Long, tried: Long): Boolean =
+        wallNow - takenAt >= EVERY_MS && (tried == 0L || now - tried >= REPORT_RETRY_MS)
+    private const val REPORT_RETRY_MS = 2 * 3_600_000L
+
+    /** The library is not all in yet: the first download ("library"), or the changes since it was built ("updates"). */
+    internal class Setup(val stage: String, val done: Int, val all: Int)
+
+    /** Plain; unit tested. Null when the TV is finished ([caughtUp]), or has no code. */
+    internal fun setupOf(code: Boolean, pending: Boolean, version: Int, caughtUp: Boolean, done: Int, all: Int): Setup? = when {
+        version <= 0 -> if (pending) Setup("library", 0, 0) else null
+        !code || caughtUp -> null
+        else -> Setup("updates", done.coerceAtMost(all), all)
+    }
+
+    private fun setup(app: Context): Setup? {
+        val sp = prefs(app)
+        // (Not the day mark: after the last step of the catch-up, the days since its oldest step are still to come.)
+        val caughtUp = sp.getLong("daily_ok_at", 0L) > 0L
+        return setupOf(hasCode(app), sp.getString("pending", null) != null, sp.getInt("version", 0), caughtUp,
+            sp.getInt("steps_in", 0), sp.getInt("steps_all", 0))
+    }
+
+    /**
+     * Test builds only: a made-up catch-up instead of the family's (scripts/uitest/mock_server.py, "steps.json"), kept
+     * over restarts, so a check can use a TV in short sessions. No family code and no signature is involved.
+     */
+    private fun stepsTest(app: Context): String? = if (BuildConfig.GLINT_TEST) prefs(app).getString("steps_test", null) else null
+
+    private fun hasCode(app: Context): Boolean = LibraryCode.saved(app) != null || stepsTest(app) != null
+
+    private fun runStepsTest(app: Context, from: String): Boolean {
+        val a = org.json.JSONArray(java.net.URL("${from}steps.json").readText())
+        val parts = (0 until a.length()).map { a.getJSONObject(it) }.map { LibraryFetch.DailyPart(it.getString("path"), it.getLong("size"), it.getString("sha"), 0) }
+        val items = listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
+        val dir = File(LibraryFetch.dir(app.filesDir), "updates").apply { mkdirs() }
+        val day = parts.first().path.substringBeforeLast('/').substringAfterLast('/')
+        takeSteps(app, "${from}lib/", "TESTTEST", parts, "test", { p -> File(dir, "catchup-" + p.path.removePrefix("updates/").replace('/', '-')) }, keysFor(app, items), deleteAfter = true,
+            mark = { p -> "${bucketOf(p.path)}@$day" }, stillGood = { true })
+        android.util.Log.i("GlintLibrary", "steps test: oldest step ${oldestStep(prefs(app).getString("steps", null), day)}")
+        prefs(app).edit().remove("steps_test").putLong("daily_ok_at", System.currentTimeMillis()).apply()
+        android.util.Log.i("GlintLibrary", "steps test: all in")
+        return true
+    }
+
+    private fun settingUp(app: Context): Boolean = setup(app) != null
+
+    /**
+     * The playlist's lists come into memory about 90 seconds after a start (the pages made ahead): a new TV used in
+     * shorter sessions had none, and nothing could be matched (check of 21 Dec). While it is setting up they are read
+     * now, once per start: the same read the pages use later, from the TV's own saved copy when there is one.
+     */
+    private fun readLists(app: Context) {
+        if (listsAsked || listsReady() || !HeavyGate.memoryFree()) return
+        if (playing() && !PlayRoom.mayLoad()) return
+        listsAsked = true
+        Thread({
+            runCatching {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                val api = Session.api(app) ?: return@runCatching
+                kotlinx.coroutines.runBlocking { Session.all(api, ContentType.MOVIE); Session.all(api, ContentType.SERIES) }
+                Handler(Looper.getMainLooper()).post { if (due(app) && !running.get() && listsReady()) maybe(app, "open") }
+            }.onFailure { listsAsked = false }
+        }, "library-lists").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
+    @Volatile private var listsAsked = false
+
+    private const val SETTING_UP_MS = 20_000L
+    private const val RESUME_MS = 5 * 60_000L
+    @Volatile private var resumedAt = 0L
+    /** A TV still setting up says so this often at most. */
+    private const val SETUP_REPORT_MS = 6 * 3_600_000L
+
+    private fun reportWaits(app: Context, now: Long): Boolean {
+        val sp = prefs(app)
+        if (setup(app) != null) return shareOn(app) && listsReady() && (reportTriedAt == 0L || now - reportTriedAt >= REPORT_RETRY_MS) &&
+            System.currentTimeMillis() - sp.getLong("setup_told_at", 0L) >= SETUP_REPORT_MS
+        return LibraryCode.saved(app) != null && shareOn(app) && sp.getInt("version", 0) > 0 && !running.get() && !playing() && listsReady() &&
+            reportOwed(System.currentTimeMillis(), sp.getLong("report_ok_at", 0L), now, reportTriedAt)
+    }
+
+    /**
+     * The match report without the daily update (owner, 21 Dec: a new TV was on the dashboard under problems and never
+     * under matching). It went only at the end of an update, once: a day whose update failed, or whose report the
+     * library could not take, had none, and nothing tried again.
+     */
+    private fun reportAlone(app: Context) {
+        reportTriedAt = SystemClock.elapsedRealtime()
+        Thread({
+            runCatching {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                val code = LibraryCode.saved(app) ?: LibraryCode.normalize(prefs(app).getString("pending", null)) ?: return@runCatching
+                val items = listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
+                report(app, LibraryCode.server(app), code, prefs(app).getInt("version", 0), prefs(app).getInt("report_behind", 0), items)
+            }.onFailure { Diag.log("library", "match report: ${it.javaClass.simpleName}") }
+        }, "match-report").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
+
     /** When a run with the playlist last started (elapsed time), 0 = not since Glint started. */
     @Volatile private var triedAt = 0L
 
@@ -104,7 +217,16 @@ object LibraryUpdate {
 
     private fun listsReady(): Boolean = listsReady(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"], SystemClock.elapsedRealtime() - initAt)
 
-    private fun due(app: Context): Boolean = System.currentTimeMillis() - prefs(app).getLong("daily_ok_at", 0L) >= EVERY_MS
+    private fun due(app: Context): Boolean = dayDue(app) || restDue(app)
+
+    private fun dayDue(app: Context): Boolean = System.currentTimeMillis() - prefs(app).getLong("daily_ok_at", 0L) >= EVERY_MS
+
+    /** What follows the day (guides, the name list, its changes) did not all succeed: again after [REST_RETRY_MS], not the next day. */
+    private fun restDue(app: Context): Boolean = prefs(app).let { sp ->
+        val now = System.currentTimeMillis()
+        now - sp.getLong("rest_ok_at", 0L) >= EVERY_MS && now - sp.getLong("rest_tried_at", 0L) >= REST_RETRY_MS
+    }
+    private const val REST_RETRY_MS = 3 * 3_600_000L
 
     /**
      * Someone is using the remote (owner's TV, 17 Dec: the update wrote for 3 to 5 minutes while Home was being
@@ -128,16 +250,17 @@ object LibraryUpdate {
 
     /** The first rule that stops a run now, or null (plain words, logged in test builds only). */
     private fun whyNot(app: Context, reason: String): String? {
-        if (LibraryCode.saved(app) == null) return "no family code"
+        if (!hasCode(app)) return "no family code"
         if (prefs(app).getInt("version", 0) <= 0) return "no library taken in"
         if (reason != "test" && !due(app)) return "done in the last 20 h"
         // An open app waits for its playlist (2 Dec, on the TV: a run without it brings facts only, sends no report and
         // took the open app's place for hours). Only the sleeping TV's job may run without.
         if (reason != "job" && reason != "test" && !listsReady()) return "the playlist is not loaded yet"
-        if (reason != "job" && reason != "test" && SystemClock.elapsedRealtime() - initAt < FIRST_MINUTE_MS) return "first minute"
+        if (reason != "job" && reason != "test" && SystemClock.elapsedRealtime() - initAt < (if (settingUp(app)) SETTING_UP_MS else FIRST_MINUTE_MS)) return "first minute"
         val s = LibraryJob.state.step
         if (s == LibraryJob.Step.CHECKING || s == LibraryJob.Step.DOWNLOADING || s == LibraryJob.Step.TAKING_IN) return "library download running"
-        if (playing()) return "a player is open"
+        // The keys of the whole playlist beside a playing film: only on a TV with memory to spare.
+        if (playing() && (!PlayRoom.mayLoad() || !HeavyGate.memoryFree())) return "a player is open"
         if (reason != "test" && remoteInUse(SystemClock.uptimeMillis(), Diag.lastKeyAt, System.currentTimeMillis(), prefs(app).getLong("daily_ok_at", 0L))) return "the remote is in use"
         return null
     }
@@ -161,6 +284,7 @@ object LibraryUpdate {
         var lapAt = began
         fun lap(name: String) { val now = SystemClock.uptimeMillis(); laps[name] = now - lapAt; lapAt = now }
         try {
+            stepsTest(app)?.let { return runStepsTest(app, it) }
             val code = LibraryCode.saved(app) ?: return false
             val sp = prefs(app)
             val version = sp.getInt("version", 0)
@@ -176,8 +300,13 @@ object LibraryUpdate {
             var taken = 0
             // The playlist's lists, when this run has them (an open app). A cold job has none: it brings the facts of
             // films the TV already holds and keeps the day for a run with the playlist (main's review, 27 Nov).
-            val items = if (!listsReady()) emptyList() else listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
-            val keys = if (items.isEmpty()) null else keysFor(app, items)
+            // The sleeping TV's job reads the lists as the TV saved them (21 Dec): it can finish a day, or a new TV's library.
+            val open = listsReady()
+            val items = if (open) listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()
+                else if (reason == "job") savedItems(app) else emptyList()
+            val keys = if (items.isEmpty()) null else if (open) keysFor(app, items)
+                else LibraryImport.keysCached(File(LibraryFetch.dir(app.filesDir), LibraryImport.KEYS_FILE), items)
+            val dayWasDue = reason == "test" || dayDue(app)
             lap("keys")
             var titles = 0
             val dir = File(LibraryFetch.dir(app.filesDir), "updates")
@@ -191,26 +320,21 @@ object LibraryUpdate {
             if (keys != null && LibraryFetch.needsCatchUp(index, after)) {
                 val delta = LibraryFetch.deltaIndex(server, code, version)
                 if (after == null || delta.asOf > after) {
-                    // Four files at a time (owner, 27 Nov: one by one took 21 s over a phone hotspot, mostly waiting).
-                    val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
-                    val files = try {
-                        delta.buckets.map { p ->
-                            pool.submit<File> {
-                                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
-                                val out = File(dir, "catchup-" + p.path.removePrefix("updates/").replace('/', '-'))
-                                LibraryFetch.dailyPart(server, code, p, out, paused = { waitOrStop(); false }, cancelled = { stopAsked })
-                                out
-                            }
-                        }.map { f -> try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } }
-                    } finally { pool.shutdownNow() }
-                    lap("download catch-up")
-                    titles += HeavyGate.run("library day") { applyDay(files, keys) }
-                    lap("apply catch-up")
-                    files.forEach { it.delete() }
-                    if (keys != null) sp.edit().putString("daily_day", delta.asOf).apply()
-                    days = index.days.filter { it.day > delta.asOf }
+                    fun fileOf(p: LibraryFetch.DailyPart) = File(dir, "catchup-" + p.path.removePrefix("updates/").replace('/', '-'))
+                    // An older catch-up's files, left by a run that was cut short, go.
+                    val wanted = delta.buckets.map { fileOf(it).name }.toSet()
+                    dir.listFiles()?.forEach { if (it.name.startsWith("catchup-") && it.name.removeSuffix(".part") !in wanted) it.delete() }
+                    // Each step is a part of the library by its number, as it was on the catch-up's day: the files are
+                    // packed again every day, so a TV used a little each day has steps of different days (library session,
+                    // 21 Dec). The days after the oldest of them follow: some titles come twice, the newest last.
+                    titles += takeSteps(app, server, code, delta.buckets, "$version", ::fileOf, keys, deleteAfter = true,
+                        mark = { p -> "${bucketOf(p.path)}@${delta.asOf}" }, stillGood = { m -> !LibraryFetch.needsCatchUp(index, m.substringAfter('@')) })
+                    lap("catch-up")
+                    val oldest = oldestStep(sp.getString("steps", null), delta.asOf)
+                    sp.edit().putString("daily_day", oldest).remove("steps").remove("steps_for").apply()
+                    days = index.days.filter { it.day > oldest }
                     changed = true
-                    from = delta.asOf
+                    from = oldest
                 }
             }
             // Never across a gap (review 28 Nov): the days must follow on from the last day taken (or the catch-up);
@@ -220,16 +344,9 @@ object LibraryUpdate {
                 days = emptyList()
             }
             for (d in days) {
-                val files = d.parts.mapIndexed { n, p ->
-                    if (n == 0) lap("to the first part")
-                    val out = File(dir, p.path.removePrefix("updates/").replace('/', '-'))
-                    LibraryFetch.dailyPart(server, code, p, out, paused = { waitOrStop(); false }, cancelled = { stopAsked })
-                    out
-                }
-                lap("download ${d.day}")
-                val r = HeavyGate.run("library day") { applyDay(files, keys) }
-                lap("apply ${d.day}")
-                titles += r
+                titles += takeSteps(app, server, code, d.parts, "$version ${d.day}", { p -> File(dir, p.path.removePrefix("updates/").replace('/', '-')) }, keys, deleteAfter = false,
+                    mark = { p -> p.sha256.take(12) }, stillGood = { true }, count = false)
+                lap("day ${d.day}")
                 if (keys != null) { sp.edit().putString("daily_day", d.day).apply(); taken++ }   // never a half day, never without the playlist
             }
             // Old parts go: only the kept days' files stay.
@@ -240,20 +357,24 @@ object LibraryUpdate {
                 runCatching { GlintArt.forget() }
                 RatingsFill.rebuild()
             }
-            if (keys != null) sp.edit().putLong("daily_ok_at", System.currentTimeMillis()).apply()
+            if (keys != null && dayWasDue) sp.edit().putLong("daily_ok_at", System.currentTimeMillis()).apply()
             lap("refresh")
             // Days still to take AFTER this run (owner, 27 Nov: "1 day behind" right after catching up was wrong).
-            report(app, server, code, version, days.size - taken, items)
+            // (Counted from the open app's lists only: the saved ones a sleeping TV reads hold what the app leaves out.)
+            if (open && (dayWasDue || System.currentTimeMillis() - sp.getLong("report_ok_at", 0L) >= EVERY_MS)) report(app, server, code, version, days.size - taken, items)
             lap("report")
+            var restOk = true
+            sp.edit().putLong("rest_tried_at", System.currentTimeMillis()).apply()
             // The family TV guide list and this TV's offers (LibraryGuides), once a day with the update.
             if (LibraryCode.saved(app) != null) LibraryGuides.refresh(app, server, code, nick(app))   // (not after a removal)
             lap("guides")
             // The complete name list (format 2): taken when the TV has none or an older one; a failure waits for the next day.
             if (LibraryCode.saved(app) != null) try {
-                LibraryList.ensure(app, server, code, paused = { waitOrStop(); false }, cancelled = { stopAsked })
+                LibraryList.ensure(app, server, code, paused = { waitOrStop(load = true); false }, cancelled = { stopAsked })
             } catch (e: LibraryFetch.Problem) {
-                if (e.kind != LibraryFetch.Problem.Kind.NOT_FOUND) Diag.log("library", "name list: ${e.kind}")
+                if (e.kind != LibraryFetch.Problem.Kind.NOT_FOUND) { restOk = false; Diag.log("library", "name list: ${e.kind}") }
             } catch (e: Exception) {
+                restOk = false
                 Diag.log("library", "name list failed: ${e.javaClass.simpleName}")
             }
             lap("name list")
@@ -263,8 +384,10 @@ object LibraryUpdate {
                 Diag.log("library", "changes layer: $said")
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer: $said")
             } catch (e: LibraryFetch.Problem) {
+                if (e.kind != LibraryFetch.Problem.Kind.NOT_FOUND) restOk = false
                 Diag.log("library", "changes layer: ${e.kind}")
             } catch (e: Exception) {
+                restOk = false
                 Diag.log("library", "changes layer failed: ${e.javaClass.simpleName}")
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "changes layer failed: $e")
             }
@@ -280,6 +403,7 @@ object LibraryUpdate {
                     if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over: $r")
                 }
             } catch (e: Exception) {
+                restOk = false
                 Diag.log("library", "move-over failed: ${e.javaClass.simpleName}")
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "move-over failed: $e")
             }
@@ -292,6 +416,7 @@ object LibraryUpdate {
                 }
             }
             lap("cache expiry")
+            if (restOk) sp.edit().putLong("rest_ok_at", System.currentTimeMillis()).apply()
             val times = laps.entries.joinToString(", ") { "${it.key} ${it.value} ms" } + "; processor ${SystemClock.currentThreadTimeMillis() - cpuBegan} ms"
             Diag.log("library", "daily update ($reason): ${days.size} days, $titles titles, ${(SystemClock.uptimeMillis() - began) / 1000} s" + (if (keys == null) ", facts only (no playlist yet)" else "") + "; $times")
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily update times: $times")
@@ -437,14 +562,89 @@ object LibraryUpdate {
     @Volatile private var yieldLeftMs = YIELD_PER_RUN_MS
     private const val YIELD_PER_RUN_MS = 10 * 60_000L
 
-    private fun waitOrStop() {
+    /** The lists of the playlist in use, as this TV last saved them (never asked of the provider). */
+    private fun savedItems(app: Context): List<StreamItem> = runCatching {
+        val api = Session.api(app) ?: return@runCatching emptyList<StreamItem>()
+        val films = api.savedList(ContentType.MOVIE)
+        val series = api.savedList(ContentType.SERIES)
+        if (films == null || series == null) emptyList() else films + series   // never a day taken with half a playlist
+    }.getOrDefault(emptyList())
+
+    /** A catch-up file's part of the library: the number at the end of its path, the same every day (a title's number % 128). */
+    internal fun bucketOf(path: String): String = path.substringAfterLast('/').substringBefore('.')
+
+    /** The steps still to take, in order; a step is known by its mark up to "@" (its day). Plain; unit tested. */
+    internal fun stepsLeft(parts: List<LibraryFetch.DailyPart>, taken: Set<String>, mark: (LibraryFetch.DailyPart) -> String): List<LibraryFetch.DailyPart> {
+        val have = taken.map { it.substringBefore('@') }.toSet()
+        return parts.filter { mark(it).substringBefore('@') !in have }
+    }
+
+    /** The oldest day among the steps taken ("12@2026-12-20,…"): the days after it are taken next. Plain; unit tested. */
+    internal fun oldestStep(steps: String?, asOf: String): String =
+        ((steps ?: "").split(',').mapNotNull { it.substringAfter('@', "").ifEmpty { null } } + asOf).min()
+
+    /**
+     * [parts] taken in one by one, each remembered as soon as it is in (owner, 21 Dec: open and watch): the TV may go
+     * off, or a film may need the line, at any moment, and at most one small step is done again. With nothing playing
+     * four files come at a time (27 Nov: one by one took 21 s over a phone hotspot); beside a video, one.
+     */
+    private fun takeSteps(
+        app: Context, server: String, code: String, parts: List<LibraryFetch.DailyPart>, what: String,
+        fileOf: (LibraryFetch.DailyPart) -> File, keys: LibraryImport.Keys?, deleteAfter: Boolean,
+        mark: (LibraryFetch.DailyPart) -> String, stillGood: (String) -> Boolean, count: Boolean = true,
+    ): Int {
+        val sp = prefs(app)
+        val forWhat = "$what|${Prefs(app).activeId}|${keys != null}"   // steps taken for another playlist are taken again for this one
+        val taken = LinkedHashSet<String>()
+        if (sp.getString("steps_for", null) == forWhat) (sp.getString("steps", null) ?: "").split(',').filterTo(taken) { it.isNotEmpty() && stillGood(it) }
+        val left = java.util.ArrayDeque(stepsLeft(parts, taken, mark))
+        if (left.size < parts.size) Diag.log("library", "carrying on: ${parts.size - left.size} of ${parts.size} steps were in")
+        sp.edit().putString("steps_for", forWhat).putString("steps", taken.joinToString(","))
+            .apply { if (count) putInt("steps_all", parts.size).putInt("steps_in", parts.size - left.size) }.apply()   // for "still setting up"
+        val loaded = HashSet<String>()
+        fun load(p: LibraryFetch.DailyPart) {
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+            LibraryFetch.dailyPart(server, code, p, fileOf(p), paused = { waitOrStop(load = true); false }, cancelled = { stopAsked })
+        }
+        val here = lazy(LazyThreadSafetyMode.NONE) { filmsHere() }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        var titles = 0
+        try {
+            while (left.isNotEmpty()) {
+                val beside = playing()
+                val next = left.filter { it.sha256 !in loaded }.take(if (beside) 1 else 4)
+                // Nothing here to take in yet, or the picture allows only downloading (a live channel): the next files come.
+                if (left.first().sha256 !in loaded || (beside && !PlayRoom.mayWrite() && next.isNotEmpty())) {
+                    if (beside) next.forEach { load(it) }
+                    else next.map { p -> pool.submit { load(p) } }.forEach { f -> try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } }
+                    next.forEach { loaded.add(it.sha256) }
+                    continue
+                }
+                waitOrStop()
+                val p = left.first()
+                titles += HeavyGate.run("library day") { applyDay(listOf(fileOf(p)), keys, here.value) }
+                left.removeFirst()
+                taken.add(mark(p))
+                sp.edit().putString("steps", taken.joinToString(",")).apply { if (count) putInt("steps_in", parts.size - left.size) }.apply()
+                if (deleteAfter) fileOf(p).delete()
+                if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "step ${parts.size - left.size} of ${parts.size} in" + if (beside) " (beside a video)" else "")
+                if (beside) Thread.sleep(STEP_REST_MS)
+            }
+        } finally { pool.shutdownNow() }
+        return titles
+    }
+    private const val STEP_REST_MS = 1_500L
+
+    /** [load]: only the line is needed (a download), not the TV's storage and processor. */
+    private fun waitOrStop(load: Boolean = false) {
         yieldToRemote()
         val start = SystemClock.uptimeMillis()
-        while (playing() || RatingsFill.videoBusy()) {
+        while ((playing() || RatingsFill.videoBusy()) && !(if (load) PlayRoom.mayLoad() else PlayRoom.mayWrite())) {
             if (stopAsked || SystemClock.uptimeMillis() - start > WAIT_MAX_MS) throw LibraryFetch.Problem(LibraryFetch.Problem.Kind.NO_INTERNET, "stopped")
             Thread.sleep(1_000)
         }
         if (stopAsked) throw LibraryFetch.Problem(LibraryFetch.Problem.Kind.NO_INTERNET, "stopped")
+        if (load && playing()) Thread.sleep(100)   // asked every 64 KB: about 5 Mbit/s at most beside a video
     }
 
     // ---- applying a day ----
@@ -536,18 +736,26 @@ object LibraryUpdate {
     class ApplyTimes { @Volatile var plan = 0L; var held = 0L; var waited = 0L; var write = 0L }
     @Volatile var lastApply: ApplyTimes? = null
 
-    private fun applyDay(files: List<File>, keys: LibraryImport.Keys?): Int {
+    /**
+     * With the complete list in (and its changes layer), a day's names and posters of films on no playlist are not
+     * kept as rows (7 Dec: they piled up again day after day); those of films on the playlists stay (Search, own posters).
+     * Null: the list is not in, everything is kept.
+     */
+    private fun filmsHere(): Set<String>? {
+        val db = Ratings.db
+        if (!runCatching { Format2Store.ready(db.writableDatabase) }.getOrDefault(false)) return null
+        return HashSet<String>().also { set ->
+            db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%'", null).use { c -> while (c.moveToNext()) set.add(c.getString(0)) }
+        }
+    }
+
+    private fun applyDay(files: List<File>, keys: LibraryImport.Keys?, here: Set<String>?): Int {
         val db = Ratings.db
         val t = ApplyTimes()
         // The plans (name keys of each card: the slow part) on up to 2 threads, the writes in order on the one writer.
         val pool = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 2))   // 2: room left for Home while you scroll
         val pending = java.util.ArrayDeque<java.util.concurrent.Future<Piece>>()
         var count = 0
-        // With the complete list in (and its changes layer), a day's names and posters of films on no playlist are not
-        // kept as rows (7 Dec: they piled up again day after day); those of films on the playlists stay (Search, own posters).
-        val here: Set<String>? = if (!runCatching { Format2Store.ready(db.writableDatabase) }.getOrDefault(false)) null else HashSet<String>().also { set ->
-            db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%'", null).use { c -> while (c.moveToNext()) set.add(c.getString(0)) }
-        }
         fun write(p: Piece) {
             waitOrStop()
             val w0 = SystemClock.uptimeMillis()
@@ -617,14 +825,18 @@ object LibraryUpdate {
     fun appVersion(name: String?): String = (name ?: "").takeWhile { it.isDigit() || it == '.' }.take(16).ifEmpty { "0" }
 
     /** The report's body: exactly these fields, nothing else (main's rules). Plain; unit tested. */
-    fun reportBody(id: String, nick: String, fm: Int, ft: Int, sm: Int, st: Int, lv: Int, behind: Int, app: String, android: Int, pl: String? = null, pn: Int = 0,
-                   joined: Long = 0L, was: String? = null): String =
+    internal fun reportBody(id: String, nick: String, fm: Int, ft: Int, sm: Int, st: Int, lv: Int, behind: Int, app: String, android: Int, pl: String? = null, pn: Int = 0,
+                   joined: Long = 0L, was: String? = null, setup: Setup? = null, sw: org.json.JSONArray? = null): String =
         JSONObject().put("id", id).put("nick", nick).put("fm", fm).put("ft", ft).put("sm", sm).put("st", st)
             .put("lv", lv).put("behind", behind).put("app", app).put("android", android)
             .apply { if (pl != null) { put("pl", pl); put("pn", pn) } }
+            // still setting up (21 Dec): the dashboard shows how far instead of nothing
+            .apply { if (setup != null) { put("setup", setup.stage); if (setup.all > 0) { put("sd", setup.done); put("so", setup.all) } } }
             // when the code was given on this TV (a TV removed on the dashboard and given the code again comes back), and
             // once, the TV's earlier random code (its card is carried over instead of a second one)
-            .apply { if (joined > 0) put("joined", joined); if (was != null && was != id) put("was", was) }.toString()
+            .apply { if (joined > 0) put("joined", joined); if (was != null && was != id) put("was", was) }
+            // the dashboard's switches that act on this TV now; asking for its answer (FamilySwitches)
+            .apply { if (sw != null) put("sw", sw) }.toString()
 
     /**
      * This TV's report code (owner, 28 Nov: one TV must stay one card, also after the app is installed again): made
@@ -681,9 +893,17 @@ object LibraryUpdate {
         val androidMajor = Build.VERSION.RELEASE?.takeWhile { it.isDigit() }?.toIntOrNull() ?: Build.VERSION.SDK_INT
         // Which playlist of this TV (its place in the TV's list, "Playlist 2"), and its own random code.
         val pn = (Prefs(app).playlists().indexOfFirst { it.id == pl } + 1).coerceIn(0, 99)   // 0 = not found (main's review)
+        val setup = setup(app)
         val body = reportBody(id, nick(app), fm, ft, sm, st, version, behind, appVersion(BuildConfig.VERSION_NAME), androidMajor, playlistCode(app, pl), pn,
-            LibraryCode.givenAt(app), was)
-        val status = LibraryFetch.postReport(server, code, body)
+            LibraryCode.givenAt(app), was, setup, FamilySwitches.names())
+        reportTriedAt = SystemClock.elapsedRealtime()
+        val status = LibraryFetch.postReport(server, code, body) { FamilySwitches.answered(it) }
+        sp.edit().putInt("report_behind", behind).apply {
+            if (setup != null) { if (status in 200..499) putLong("setup_told_at", System.currentTimeMillis()) }
+            else if (reportTaken(status)) putLong("report_ok_at", System.currentTimeMillis())
+        }.apply()
+        // For the TV's own report: a refusal was never seen anywhere (21 Dec).
+        if (status != 200) Diag.log("library", "match report: answer $status")
         if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "match report: answer $status${if (was != null) " (earlier code sent once)" else ""}")
         if (status == 200 && was != null) sp.edit().putString("tv_id", id).apply()
         if (status == 410) removedByFamily(app)
@@ -718,5 +938,5 @@ object LibraryUpdate {
     // The TV's report code and its playlists' codes stay (owner, 28 Nov: the same TV showed as TV 2, 3 and 4 on the
     // dashboard after the library was taken in again): random codes, never a name or login; a TV that stops reporting
     // leaves the dashboard by itself after 7 days (keeper TV_SILENT_DAYS).
-    fun forget(c: Context) { prefs(c).edit().remove("daily_day").remove("daily_ok_at").remove("pending").remove("undo_kept").apply(); LibraryGuides.forget(c) }
+    fun forget(c: Context) { prefs(c).edit().remove("daily_day").remove("daily_ok_at").remove("report_ok_at").remove("pending").remove("undo_kept").apply(); LibraryGuides.forget(c) }
 }

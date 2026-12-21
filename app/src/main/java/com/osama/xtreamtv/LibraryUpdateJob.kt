@@ -9,10 +9,15 @@ import android.app.job.JobService
  * pieces and the job is tried again later.
  */
 class LibraryUpdateJob : JobService() {
+    @Volatile private var stopped = false
+
     override fun onStartJob(params: JobParameters): Boolean {
+        stopped = false
         val app = applicationContext
         Thread({
-            val done = runCatching { LibraryUpdate.run(app, "job") }.getOrDefault(false)
+            // A first library that was cut short is finished first (on its own thread; this one waits for it).
+            runCatching { LibraryJob.finishForJob(app) { stopped } }
+            val done = !stopped && runCatching { LibraryUpdate.run(app, "job") }.getOrDefault(false)
             jobFinished(params, false)
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintLibrary", "daily job ended, done=$done")
         }, "library-update-job").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
@@ -20,6 +25,7 @@ class LibraryUpdateJob : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
+        stopped = true
         LibraryUpdate.stop()
         return true
     }

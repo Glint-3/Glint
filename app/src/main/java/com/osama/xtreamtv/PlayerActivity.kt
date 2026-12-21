@@ -319,6 +319,7 @@ class PlayerActivity : AppCompatActivity() {
             // nor the loaded part moves (data still arriving is a slow line, not a hang).
             val shouldMove = hadReady && p.playWhenReady && (p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_READY) &&
                 errorView.visibility != View.VISIBLE && endScreen == null && !isInPictureInPictureModeCompat()
+            PlayRoom.note(isLive, p.playbackState == Player.STATE_READY, p.bufferedPosition - p.currentPosition)
             noteLine(p)
             val pos = p.currentPosition
             // Test builds: F8-free way to see the reconnect run (STUCKTEST broadcast): the place reads as frozen.
@@ -1036,6 +1037,8 @@ class PlayerActivity : AppCompatActivity() {
         prefs.removeProgress(resumeKey)
         prefs.setWatched(resumeKey, true)
         watchEntry?.let { me ->
+            // Followed on: the last episode there is leaves Continue watching, its series' next one must still be found.
+            me.seriesId?.let { prefs.noteWatchedSeries(Prefs.WatchedSeries(it, me.title, me.image, System.currentTimeMillis())) }
             val mine = ContinueRow.workOf(me)
             prefs.continueWatching(me.type).filter { it.key != resumeKey && ContinueRow.same(ContinueRow.workOf(it), mine) }
                 .forEach { prefs.removeProgress(it.key) }

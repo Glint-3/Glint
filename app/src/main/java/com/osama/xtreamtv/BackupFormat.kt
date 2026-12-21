@@ -79,7 +79,7 @@ object BackupFormat {
      * Never in a backup: problem report notes, this TV's home screen entries and its PIN (fd26, 9 Dec: the PIN came
      * with "Use the backup's settings" or Replace, and could lock a family out of another TV). They belong to this TV.
      */
-    val NEVER = Regex("^(diag_|watch_next_|settings_pinned_for|pin_).*")
+    val NEVER = Regex("^(diag_|watch_next_|settings_pinned_for|pin_|family_switches).*")
 
     fun carried(store: String): Boolean = store == GLOBAL || PLAYLIST_FILE.matches(store) || store in EXTRA_STORES
 

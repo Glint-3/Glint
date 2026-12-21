@@ -406,4 +406,73 @@ class LibraryUpdateTest {
         assertFalse(LibraryUpdate.remoteInUse(600_000, 540_000, now, now - 73 * hour))
         assertFalse(LibraryUpdate.remoteInUse(600_000, 540_000, now, 0))
     }
+
+    @Test fun aMatchReportNotTakenIsOwedAndTriedAgain() {
+        val hour = 3_600_000L
+        val now = 1_000 * 24 * hour
+        // A new TV: never taken, never tried.
+        assertTrue(LibraryUpdate.reportOwed(now, 0L, 100L, 0L))
+        // Tried a moment ago, then two hours ago.
+        assertFalse(LibraryUpdate.reportOwed(now, 0L, 3 * hour, 2 * hour))
+        assertTrue(LibraryUpdate.reportOwed(now, 0L, 4 * hour, 2 * hour))
+        // Taken today.
+        assertFalse(LibraryUpdate.reportOwed(now, now - 3 * hour, 100L, 0L))
+        assertTrue(LibraryUpdate.reportTaken(200)); assertTrue(LibraryUpdate.reportTaken(429))
+        assertFalse(LibraryUpdate.reportTaken(0)); assertFalse(LibraryUpdate.reportTaken(503))
+    }
+
+    @Test fun aCutShortUpdateCarriesOnWithTheStepsLeft() {
+        fun parts(day: String) = (0 until 128).map { LibraryFetch.DailyPart("updates/delta/$day/$it.gz", 10, "%064d".format(it), 1) }
+        fun mark(day: String) = { p: LibraryFetch.DailyPart -> "${LibraryUpdate.bucketOf(p.path)}@$day" }
+        val monday = parts("2026-12-21")
+        val taken = monday.take(40).map(mark("2026-12-21")).toSet()
+        assertTrue("0@2026-12-21" in taken)
+        assertEquals(88, LibraryUpdate.stepsLeft(monday, taken, mark("2026-12-21")).size)
+        // The next day every file is packed again under another path: the same 88 parts are left, not all 128.
+        val left = LibraryUpdate.stepsLeft(parts("2026-12-22"), taken, mark("2026-12-22"))
+        assertEquals((40 until 128).map { "$it" }, left.map { LibraryUpdate.bucketOf(it.path) })
+        // The days after the oldest step are taken next.
+        assertEquals("2026-12-21", LibraryUpdate.oldestStep((taken + left.map(mark("2026-12-22"))).joinToString(","), "2026-12-22"))
+        assertEquals("2026-12-22", LibraryUpdate.oldestStep(null, "2026-12-22"))
+    }
+
+    @Test fun aTvSaysHowFarItsLibraryIs() {
+        assertEquals("library", LibraryUpdate.setupOf(code = false, pending = true, version = 0, caughtUp = false, done = 0, all = 0)?.stage)
+        LibraryUpdate.setupOf(code = true, pending = false, version = 3, caughtUp = false, done = 40, all = 128)!!.let {
+            assertEquals("updates", it.stage); assertEquals(40, it.done); assertEquals(128, it.all)
+        }
+        assertNull(LibraryUpdate.setupOf(code = true, pending = false, version = 3, caughtUp = true, done = 0, all = 0))
+        assertNull(LibraryUpdate.setupOf(code = false, pending = false, version = 0, caughtUp = false, done = 0, all = 0))
+        val body = LibraryUpdate.reportBody("i", "n", 1, 2, 3, 4, 5, 0, "3.1.3", 12, setup = LibraryUpdate.Setup("updates", 40, 128))
+        assertTrue(body.contains("\"setup\":\"updates\"") && body.contains("\"sd\":40") && body.contains("\"so\":128"))
+        assertFalse(LibraryUpdate.reportBody("i", "n", 1, 2, 3, 4, 5, 0, "3.1.3", 12).contains("setup"))
+    }
+
+    @Test fun ownWorkBesideAVideoOnlyWithPlentyAhead() {
+        val now = 1_001_000L
+        fun s(ahead: Long, live: Boolean = false, ready: Boolean = true, most: Long = ahead, at: Long = now - 1_000, stop: Long = 0) = PlayRoom.Seen(live, ready, ahead, most, at, stop)
+        assertFalse(PlayRoom.room(null, now, writing = false))
+        assertTrue(PlayRoom.room(s(35_000), now, writing = true))
+        assertFalse(PlayRoom.room(s(10_000, most = 40_000), now, writing = false))
+        // A heavy film whose buffer never holds half a minute.
+        assertTrue(PlayRoom.room(s(16_000, most = 19_000), now, writing = true))
+        assertFalse(PlayRoom.room(s(12_500, most = 19_000), now, writing = true))
+        assertFalse(PlayRoom.room(s(35_000, ready = false), now, writing = true))
+        assertFalse(PlayRoom.room(s(35_000, stop = now - 60_000), now, writing = true))
+        assertTrue(PlayRoom.room(s(35_000, stop = now - 180_000), now, writing = true))
+        assertFalse(PlayRoom.room(s(35_000, at = now - 10_000), now, writing = true))
+        // A live channel: downloading only.
+        assertTrue(PlayRoom.room(s(20_000, live = true), now, writing = false))
+        assertFalse(PlayRoom.room(s(20_000, live = true), now, writing = true))
+    }
+
+    @Test fun aNewGlintIsLookedForAgainAndOfferedOnceInHalfADay() {
+        val hour = 3_600_000L
+        assertTrue(Updates.lookDue(50, 0, 0))
+        assertFalse(Updates.lookDue(2 * hour, hour, 0)); assertTrue(Updates.lookDue(5 * hour, hour, 0))
+        assertFalse(Updates.lookDue(30_000, 0, 10_000)); assertTrue(Updates.lookDue(90_000, 0, 10_000))
+        assertTrue(Updates.offerDue(100 * hour, 1008, 0, 0))
+        assertFalse(Updates.offerDue(100 * hour, 1008, 1008, 95 * hour)); assertTrue(Updates.offerDue(100 * hour, 1008, 1008, 80 * hour))
+        assertTrue(Updates.offerDue(100 * hour, 1009, 1008, 99 * hour))
+    }
 }

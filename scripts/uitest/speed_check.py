@@ -62,7 +62,7 @@ def main():
         time.sleep(14)
         # Keys only on Glint Home: never on the playlists page or another app.
         top = adb(serial, "shell", "dumpsys", "window").stdout or ""
-        focus = next((l for l in top.splitlines() if "mCurrentFocus" in l), "")
+        focus = " ".join(l for l in top.splitlines() if "mCurrentFocus" in l)   # (one line per screen: the emulator can list an empty one first)
         if PKG + "/com.osama.xtreamtv.HomeActivity" not in focus:
             print("STOPPED: Glint Home is not in front after the start, no key is pressed")
             return 1
@@ -101,7 +101,7 @@ def main():
     # highlight landed on something that is not a title, such as the Top 10 switch).
     by_move = {}
     focus = adb(serial, "shell", "dumpsys", "window").stdout or ""
-    if PKG + "/com.osama.xtreamtv.HomeActivity" in next((l for l in focus.splitlines() if "mCurrentFocus" in l), ""):
+    if PKG + "/com.osama.xtreamtv.HomeActivity" in " ".join(l for l in focus.splitlines() if "mCurrentFocus" in l):
         for name, code, times in (("Right", "22", 4), ("Left", "21", 4), ("Down", "20", 5), ("Up", "19", 5)):
             for _ in range(times):
                 adb(serial, "logcat", "-c")

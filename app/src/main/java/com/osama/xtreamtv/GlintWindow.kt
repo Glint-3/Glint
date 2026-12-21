@@ -123,6 +123,7 @@ object GlintWindow {
         d.window?.setBackgroundDrawable(ColorDrawable(0))
         d.window?.setDimAmount(0.65f)
         d.show()
+        d.window?.decorView?.let { TouchUi.window(a, it) }
         return d
     }
 }

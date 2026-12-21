@@ -2,6 +2,15 @@
 
 One entry for each release, newest first, in the same words the app shows after an update.
 
+## Glint 3.1.3
+
+- "New episodes of your series" also follows a series you have finished, and its card opens the version you watched last.
+- A new version of Glint is offered when you open the app, and What's new appears after each update.
+- The family library finishes in small steps, also while you watch: Glint never needs to be left open.
+- If your provider refuses for a moment, Glint keeps your playlist instead of showing it empty.
+- Glint does less while it opens, and a freeze is remembered even when Glint is closed during it.
+- With a family library code, the family dashboard can ask a TV for its report and make Glint lighter on a weak TV. Never logins or addresses.
+
 ## Glint 3.1.2
 
 - Home, Movies and Series move more smoothly in the first seconds after Glint opens: the cards no longer wait on the TV's storage while they are drawn.

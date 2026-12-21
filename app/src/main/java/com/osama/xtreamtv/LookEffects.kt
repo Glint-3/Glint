@@ -137,6 +137,8 @@ object Look {
      * there (poster glow, sections prepared from Home); Settings can still turn the glow on.
      */
     fun isLightDevice(context: Context): Boolean {
+        // The family dashboard's "Light mode" for this TV (21 Dec) comes first: it can only make it lighter.
+        if (FamilySwitches.on(FamilySwitches.LIGHT)) return true
         // Settings > Look > Performance: Full or Light chosen by hand beats what the TV's memory says.
         val mode = performance ?: Prefs(context).performance.also { performance = it }
         if (mode == 1) return false

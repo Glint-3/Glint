@@ -47,6 +47,17 @@ object TouchUi {
         // The TV's words in this device's own ([TouchWords]): looked at a moment after the screen draws something
         // new, at most once in that moment (waiting for the screen to settle left a line unchanged for seconds on a
         // page that keeps moving, such as the guide: 14 Dec).
+        sayAsDevice(activity, decor)
+    }
+
+    /** A window over a page is a page of its own to Android: it gets this device's words too ("Room on this TV" stood on a tablet, 21 Dec). */
+    fun window(activity: Activity, decor: View) {
+        if (!Device.isTouch(activity)) return
+        words(decor, if (Device.kind(activity) == Device.Kind.PHONE) "phone" else "tablet")   // before it is first seen
+        sayAsDevice(activity, decor)
+    }
+
+    private fun sayAsDevice(activity: Activity, decor: View) {
         val device = if (Device.kind(activity) == Device.Kind.PHONE) "phone" else "tablet"
         var waiting = false
         var lastLook = 0L

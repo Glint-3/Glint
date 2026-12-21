@@ -130,7 +130,7 @@ object GlintArt {
     suspend fun find(context: Context, item: StreamItem): Art? {
         val ref = refOf(item) ?: return null
         synchronized(memory) { if (memory.containsKey(ref)) return withStory(context, item, memory[ref], read = true) }
-        saved(context, ref).let { (has, art) -> if (has) { synchronized(memory) { memory[ref] = art }; return withStory(context, item, art, read = true) } }
+        withContext(Dispatchers.IO) { saved(context, ref) }.let { (has, art) -> if (has) { synchronized(memory) { memory[ref] = art }; return withStory(context, item, art, read = true) } }
         val base = baseRef(item) ?: return null
         // Through the background queue (fd6): on-screen questions first, TMDB's pace kept; offline it
         // fails at once (as before). A screen that closes takes its question out of the queue.
@@ -143,7 +143,7 @@ object GlintArt {
         } ?: return null // Not answered: ask again another time.
         val story = found.story?.replace('|', '/')?.replace('\n', ' ')
         val art = Art(found.backdrop, found.logo, found.poster, story).takeIf { it.backdrop != null || it.logo != null || it.poster != null }
-        runCatching { Ratings.db.putArt(ref, RatingsDb.ArtRow(art?.backdrop, art?.logo, art?.poster, art?.story, RULES)) }
+        withContext(Dispatchers.IO) { runCatching { Ratings.db.putArt(ref, RatingsDb.ArtRow(art?.backdrop, art?.logo, art?.poster, art?.story, RULES)) } }
         synchronized(memory) { memory[ref] = art }
         return withStory(context, item, art, read = true)
     }

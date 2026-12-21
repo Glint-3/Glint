@@ -100,11 +100,24 @@ object FamilyReports {
         io.execute { rollDay(); if (appMb > sp.getLong("mem_peak", 0)) sp.edit().putLong("mem_peak", appMb).apply() }
     }
 
-    /** How long Home took to show at this start, in ms. */
+    /** How long Home took to show at this start, in ms (each of the day's starts: its middle and its slowest go in the daily line). */
     fun started(ms: Long) {
         if (!::app.isInitialized) return
-        io.execute { rollDay(); if (sp.getLong("start_ms", 0) == 0L) sp.edit().putLong("start_ms", ms).apply() }
+        io.execute {
+            rollDay()
+            val all = (sp.getString("home_all", "").orEmpty().split(',').filter { it.isNotEmpty() } + ms.toString()).takeLast(40)
+            sp.edit().putString("home_all", all.joinToString(",")).apply { if (sp.getLong("start_ms", 0) == 0L) putLong("start_ms", ms) }.apply()
+        }
     }
+
+    /** The screen stood still for [ms]. */
+    fun stopped(ms: Long, counts: Boolean) {
+        if (!::app.isInitialized) return
+        io.execute { rollDay(); if (counts) bump("stalls"); if (ms > sp.getLong("stop_max", 0)) sp.edit().putLong("stop_max", ms).apply() }
+    }
+
+    /** The middle of the day's starts (the lower one of two), or null. Plain; unit tested. */
+    internal fun middle(all: List<Long>): Long? = all.sorted().let { if (it.isEmpty()) null else it[(it.size - 1) / 2] }
 
     /** From the crash handler, on the crashing thread: kept at once (commit), sent at the next start. */
     fun crash(error: Throwable, screen: String) {
@@ -128,6 +141,17 @@ object FamilyReports {
             flushNow()
         }
     }
+
+    /** From Diag at a start: the last run froze on [screen] and never answered again. Android's own word on it comes first. */
+    fun frozenLastTime(at: Long, screen: String, where: String) {
+        if (!::app.isInitialized) return
+        io.execute {
+            if (anrTold) return@execute
+            bump("freezes")
+            enqueue("freeze", problemBody("freeze", at, "freeze@$screen", "Glint was closed before it answered again", where, freezeMs = 5_000, screen = screen))
+        }
+    }
+    private var anrTold = false   // (io thread only)
 
     @Volatile private var markAt = 0L
     @Volatile private var markScreen = ""
@@ -194,7 +218,7 @@ object FamilyReports {
         val now = SystemClock.elapsedRealtime()
         if (lastFlushAt != 0L && now - lastFlushAt < 60_000) return
         lastFlushAt = now
-        io.execute { flushNow() }
+        io.execute { runCatching { FamilySwitches.settle() }; flushNow(); runCatching { FullReport.maybe(app) } }
     }
 
     private fun flushNow() {
@@ -214,7 +238,10 @@ object FamilyReports {
                 continue
             }
             if (sentToday() >= DAY_LIMIT) { kept += item; continue }
-            val status = LibraryFetch.postProblem(server, code, item.optString("body"))
+            // The daily line says which switches act, and its answer brings the dashboard's list (FamilySwitches).
+            val daily = item.optString("kind") == "daily"
+            val body = item.optString("body").let { b -> if (daily) runCatching { JSONObject(b).put("sw", FamilySwitches.names()).toString() }.getOrDefault(b) else b }
+            val status = LibraryFetch.postProblem(server, code, body, if (daily) { text -> FamilySwitches.answered(text) } else null)
             if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintProblems", "${item.optString("kind")}: answer $status")
             when {
                 status == 200 -> countSent()
@@ -273,7 +300,7 @@ object FamilyReports {
     private fun enqueue(kind: String, body: String, commit: Boolean = false) {
         val items = queue() + JSONObject().put("kind", kind).put("at", System.currentTimeMillis()).put("body", body)
         // The newest are kept; a daily line is never pushed out by problems.
-        val keep = items.filter { it.optString("kind") == "daily" }.takeLast(2) + items.filter { it.optString("kind") != "daily" }.takeLast(QUEUE_MAX - 2)
+        val keep = items.filter { it.optString("kind") == "daily" }.takeLast(4) + items.filter { it.optString("kind") != "daily" }.takeLast(QUEUE_MAX - 2)
         val e = sp.edit().putString("queue", JSONArray(keep.sortedBy { it.optLong("at") }).toString())
         if (commit) e.commit() else e.apply()
     }
@@ -285,10 +312,18 @@ object FamilyReports {
     private fun rollDay() {
         val today = localDay()
         val day = sp.getString("day", null)
-        if (day == today) return
+        // An update in the middle of a day closes that day's line for the old version: before and after can be compared (21 Dec).
+        val version = LibraryUpdate.appVersion(BuildConfig.VERSION_NAME)
+        val was = sp.getString("counts_app", null)
+        if (day == today && was == version) return
+        if (day == today && was == null) { sp.edit().putString("counts_app", version).apply(); return }
         if (day != null) {
             val health = JSONObject()
             sp.getLong("start_ms", 0).takeIf { it > 0 }?.let { health.put("start_ms", it) }
+            val homes = sp.getString("home_all", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }
+            middle(homes)?.let { health.put("home_ms", it.coerceAtMost(600_000)) }
+            homes.maxOrNull()?.let { health.put("home_max_ms", it.coerceAtMost(600_000)) }
+            sp.getLong("stop_max", 0).takeIf { it > 0 }?.let { health.put("stop_max_ms", it.coerceAtMost(600_000)) }
             sp.getLong("mem_peak", 0).takeIf { it > 0 }?.let { health.put("mem_peak_mb", it) }
             runCatching { StorageUse.freeBytes(app) / 1_048_576 }.getOrNull()?.takeIf { it >= 0 }?.let { health.put("free_mb", it) }
             runCatching { StorageUse.parts(app).sumOf { it.bytes } / 1_048_576 }.getOrNull()?.let { health.put("app_mb", it) }
@@ -296,9 +331,10 @@ object FamilyReports {
             val c = counts()
             val zero = JSONObject()
             for (k in COUNTS) zero.put(k, c.optInt(k, 0))
-            enqueue("daily", dailyBody(day, zero, health))
+            enqueue("daily", dailyBody(day, zero, health, was ?: version))
         }
-        sp.edit().putString("day", today).putString("counts", "{}").putLong("start_ms", 0).putLong("mem_peak", 0).apply()
+        sp.edit().putString("day", today).putString("counts", "{}").putLong("start_ms", 0).putLong("mem_peak", 0)
+            .putString("counts_app", version).remove("home_all").remove("stop_max").apply()
     }
     private val COUNTS = listOf("crashes", "freezes", "stalls", "lists_failed", "live_failed", "video_failed")
 
@@ -318,6 +354,7 @@ object FamilyReports {
             android.app.ApplicationExitInfo.REASON_CRASH -> attachExit(exit)
             android.app.ApplicationExitInfo.REASON_ANR -> {
                 bump("freezes")
+                anrTold = true
                 enqueue("freeze", problemBody("freeze", info.timestamp, "anr@${lastScreen()}", "Android said Glint was not answering", "", exit = exit, screen = lastScreen()))
             }
             android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> {
@@ -380,8 +417,9 @@ object FamilyReports {
         return fit(o, screen)
     }
 
-    private fun dailyBody(day: String, counts: JSONObject, health: JSONObject): String =
-        head("daily", System.currentTimeMillis()).put("day", day).put("counts", counts).put("health", health).toString()
+    private fun dailyBody(day: String, counts: JSONObject, health: JSONObject, version: String): String =
+        head("daily", System.currentTimeMillis()).also { it.optJSONObject("tv")?.put("app", version) }   // the version these counts belong to
+            .put("day", day).put("counts", counts).put("health", health).toString()
 
     /** Within the keeper's 16 KB: the stack is shortened first, then the steps go. */
     private fun fit(o: JSONObject, screen: String): String {
@@ -471,7 +509,7 @@ object FamilyReports {
         if (!BuildConfig.GLINT_TEST || !::app.isInitialized) return
         io.execute {
             when (what) {
-                "daily" -> { sp.edit().putString("day", "2000-01-01").apply(); rollDay() }
+                "daily" -> { sp.edit().putString("day", "2000-01-01").remove("sent_day").apply(); rollDay() }   // (and the day's limit starts again)
                 "freeze" -> { bump("freezes"); enqueue("freeze", problemBody("freeze", System.currentTimeMillis(), "freeze@${Diag.screen}", "test", "", freezeMs = 5200, screen = Diag.screen)) }
                 else -> enqueue("marked", problemBody("marked", System.currentTimeMillis(), Diag.screen, "Other", "", screen = Diag.screen))
             }

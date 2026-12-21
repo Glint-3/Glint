@@ -47,8 +47,25 @@ object Updates {
     /** What people are shown: the version name, never the build number. */
     private val currentVersion: String get() = Glint.version
 
-    /** Checked once per app session automatically; the Home button checks on demand. */
-    var checkedThisSession = false
+    /**
+     * Looked for by itself whenever Home comes up (owner, 21 Dec: "when I open the app to see that there is an update",
+     * not searching). It was once per start: a TV keeps Glint for days, and one that woke before its Wi-Fi had looked
+     * in vain. Now again after [LOOK_AGAIN_MS], and soon after a look that got no answer.
+     */
+    private var looking = false
+    private var answeredAt = 0L
+    private var failedAt = 0L
+
+    /** Plain; unit tested. Times of the clock that never jumps; 0 = never. */
+    internal fun lookDue(now: Long, answered: Long, failed: Long): Boolean =
+        (answered == 0L || now - answered >= LOOK_AGAIN_MS) && (failed == 0L || now - failed >= LOOK_FAILED_MS)
+    private const val LOOK_AGAIN_MS = 3 * 3_600_000L
+    private const val LOOK_FAILED_MS = 60_000L
+
+    /** "Later" means later: the same version is offered again after half a day, a newer one at once. Plain; unit tested. */
+    internal fun offerDue(wallNow: Long, build: Int, offeredBuild: Int, offeredAt: Long): Boolean =
+        build != offeredBuild || wallNow - offeredAt >= OFFER_AGAIN_MS || wallNow < offeredAt
+    private const val OFFER_AGAIN_MS = 12 * 3_600_000L
 
     val currentBuild: Int get() = BuildConfig.VERSION_CODE
 
@@ -109,11 +126,26 @@ object Updates {
     fun checkQuietly(activity: Activity, scope: LifecycleCoroutineScope) {
         // Test builds (build 1) would always be offered the published release; only "Check for updates" asks.
         // A test build never offers an update by itself: it would be offered the published release over the work being tested.
-        if (BuildConfig.DEBUG || BuildConfig.GLINT_TEST || checkedThisSession) return
-        checkedThisSession = true
+        if ((BuildConfig.DEBUG || BuildConfig.GLINT_TEST) && testLatest == null || looking) return
+        if (!lookDue(android.os.SystemClock.elapsedRealtime(), answeredAt, failedAt)) return
+        looking = true
         scope.launch {
-            val release = try { latest() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            if (release != null && release.build > currentBuild && !activity.isFinishing) offer(activity, scope, release)
+            try {
+                var release = testLatest ?: latest()
+                // No answer: the TV may still be joining its Wi-Fi.
+                var tries = 0
+                while (release == null && tries++ < 4) { kotlinx.coroutines.delay(20_000); release = latest() }
+                if (release == null) { failedAt = android.os.SystemClock.elapsedRealtime(); return@launch }
+                if (release.build <= currentBuild) { answeredAt = android.os.SystemClock.elapsedRealtime(); return@launch }
+                // Only over Home itself: another page was opened meanwhile, it waits for the next time Home comes up.
+                if (activity.isFinishing || !activity.hasWindowFocus()) return@launch
+                answeredAt = android.os.SystemClock.elapsedRealtime()
+                val sp = activity.getSharedPreferences("app_updates", android.content.Context.MODE_PRIVATE)
+                if (!offerDue(System.currentTimeMillis(), release.build, sp.getInt("offered_build", 0), sp.getLong("offered_at", 0L))) return@launch
+                sp.edit().putInt("offered_build", release.build).putLong("offered_at", System.currentTimeMillis()).apply()
+                Diag.log("update", "build ${release.build} offered on Home")
+                offer(activity, scope, release)
+            } finally { looking = false }
         }
     }
 
@@ -162,6 +194,9 @@ object Updates {
         info.packageName == activity.packageName && build >= currentBuild
     }.getOrDefault(false)
     private fun apkFile(activity: Activity, build: Int) = File(updatesDir(activity), "xtream-tv-player-$build.apk")
+
+    /** Test builds only: a made-up newer release, found by the look Home makes by itself (nothing is asked of GitHub). */
+    @Volatile var testLatest: Release? = null
 
     /** Test builds only: a made-up room need (MB) so the "not enough room" window can be checked on a TV with room. */
     private var testNeedMb = 0L
@@ -310,7 +345,9 @@ object Updates {
             } catch (e: Exception) {
                 activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
             }
-            checkedThisSession = false
+            // Offered again as soon as Home is back.
+            answeredAt = 0L
+            activity.getSharedPreferences("app_updates", android.content.Context.MODE_PRIVATE).edit().remove("offered_build").apply()
             return
         }
         val uri = if (Build.VERSION.SDK_INT >= 24) {

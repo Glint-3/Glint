@@ -59,10 +59,24 @@ object LibraryJob {
     fun resume(context: Context) {
         val app = context.applicationContext
         val c = LibraryCode.normalize(prefs(app).getString("pending", null)) ?: return
-        if (thread?.isAlive == true || state.step != Step.IDLE) return
+        // Also after "no internet": a TV wakes before its Wi-Fi, and nobody presses Try again for work behind the screen.
+        val again = state.step == Step.IDLE || (state.step == Step.PROBLEM && state.problem == LibraryFetch.Problem.Kind.NO_INTERNET)
+        if (thread?.isAlive == true || !again) return
         Diag.log("library", "carrying on with the library after a stop")
         (app as? android.app.Application)?.let { LibraryNote.followOnHome(it) }
         check(app, c, startWhenFound = true)
+    }
+
+    /** The sleeping TV's job: a library left half way is carried on, and waited for (off the screen's thread). */
+    fun finishForJob(context: Context, stopped: () -> Boolean) {
+        val app = context.applicationContext
+        if (prefs(app).getString("pending", null) == null) return
+        main.post { runCatching { resume(app) } }
+        while (!stopped()) {
+            Thread.sleep(2_000)
+            if (prefs(app).getString("pending", null) == null) return
+            if (state.step == Step.PROBLEM && thread?.isAlive != true) return
+        }
     }
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("library", Context.MODE_PRIVATE)
@@ -148,7 +162,8 @@ object LibraryJob {
                     poster = { p -> if (posters.size < 15) { posters.add(p); set(State(Step.TAKING_IN, m.firstBytes, m.firstBytes, films, ArrayList(posters), prepDone = state.prepDone, prepAll = state.prepAll, stage = state.stage)) } })
                 app.getSharedPreferences("library", Context.MODE_PRIVATE).edit()
                     .putInt("version", m.version).putString("folder", LibraryCode.folderOf(c)).putLong("taken_at", System.currentTimeMillis()).putInt("films", r.films)
-                    .remove("pending").remove("undo_kept").remove("daily_day").remove("daily_ok_at").apply()
+                    .remove("pending").remove("undo_kept").remove("daily_day").remove("daily_ok_at")
+                    .remove("steps").remove("steps_for").remove("steps_in").remove("steps_all").apply()
                 // The import's own files are done with (a TV check found a TV 93% full): the matching and show files go;
                 // the title-details index and season files stay for the title pages.
                 for (p in m.match + m.show + listOfNotNull(m.scores, m.names, m.seasonsPopular)) runCatching { java.io.File(dir, p).delete() }   // review: the old library's day mark never drives the new one
@@ -196,6 +211,11 @@ object LibraryJob {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: android.content.Intent) {
                 i.getStringExtra("server")?.let { LibraryCode.setServerForTests(app, it.ifBlank { null }) }
+                // --es family_test on|off: a made-up family code for the made-up dashboard (glint_family_check.py). Never over a real code.
+                when (i.getStringExtra("family_test")) {
+                    "on" -> if (LibraryCode.saved(app) == null && LibraryCode.server(app).startsWith("http://127.0.0.1")) LibraryCode.save(app, "TESTTEST")
+                    "off" -> if (LibraryCode.saved(app) == "TESTTEST") LibraryCode.forget(app, tell = false)
+                }
                 if (i.getBooleanExtra("forget", false)) {
                     LibraryCode.forget(app)
                     app.getSharedPreferences("library", Context.MODE_PRIVATE).edit().remove("asked").remove("version").remove("folder").remove("pending").remove("undo_kept").apply()
@@ -297,6 +317,9 @@ object LibraryJob {
                 // --es daily_from 2026-09-01: the TV acts as if its last taken day were that day (step C: a TV off for
                 // months takes the catch-up first).
                 i.getStringExtra("daily_from")?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) }?.let { app.getSharedPreferences("library", Context.MODE_PRIVATE).edit().putString("daily_day", it).commit() }
+                // --es steps http://127.0.0.1:8090/ : a made-up catch-up of 128 files, taken in as a new TV would (LibraryUpdate.stepsTest)
+                i.getStringExtra("steps")?.let { app.getSharedPreferences("library", Context.MODE_PRIVATE).edit().putString("steps_test", it)
+                    .remove("daily_day").remove("daily_ok_at").remove("steps").remove("steps_for").remove("steps_in").remove("steps_all").commit() }
                 if (i.getBooleanExtra("daily", false)) Thread({ LibraryUpdate.run(app, "test") }, "library-update-test").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
                 if (i.hasExtra("minutes_off")) { RatingsFill.minutesOffForTests = i.getBooleanExtra("minutes_off", false); RatingsFill.rebuild() }
                 if (i.getBooleanExtra("open", false)) app.startActivity(GlintLibraryActivity.intent(app, setup = false).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

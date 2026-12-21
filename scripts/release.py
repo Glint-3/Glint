@@ -104,6 +104,9 @@ def main():
         stop("A unit test failed:\n" + (r.stdout + r.stderr)[-1500:])
 
     build = next_build()
+    notes = open(os.path.join(ROOT, "app", "src", "main", "java", "com", "osama", "xtreamtv", "WhatsNew.kt"), encoding="utf-8").read()
+    if f"Note({build}," not in notes:
+        stop(f"WhatsNew.kt has no line for build {build}: people would see no \"What's new\" after the update.")
     step(f"building build {build}")
     out_dir = os.path.join(ROOT, "app", "build", "outputs", "apk", "release")
     shutil.rmtree(out_dir, ignore_errors=True)

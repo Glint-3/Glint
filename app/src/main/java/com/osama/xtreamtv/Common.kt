@@ -88,6 +88,17 @@ class Prefs(context: Context) {
          */
         private val WATCHED_LOCK = Any()
 
+        /** (Starts with "continue": it moves, backs up and is cleared with the watching history.) */
+        private const val WATCHED_SERIES = "continue_series"
+        private const val WATCHED_SERIES_MAX = 60
+
+        /** [list] with [s] noted: one line per series, the newest time wins, the newest [WATCHED_SERIES_MAX] stay. Plain; unit tested. */
+        internal fun watchedSeriesWith(list: List<WatchedSeries>, s: WatchedSeries): List<WatchedSeries> {
+            val old = list.firstOrNull { it.seriesId == s.seriesId }
+            val now = if (old != null && old.at > s.at) old else s
+            return (list.filter { it.seriesId != s.seriesId } + now).sortedByDescending { it.at }.take(WATCHED_SERIES_MAX)
+        }
+
         // Read at every card that is drawn (the open playlist, the poster rule, the glow): kept in memory and
         // forgotten when the setting changes. Each look made a new Prefs and read the settings file's lock,
         // 8 to 12 times a card (code audit, 17 Dec).
@@ -731,15 +742,15 @@ class Prefs(context: Context) {
     }
 
     /** What was played in this playlist: Continue watching, the watched marks and where each title stopped. */
-    class History(val continueText: String?, val watched: Set<String>, val places: Map<String, Long>)
+    class History(val continueText: String?, val watched: Set<String>, val places: Map<String, Long>, val seriesText: String? = null)
 
     /** Clears this playlist's watching history; what it held is returned, for [restoreHistory]. */
     fun clearHistory(): History = synchronized(WATCHED_LOCK) {
         val places = HashMap<String, Long>()
         for ((k, v) in sp.all) if (WatchedMarks.isPlace(k) && v is Long) places[k] = v
-        val kept = History(sp.getString("continue", null), HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet()), places)
+        val kept = History(sp.getString("continue", null), HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet()), places, sp.getString(WATCHED_SERIES, null))
         val entries = readList("continue").mapNotNull { watchEntryFromJson(it) }
-        sp.edit().apply { remove("continue"); remove("watched"); places.keys.forEach { remove(it) } }.apply()
+        sp.edit().apply { remove("continue"); remove(WATCHED_SERIES); remove("watched"); places.keys.forEach { remove(it) } }.apply()
         entries.forEach { WatchNext.remove(app, activeId ?: LEGACY_ID, it.key) }
         kept
     }
@@ -748,6 +759,7 @@ class Prefs(context: Context) {
     fun restoreHistory(h: History) = synchronized(WATCHED_LOCK) {
         sp.edit().apply {
             if (h.continueText != null && !sp.contains("continue")) putString("continue", h.continueText)
+            if (h.seriesText != null && !sp.contains(WATCHED_SERIES)) putString(WATCHED_SERIES, h.seriesText)
             putStringSet("watched", HashSet((sp.getStringSet("watched", emptySet()) ?: emptySet()) + h.watched))
             for ((k, v) in h.places) if (!sp.contains(k)) putLong(k, v)
         }.apply()
@@ -800,7 +812,7 @@ class Prefs(context: Context) {
 
     /** Series in favorites or Continue watching. */
     fun followedSeriesIds(): Set<String> =
-        favoriteIds(ContentType.SERIES) + continueWatching(ContentType.SERIES).mapNotNull { it.seriesId }
+        favoriteIds(ContentType.SERIES) + continueWatching(ContentType.SERIES).mapNotNull { it.seriesId } + watchedSeries().map { it.seriesId }
 
     /**
      * The favourites' ids, and their works' keys (Foundations fd4): a star on one copy of a film
@@ -857,7 +869,39 @@ class Prefs(context: Context) {
         writeList("continue", all.toMutableList().also { it[at] = it[at].copy(duration = duration) }.map { it.toJson() })
     }
 
+    /**
+     * A series this viewer watches, kept also after its last episode is finished: Continue watching lets it go
+     * then, and with it "New episodes" forgot the series, or showed My list's copy instead of the version watched
+     * (owner, 21 Dec). [at]: when it was last watched (ms).
+     */
+    class WatchedSeries(val seriesId: String, val title: String, val image: String?, val at: Long)
+
+    /** The series watched here, the one watched last first. */
+    fun watchedSeries(): List<WatchedSeries> = readList(WATCHED_SERIES).mapNotNull { o ->
+        val id = o.optString("series").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        WatchedSeries(id, o.optString("title"), o.optString("image").ifEmpty { null }, o.optLong("at"))
+    }.sortedByDescending { it.at }
+
+    fun noteWatchedSeries(s: WatchedSeries) = writeWatchedSeries(watchedSeriesWith(watchedSeries(), s))
+
+    /** The viewer took the series off Continue watching by hand: its new episodes are not looked for any more. */
+    fun forgetWatchedSeries(seriesId: String) {
+        val all = watchedSeries()
+        if (all.any { it.seriesId == seriesId }) writeWatchedSeries(all.filter { it.seriesId != seriesId })
+    }
+
+    private fun writeWatchedSeries(list: List<WatchedSeries>) = writeList(WATCHED_SERIES, list.map {
+        JSONObject().put("series", it.seriesId).put("title", it.title).put("image", it.image ?: "").put("at", it.at)
+    })
+
+    /** Taken off by hand: its place goes, and the series is no longer followed for new episodes. */
+    fun removeByHand(key: String) {
+        (continueWatching(ContentType.SERIES).firstOrNull { it.key == key })?.seriesId?.let { forgetWatchedSeries(it) }
+        removeProgress(key)
+    }
+
     fun saveProgress(entry: WatchEntry) {
+        entry.seriesId?.let { noteWatchedSeries(WatchedSeries(it, entry.title, entry.image, entry.updated)) }
         // One entry per series: the episode watched last replaces the others.
         val before = readList("continue").mapNotNull { watchEntryFromJson(it) }
         val all = before.filter { it.key != entry.key && (entry.seriesId == null || it.seriesId != entry.seriesId) }
@@ -1295,7 +1339,7 @@ fun confirmRemoveProgress(activity: Activity, prefs: Prefs, item: StreamItem, on
     GlintWindow.confirm(activity, "Remove from Continue watching?", runCatching { Versions.shownName(item.copy(name = item.name.substringBefore("  ·  "))) }.getOrDefault(item.name) + ". The saved place is deleted too.", "Remove", danger = true, keep = "Keep") {
         // Kept for Undo (approved picture 6-5): the entry and its place come back as they were.
         val kept = (prefs.continueWatching(ContentType.MOVIE) + prefs.continueWatching(ContentType.SERIES)).firstOrNull { it.key == item.id }
-        prefs.removeProgress(item.id)
+        prefs.removeByHand(item.id)
         onRemoved()
         if (kept != null) MessagePill.showWithUndo(activity, "Removed from Continue watching", R.drawable.ic_g_trash) {
             prefs.saveProgress(kept)

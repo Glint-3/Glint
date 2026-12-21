@@ -112,6 +112,7 @@ object Diag {
             previous?.uncaughtException(thread, error)
         }
         io.execute { prune() }
+        FamilySwitches.init(application)
         FamilyReports.init(application)
         // The last session was in front of you and didn't end normally (no crash recorded): Android
         // closed it, usually for memory (2026-11-07: only guessed from a freeze followed by silence).
@@ -126,6 +127,7 @@ object Diag {
             }
         }
         sp.edit().putBoolean("diag_alive", false).apply()
+        frozenLastTime()
         application.registerActivityLifecycleCallbacks(Screens)
         application.registerComponentCallbacks(Memory)
         sp.registerOnSharedPreferenceChangeListener(settingsWatcher)
@@ -386,6 +388,9 @@ object Diag {
         io.execute { runCatching { File(app.filesDir, "debug_report.txt").writeText(report("Test report", sp.getLong("diag_shared_upto", 0L)).first) } }
     }
 
+    /** The Share report's own text, for the family dashboard ([FullReport]): nothing is marked as shared or cleared by it. */
+    internal fun fullReport(): String = synchronized(this) { report("Full report · ${stamp.format(Date())}", sp.getLong("diag_shared_upto", 0L)).first }
+
     private fun report(name: String, since: Long): Pair<String, Long> {
         prune()
         val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
@@ -423,6 +428,8 @@ object Diag {
      * The report's summary (2026-11-07): what went wrong and how fast things were, in one block, with
      * stable names ("  crashes: 0") so the computer can compare it with the previous report.
      */
+    private val HANG_S = Regex("blocked (?:over )?([0-9.]+) s")
+
     private fun summary(lines: List<String>, scope: String): String {
         val entries = lines.mapNotNull { l -> l.split('\t', limit = 4).takeIf { it.size == 4 }?.let { it[2] to it[3] } }
         fun count(kind: String, test: (String) -> Boolean = { true }) = entries.count { it.first == kind && test(it.second) }
@@ -452,7 +459,8 @@ object Diag {
         line("ended unexpectedly", count("ended"))
         line("freezes", count("freeze"))
         // The screen's thread blocked for over a second (HangWatch, fd19): how often, and the screen it happened on most.
-        line("screen thread blocked over 1 s", count("hang"))
+        line("screen thread blocked over 1 s", count("hang") { t -> (HANG_S.find(t)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f) >= 1f })
+        line("screen thread blocked 0.7 to 1 s", count("hang") { t -> (HANG_S.find(t)?.groupValues?.get(1)?.toFloatOrNull() ?: 1f) < 1f })
         entries.filter { it.first == "hang" }.mapNotNull { Regex(" on ([A-Za-z]+) · at ").find(it.second)?.groupValues?.get(1) }
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { line("blocked most on", "${it.key} (${it.value}x)") }
         line("highlight moved by itself", ui("moved by itself"))
@@ -1060,6 +1068,17 @@ object Diag {
 
     private var stuckStack: Array<StackTraceElement>? = null
 
+    private const val STUCK = "diag_stuck"
+
+    /** The last run froze and was closed before the screen answered again: told now, once. */
+    private fun frozenLastTime() {
+        val (at, screen, where) = stuckNote(sp.getString(STUCK, null) ?: return) ?: return sp.edit().remove(STUCK).apply()
+        sp.edit().remove(STUCK).apply()
+        val time = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(at))
+        log("freeze", "screen stopped responding at $time and Glint was closed before it answered again (over 5 s, $screen) · at $where")
+        FamilyReports.frozenLastTime(at, screen, where)
+    }
+
     private fun startWatchdog() {
         Thread {
             var stalledSince = 0L
@@ -1071,6 +1090,7 @@ object Diag {
                 // was reported as an 11-hour freeze). Start counting again.
                 if (SystemClock.elapsedRealtime() - slept > 4000 || started == 0) {
                     beat = SystemClock.elapsedRealtime()
+                    if (stalledSince != 0L) sp.edit().remove(STUCK).apply()
                     stalledSince = 0L
                     continue
                 }
@@ -1079,12 +1099,16 @@ object Diag {
                 if (gap > 5000 && stalledSince == 0L) {
                     stalledSince = beat
                     stuckStack = runCatching { Looper.getMainLooper().thread.stackTrace }.getOrNull()
+                    // Written down now, not only when it ends: a freeze that ends with Glint closed or the TV
+                    // switched off left no trace at all (found 21 Dec). The next start tells it (see [frozenLastTime]).
+                    sp.edit().putString(STUCK, "${System.currentTimeMillis()}\t$screen\t${stuckStack?.let(HangWatch::place) ?: "?"}").commit()
                 }
                 if (stalledSince != 0L && gap < 1500) {
                     log("freeze", "screen stopped responding for ${(beat - stalledSince) / 100 / 10.0} s ($screen)")
                     FamilyReports.freeze(beat - stalledSince, screen, stuckStack)
                     stalledSince = 0L
                     stuckStack = null
+                    sp.edit().remove(STUCK).apply()
                 }
             }
         }.apply { isDaemon = true; name = "diag-watchdog" }.start()
@@ -1132,4 +1156,10 @@ object Diag {
         override fun onConfigurationChanged(newConfig: Configuration) {}
         @Deprecated("Deprecated in Java") override fun onLowMemory() = log("memory", "the TV is out of memory · on $screen")
     }
+}
+
+/** "time, page, place" as the watchdog wrote it; null when it is not one. */
+internal fun stuckNote(note: String): Triple<Long, String, String>? {
+    val p = note.split("\t", limit = 3)
+    return Triple(p[0].toLongOrNull() ?: return null, p.getOrNull(1) ?: return null, p.getOrNull(2) ?: return null)
 }

@@ -56,4 +56,34 @@ class NewEpisodesTest {
     @Test fun theReportLineHasCountsOnly() {
         assertEquals("new episodes look: 12 series asked, 1 not answered, 3 ended (skipped), 0 over the limit, 2 with new episodes", NewEpisodes.lookLine(12, 1, 3, 0, 2))
     }
+
+    private fun seen(id: String, at: Long) = Prefs.WatchedSeries(id, "t$id", null, at)
+
+    @Test fun theVersionWatchedLastComesBeforeMyList() {
+        val got = NewEpisodes.followed(listOf(seen("turkish", 10), seen("dubbed", 20)), listOf(seen("listed", 0), seen("dubbed", 0)))
+        assertEquals(listOf("dubbed", "turkish", "listed"), got.keys.toList())
+    }
+
+    @Test fun manyFinishedSeriesLeaveRoomForMyList() {
+        val got = NewEpisodes.followed((1..60).map { seen("w$it", it.toLong()) }, (1..15).map { seen("m$it", 0) }).keys.toList()
+        assertEquals("w60", got.first())
+        assertEquals((1..15).map { "m$it" }, got.take(40).filter { it.startsWith("m") })
+    }
+
+    @Test fun aSeriesIsNotedOnceWithItsNewestTime() {
+        var l = Prefs.watchedSeriesWith(emptyList(), seen("a", 5))
+        l = Prefs.watchedSeriesWith(l, seen("b", 6))
+        l = Prefs.watchedSeriesWith(l, seen("a", 9))
+        l = Prefs.watchedSeriesWith(l, seen("a", 2))
+        assertEquals(listOf("a" to 9L, "b" to 6L), l.map { it.seriesId to it.at })
+        for (i in 0 until 100) l = Prefs.watchedSeriesWith(l, seen("s$i", 100L + i))
+        assertEquals(60, l.size)
+        assertEquals("s99", l.first().seriesId)
+    }
+
+    @Test fun theShowIsReadFromAWatchedMark() {
+        assertEquals("tmdb/show/1399", NewEpisodes.showOf("w:tmdb/show/1399:s2:e6"))
+        assertNull(NewEpisodes.showOf("w:tmdb/movie/603"))
+        assertNull(NewEpisodes.showOf("ep_123"))
+    }
 }

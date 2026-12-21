@@ -65,7 +65,9 @@ object HeavyGate {
         var long = false
         while (true) {
             val t = SystemClock.uptimeMillis()
-            val calm = t - XtreamApp.startedAt >= CALM_MS
+            // The calm start is for Home and the first moves: beside a film that plays with plenty ahead, the library's
+            // small steps need not wait for it (owner, 21 Dec: open and watch).
+            val calm = t - XtreamApp.startedAt >= CALM_MS || (name == "library day" && RatingsFill.playerIsOpen && PlayRoom.mayWrite())
             val quiet = t - Diag.lastKeyAt >= QUIET_MS
             val memory = memoryOk() || t - asked >= MEMORY_WAIT_MAX_MS
             if (calm && quiet && memory && turn.tryAcquire(1, TimeUnit.SECONDS)) {
@@ -78,6 +80,9 @@ object HeavyGate {
             if (!calm || !quiet || !memory) Thread.sleep(1_000)
         }
     }
+
+    /** Memory to spare for a big job (the library beside a playing video asks first). */
+    fun memoryFree(): Boolean = memoryOk()
 
     private fun memoryOk(): Boolean = runCatching {
         val rt = Runtime.getRuntime()
