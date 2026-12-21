@@ -27,7 +27,7 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "3.1.2"
+        versionName = "3.1.3"
         if (glintTest != null) {
             versionNameSuffix = " test $glintTest"
             applicationIdSuffix = ".glinttest"
