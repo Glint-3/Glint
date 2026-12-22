@@ -188,6 +188,10 @@ class SettingsActivity : AppCompatActivity() {
             override fun run() { view.text = GlintTopBar.clockText(this@SettingsActivity); view.postDelayed(this, 20_000) }
         }
         tick.run()
+        // Its next turn would keep the closed page in memory for up to 20 seconds.
+        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) { view.removeCallbacks(tick) }
+        })
     }
 
     // ---- Look changes: a new Settings opens over this one, then this one closes (no black flash) ----

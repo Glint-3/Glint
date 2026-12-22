@@ -379,15 +379,16 @@ private object FocusAudit {
     private fun scheduleText(new: View) {
         if (!BuildConfig.DEBUG && !BuildConfig.GLINT_TEST) return
         new.rootView.removeCallbacks(textCheck)
-        textRoot = new.rootView
+        textRoot = java.lang.ref.WeakReference(new.rootView)
         // 1.5 s still, not 0.5 s: while the remote moves along a row the walk landed between moves and cost frames (TV, 4 Dec).
         new.rootView.postDelayed(textCheck, 1500)
     }
 
     private const val SHORT_LABEL = 14
-    private var textRoot: View? = null
+    /** Weak: this check outlives every page, and held the last one looked at in memory after it closed (night test, 22 Dec). */
+    private var textRoot: java.lang.ref.WeakReference<View>? = null
     private val seen = HashSet<String>()
-    private val textCheck = Runnable { textRoot?.let { scan(it) } }
+    private val textCheck = Runnable { textRoot?.get()?.let { scan(it) } }
 
     private fun found(tag: String, logLine: String, reportLine: String) {
         if (!seen.add("${Diag.screen} $tag $logLine")) return

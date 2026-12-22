@@ -253,10 +253,29 @@ def check_as_tv():
            f"status bar {'kept' if shown is not False else 'hidden'}, Settings says {'this TV' if says_tv else 'not this TV'}, one tap on a channel {'plays' if one_tap else 'does not play'}")
 
 
+def ask_leaks():
+    """The leak finder's list (DebugChecks), asked while Glint still runs: this check closes Glint at its end, and a
+    closed app never answers (night tests: "the leak finder did not finish", every tablet run until 22 Dec).
+    Told, not judged, as on the TVs: qa/glint-on-emulator.sh collects the "GlintLeak" lines."""
+    def lines():
+        return [l for l in adb("logcat", "-d", "-s", "GlintLeak:I").splitlines() if "GlintLeak" in l]
+    before = len(lines())
+    adb("shell", "am", "broadcast", "-a", "glint.test.LEAKS", "-p", PKG)
+    for _ in range(20):
+        time.sleep(2)
+        new = lines()[before:]
+        if any("done:" in l for l in new):
+            print("   closed pages still in memory: " + "; ".join(l.split(": ", 1)[-1] for l in new if "asked" not in l))
+            return
+    print("   the leak finder did not answer")
+
+
 def main():
     try:
         check_tablet()
+        ask_leaks()
         check_as_tv()
+        ask_leaks()
     finally:
         # The device is itself again, whatever happened.
         adb("shell", "setprop", "debug.glint.device", "none")
