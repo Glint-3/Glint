@@ -72,6 +72,12 @@ class CombinedClues(private val packed: PackedClues, private val own: OwnClues =
         return byRef.values.toList()
     }
 
+    /** The files the list does not already answer with [ref]. */
+    fun notInList(ref: String, files: List<String>): List<String> {
+        val said = packed.posters(files)
+        return files.filter { said[it] != ref }
+    }
+
     override fun shared(keys: Collection<String>): Set<String> =
         keys.distinct().sortedBy(Format2::group).filter { k -> names(k).map { it.ref }.distinct().size >= 2 }.toSet()
 
@@ -107,6 +113,16 @@ object Clues {
     private fun src(): ClueSource { if (!checked) refresh(); return source }
 
     val usingPacked: Boolean get() = src() is CombinedClues
+
+    /**
+     * Of a film's poster [files], the ones worth a row of this TV's own: with the complete list in, those it does not
+     * already give to that film (22 Dec: every poster of every film read ahead was saved again, 550,009 rows on the
+     * owner's TV). Everything when there is no list, or on a failure.
+     */
+    fun postersToKeep(ref: String, files: List<String>): List<String> {
+        val c = src() as? CombinedClues ?: return files
+        return runCatching { c.notInList(ref, files) }.getOrDefault(files)
+    }
 
     /** Null on any failure: a title is then simply not decided now. */
     fun poster(file: String): String? = runCatching { src().poster(file) }.getOrNull()

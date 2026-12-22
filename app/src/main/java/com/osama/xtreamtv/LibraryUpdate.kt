@@ -738,7 +738,7 @@ object LibraryUpdate {
 
     /**
      * With the complete list in (and its changes layer), a day's names and posters of films on no playlist are not
-     * kept as rows (7 Dec: they piled up again day after day); those of films on the playlists stay (Search, own posters).
+     * kept as rows (7 Dec: they piled up again day after day); the names of films on the playlists stay (Search).
      * Null: the list is not in, everything is kept.
      */
     private fun filmsHere(): Set<String>? {
@@ -763,7 +763,8 @@ object LibraryUpdate {
                 val w1 = SystemClock.uptimeMillis(); t.waited += w1 - w0
                 Ratings.saver.submit {
                     val names = if (here == null) p.names else p.names.filter { it.ref in here }
-                    val posters = if (here == null) p.posters else p.posters.filter { it.second in here }
+                    // With the list in, the library's poster rows are never read (only the TV's own are).
+                    val posters = if (here == null) p.posters else emptyList()
                     if (names.isNotEmpty() || posters.isNotEmpty()) db.putLibraryClues(names, posters)
                     db.putLibraryDaily(p.works, p.art)
                     db.removeLibraryRef(p.gone)

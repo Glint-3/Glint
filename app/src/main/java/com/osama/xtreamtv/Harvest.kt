@@ -336,10 +336,11 @@ object Harvest {
      */
     fun store(ref: String, r: Read) {
         val db = Ratings.db
-        runCatching { db.inOneGo { storeParts(db, ref, r) } }
+        val posters = Clues.postersToKeep(ref, r.posterFiles)   // read before the write begins
+        runCatching { db.inOneGo { storeParts(db, ref, r, posters) } }
     }
 
-    private fun storeParts(db: RatingsDb, ref: String, r: Read) {
+    private fun storeParts(db: RatingsDb, ref: String, r: Read, posters: List<String>) {
         runCatching {
             db.putArt(ref, RatingsDb.ArtRow(r.art.backdrop, r.art.logo, r.art.poster, r.art.story?.replace('|', '/')?.replace('\n', ' '), GlintArt.RULES))
             db.putArt("$ref|ar", RatingsDb.ArtRow(r.artArabic.backdrop, r.artArabic.logo, r.artArabic.poster, r.artArabic.story?.replace('|', '/')?.replace('\n', ' '), GlintArt.RULES))
@@ -350,6 +351,6 @@ object Harvest {
         }
         val kind = kindOf(ref)
         val names = r.names.mapNotNull { nameKey(kind, it) }.distinct()
-        runCatching { db.putClues(ref, r.posterFiles, names, r.year, RatingsDb.CLUE_TMDB, VERSION, r.rating) }
+        runCatching { db.putClues(ref, posters, names, r.year, RatingsDb.CLUE_TMDB, VERSION, r.rating) }
     }
 }

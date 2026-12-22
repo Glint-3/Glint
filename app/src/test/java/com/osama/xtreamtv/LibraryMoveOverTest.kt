@@ -87,11 +87,61 @@ class LibraryMoveOverTest {
     @Test fun aStopHalfWayGoesOnFromWhereItWas() {
         fill()
         var steps = 0
-        val half = LibraryMoveOver.run(db.writableDatabase, keepGoing = { steps++ < 100 }, batch = 16)
+        val half = LibraryMoveOver.run(db.writableDatabase, keepGoing = { steps++ < 1 }, batch = 1)
         assertFalse(half.done)
         assertTrue(LibraryMoveOver.due(db.writableDatabase))
         val rest = LibraryMoveOver.run(db.writableDatabase)
         assertTrue(rest.done)
         assertEquals(2, half.names + rest.names); assertEquals(1, half.posters + rest.posters)
+    }
+
+    private fun meta(k: String, v: String?) =
+        if (v == null) db.writableDatabase.execSQL("DELETE FROM meta WHERE k = ?", arrayOf(k))
+        else db.writableDatabase.execSQL("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", arrayOf(k, v))
+
+    /** A TV cleaned before 22 Dec: its poster rows once more, its names (and Search's word list) left as they are. */
+    @Test fun aTvCleanedBeforeClearsOnlyItsPosterRowsAgain() {
+        LibraryMoveOver.run(db.writableDatabase)
+        fill()
+        assertFalse(LibraryMoveOver.due(db.writableDatabase))
+        meta("moveover_posters", null)
+        assertTrue(LibraryMoveOver.due(db.writableDatabase))
+        val r = LibraryMoveOver.run(db.writableDatabase)
+        assertTrue(r.done); assertEquals(0, r.names); assertEquals(1, r.posters)
+        assertTrue(hasName(Harvest.nameKey("MOVIE", "Something Else")!!, "tmdb/movie/1001"))
+        assertFalse(LibraryMoveOver.due(db.writableDatabase))
+    }
+
+    /** A new list that arrives while the second pass is half way still gets its names cleaned. */
+    @Test fun aNewListHalfWayStartsWithItsNames() {
+        LibraryMoveOver.run(db.writableDatabase)
+        fill(); meta("moveover_posters", null)
+        assertFalse(LibraryMoveOver.run(db.writableDatabase, keepGoing = { false }).done)
+        meta("moveover_done", "0")
+        assertEquals(2, LibraryMoveOver.run(db.writableDatabase).names)
+    }
+
+    /** A film of the changes layer: its poster rows go by what the layer says, and the answers stay the same. */
+    @Test fun aChangedFilmGoesByTheLayer() {
+        PackedLayer.apply(db.writableDatabase, listOf(PackedLayer.Change.Card("m1001", 1984, null, 100, "0123456789abcdef", emptyMap(), listOf("NEWPOST1"))))
+        poster("NEWPOST1abcdefghijklmno.jpg", "tmdb/movie/1001")       // the layer gives it to 1001: goes
+        poster("AAAAAAA1abcdefghijklmno.jpg", "tmdb/movie/1001")       // no longer among its posters: stays
+        val c = { CombinedClues(Format2Store.clues(db.writableDatabase)!!, object : CombinedClues.OwnClues {
+            override fun poster(file: String) = db.posterClueOwn(file)
+            override fun names(key: String) = db.nameCluesOwn(key)
+            override fun minutes(ref: String) = db.workMinutes(ref)
+        }) }
+        val files = listOf("NEWPOST1abcdefghijklmno.jpg", "AAAAAAA1abcdefghijklmno.jpg")
+        val before = files.map { c().poster(it) }
+        LibraryMoveOver.run(db.writableDatabase)
+        assertFalse(hasPoster(files[0])); assertTrue(hasPoster(files[1]))
+        assertEquals(before, files.map { c().poster(it) })
+    }
+
+    /** Only the posters the list does not already give to the film are worth a row. */
+    @Test fun aFilmReadAheadKeepsOnlyWhatTheListLacks() {
+        val c = CombinedClues(Format2Store.clues(db.writableDatabase)!!)
+        val files = listOf("AAAAAAA1abcdefghijklmno.jpg", "SHARED01abcdefghijklmno.jpg", "BBBBBBB2abcdefghijklmno.jpg", "UNKNOWN9abcdefghijklmno.jpg")
+        assertEquals(files.drop(1), c.notInList("tmdb/movie/1001", files))
     }
 }
