@@ -177,7 +177,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         private val lastPlaces = HashMap<ContentType, Pair<Int, Int>>()
 
         /** Glint is in the background and the TV is short of memory: the pages' kept rows go too. */
-        fun releaseRows() { forgetNames(); android.os.Handler(android.os.Looper.getMainLooper()).post { memo.clear() } }
+        fun releaseRows() { forgetNames(); PageSnapshot.release(); android.os.Handler(android.os.Looper.getMainLooper()).post { memo.clear() } }
 
         // The clean name as shown (the text rules fold it for comparing and filing: fd12).
         private fun nameOf(item: StreamItem): String = nameMemo.getOrPut(nameKey(item)) { Versions.clean(item.name, item.year) }
@@ -201,9 +201,11 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
          * row (owner, 28 Nov).
          */
         /** One card per film or series, the latest copy (as on Home; owner, 28 Nov: Game of Thrones twice on Series). */
-        private fun continueEntriesOf(prefs: Prefs, type: ContentType): List<WatchEntry> =
+        // [byName]: a title's copies told by their names alone. Asked off the screen's thread, the scores answer only once all of
+        // them are in memory: 1 to 1.5 s right after a start (25 Dec), which a saved page does not wait for.
+        private fun continueEntriesOf(prefs: Prefs, type: ContentType, byName: Boolean = false): List<WatchEntry> =
             prefs.continueWatching(type).sortedByDescending { it.updated }.let { all ->
-                if (all.size < 2) all else { val names = HashMap<String, Pair<String, Int?>>(); ContinueRow.onePerWork(all) { ContinueRow.workOf(it, true, names) }.map { it.shown } }
+                if (all.size < 2) all else { val names = HashMap<String, Pair<String, Int?>>(); ContinueRow.onePerWork(all) { ContinueRow.workOf(it, true, names, byName) }.map { it.shown } }
             }.take(15)
 
         /** Off the screen's thread. A file that gave no length takes the library's, as on Home (emulator check 28 Nov). */
@@ -226,6 +228,25 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             return works.values.toList().also { worksMemo = Triple(key, all, it) }
         }
 
+        /** What a saved page's pictures depend on: another setting now, and it is not used. */
+        private fun guardOf(context: Context) = "posters:${Prefs.officialPostersNow(context)}"
+
+        /** Keeps the main page's rows for the next opening ([PageSnapshot]); each card with the picture it shows. Off the screen's thread. */
+        private fun keep(context: Context, prefs: Prefs, type: ContentType, made: Made, count: Int) {
+            // Before the saved answers are in memory a card would be kept with a lesser picture (as on Home).
+            if (!Ratings.loaded) return
+            val pl = prefs.activeId ?: return
+            fun pic(i: StreamItem) = i.copy(image = Ratings.shownPoster(i) ?: i.image)
+            val rows = made.rows.filter { !it.all && it.key != null }.map { r ->
+                PageSnapshot.Row(r.key!!, r.name, r.count, r.more, r.note, r.kind, r.items.take(PageSnapshot.ROW_MAX).map(::pic),
+                    r.tiles.take(PageSnapshot.ROW_MAX).map { t -> PageSnapshot.Tile(t.name, t.sub, pic(t.item), t.open, t.faces.map(::pic)) })
+            }
+            PageSnapshot.save(context, pl, type, PageSnapshot.Page(guardOf(context), prefs.favoriteIds(type).hashCode(), count, rows,
+                made.choices.map { PageSnapshot.Choice(it.id, it.name, it.count) }))
+        }
+
+        private fun rowOf(r: PageSnapshot.Row) = Row(r.name, r.count, r.more, r.items, r.kind, r.tiles.map { Tile(it.name, it.sub, it.item, it.open, it.faces) }, r.note, key = r.key)
+
         @Volatile private var preparing = false
 
         /**
@@ -238,6 +259,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             preparing = true
             Jobs.launch("catalog warm", Jobs.Priority.REST, slow, Jobs.Service.PROVIDER) {
                 try {
+                    // The saved pages are read first: opened in the next seconds, a page draws them at once.
+                    Prefs(app).activeId?.let { pl -> for (type in listOf(ContentType.MOVIE, ContentType.SERIES)) PageSnapshot.load(app, pl, type, guardOf(app)) }
                     // After Home's hand-off and its first moves (20 Nov: started at 2.5 s, its reads of the
                     // library made the glide and the hero stutter on the TV).
                     kotlinx.coroutines.delay(8_000)
@@ -264,7 +287,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                         val every = maker.everyRows(all)
                         // Only if nothing it was made from changed meanwhile, and no page made it first.
                         if (keyOf(prefs, type) == key && memo[slot]?.key != key && (first.isNotEmpty() || genres.isNotEmpty() || rest.isNotEmpty()))
-                            memo[slot] = Made(key, maker.arrange(first + genres + rest) + every, list, maker.entries)
+                            Made(key, maker.arrange(first + genres + rest) + every, list, maker.entries).let { memo[slot] = it; keep(app, prefs, type, it, all.size) }
+                        PageSnapshot.release(type)
                         android.util.Log.i("GlintSpeed", "catalog ${type.name} prepared ${android.os.SystemClock.uptimeMillis() - started} ms")
                     }
                     }
@@ -292,7 +316,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
      * Works out a page's rows. Apart from the screen, so that a page can be worked out before it
      * is opened ([warm]).
      */
-    private class Maker(val context: Context, val type: ContentType, val scope: Scope, val prefs: Prefs, val entries: HashMap<String, WatchEntry>) {
+    private class Maker(val context: Context, val type: ContentType, val scope: Scope, val prefs: Prefs, val entries: MutableMap<String, WatchEntry>) {
         val word get() = if (type == ContentType.SERIES) "series" else "movies"
         var pageCount = 0
 
@@ -317,11 +341,12 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             return rows.map { r -> Row(r.name, r.count, r.more, r.items.map { swap[it] ?: it }, r.kind, r.tiles, r.note, r.all, r.key) }
         }
 
-        /** What opens the page: Continue watching, the newest good titles, the ten best. Quick to work out. */
-        fun firstRows(all: List<StreamItem>, d: RatingsDb.TasteData?): List<Row> {
+        /** The rows that are the viewer's own: new episodes of their series, Continue watching. They need no list: read fresh in a moment. */
+        fun ownRows(byName: Boolean = false): List<Row> {
             val rows = ArrayList<Row>()
-            val watching = continueEntriesOf(prefs, type)
-            entries.clear()
+            val watching = continueEntriesOf(prefs, type, byName)
+            // (Not emptied first: the cards of a saved page on the screen read them meanwhile.)
+            entries.keys.retainAll(watching.mapTo(HashSet()) { it.key })
             // New episodes of your series (approved 2026-11-17): first, when there are any.
             if (type == ContentType.SERIES) {
                 val fresh = NewEpisodes.cached(context)
@@ -333,6 +358,30 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 entries[e.key] = e
                 continueCardOf(e)
             }, kind = CONTINUE, key = "continue")
+            return rows
+        }
+
+        /**
+         * A saved page as it opens now: the viewer's own rows fresh, the others as they were. My list is the saved one
+         * while the favourites are the same (its cards are the best copies, found with the whole list).
+         */
+        fun fromSaved(page: PageSnapshot.Page): List<Row> {
+            val kept = page.rows.filter { it.key != "new_episodes" && it.key != "continue" }.map(::rowOf)
+            val mine = prefs.favorites(type)
+            val rows = if (page.mine == prefs.favoriteIds(type).hashCode()) kept else {
+                val at = kept.indexOfFirst { it.key == "my_list" }
+                val rest = kept.filter { it.key != "my_list" }
+                if (mine.isEmpty()) rest else {
+                    val to = if (at >= 0) at else if (mine.size >= ROW_MIN) 0 else rest.indexOfFirst { it.key == "new" } + 1
+                    rest.take(to) + Row("My list", 0, null, mine.take(ROW_CARDS), key = "my_list") + rest.drop(to)
+                }
+            }
+            return arrange(ownRows(byName = !Ratings.loaded) + rows)
+        }
+
+        /** What opens the page: Continue watching, the newest good titles, the ten best. Quick to work out. */
+        fun firstRows(all: List<StreamItem>, d: RatingsDb.TasteData?): List<Row> {
+            val rows = ArrayList(ownRows())
             // My list right under it, from the first favourite on (owner, 2026-11-16: resume and favourites are rows).
             val mine = prefs.favorites(type)
             if (mine.size >= ROW_MIN) rows += Row("My list", 0, null, mine.take(ROW_CARDS), key = "my_list")
@@ -841,7 +890,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         if (!hasWindowFocus() || !row.isShown) { if (tries < 25) column.postDelayed({ restorePlace(tries + 1) }, 80) else place = null; return }
         val card = row.layoutManager?.findViewByPosition(pos)
         if (card == null) {
-            row.scrollToPosition(pos)
+            // Only a row that has drawn its cards: before that, a card on its first screen was slid to the left edge (25 Dec).
+            if (row.childCount > 0) row.scrollToPosition(pos)
             if (tries < 25) column.postDelayed({ restorePlace(tries + 1) }, 80) else place = null
             return
         }
@@ -939,8 +989,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             lifecycleScope.launch { runCatching { everything = Session.all(api, type) } }
             return
         }
-        showSkeleton()
         if (!scope.none) {
+            showSkeleton()
             loadJob = lifecycleScope.launch {
                 try {
                     val started = android.os.SystemClock.uptimeMillis()
@@ -982,6 +1032,19 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
             try {
                 val started = android.os.SystemClock.uptimeMillis()
                 fun took() = android.os.SystemClock.uptimeMillis() - started
+                // The page as it was last time, at once (step 3 piece 4); the whole list is read and sorted behind it.
+                val saved = if (pendingAllBest) null else withContext(Dispatchers.IO) {
+                    prefs.activeId?.let { pl -> PageSnapshot.load(this@CatalogActivity, pl, type, guardOf(this@CatalogActivity)) }
+                        ?.let { p -> runCatching { maker.fromSaved(p) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { p to it } }
+                }
+                if (saved != null) {
+                    val (page, rows) = saved
+                    if (choices.isEmpty()) choices = page.choices.map { Choice(it.id, it.name, it.count) }
+                    show(rows)
+                    setOrdering(page.count)
+                    android.util.Log.i("GlintSpeed", "catalog ${type.name} saved rows ${took()} ms (${rows.size} rows)")
+                    Diag.ready(if (type == ContentType.SERIES) "Series" else "Movies", "saved rows", loadStartedAt)
+                } else showSkeleton()
                 val all = Session.all(api, type)
                     everything = all
                 val d = withContext(Dispatchers.Default) { prefs.activeId?.let { Taste.refs(it) } }
@@ -1024,7 +1087,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 val first = withContext(Dispatchers.Default) { firstRows(all, d) }
                 // Rows moved by the viewer: all of them first, so they come in the chosen order (no jump as they arrive).
                 val ordered = maker.arranged()
-                if (!ordered) show(maker.arrange(first))
+                if (!ordered && saved == null) show(maker.arrange(first))
                 // Arranged: what is ready shows at once, unless the provider's categories were moved above it.
                 val order = prefs.catalogRowOrder(type)
                 fun before(a: String, b: String) = order.indexOf(a).let { i -> i >= 0 && i < order.indexOf(b) }
@@ -1033,14 +1096,18 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 // Genres next (the rows right under the first two), the provider's categories last.
                 val genres = withContext(Dispatchers.Default) { genreRows(all, d) }
                 val catsFirst = ordered && (first + genres).any { r -> r.key != null && before("categories", r.key) } && "categories" !in prefs.catalogRowHidden(type)
-                if (!ordered) { waiting.addAll(maker.arrange(genres)); buildAhead() }
+                if (saved != null) Unit   // (all its rows are there: they change together, below)
+                else if (!ordered) { waiting.addAll(maker.arrange(genres)); buildAhead() }
                 else if (!catsFirst) show(maker.arrange(first + genres))
                 android.util.Log.i("GlintSpeed", "catalog ${type.name} genre rows ${took()} ms")
                 val categories = runCatching { Session.categoryCache[type] ?: api.categories(type).also { Session.categoryCache[type] = it } }.getOrDefault(emptyList())
                 val (rest, list) = withContext(Dispatchers.Default) { categoryRows(all, d, categories) }
                 android.util.Log.i("GlintSpeed", "catalog ${type.name} all rows ${took()} ms (${first.size + genres.size + rest.size} rows)")
-                if (catsFirst) show(maker.arrange(first + genres + rest)) else waiting.addAll(maker.arrange(rest))
+                if (saved != null) joinFresh(maker.arrange(first + genres + rest))
+                else if (catsFirst) show(maker.arrange(first + genres + rest)) else waiting.addAll(maker.arrange(rest))
                 setOrdering(all.size)
+                // Kept for the next opening now, not after the long sorting below: whoever leaves before its end has it too.
+                withContext(Dispatchers.IO) { keep(applicationContext, prefs, type, Made(key, maker.arrange(first + genres + rest), list), all.size); PageSnapshot.release(type) }
                 // The main page ends like every other page: all of it, with Sort, Filter and the letters.
                 // Late, on one quiet thread of its own: 22,000 names put in order took the TV's whole
                 // strength for a minute and every page waited behind it (owner, 2026-11-16: the app closed).
@@ -1059,7 +1126,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 }
                 memo[slot] = Made(key, maker.arrange(first + genres + rest) + everyRow, list, HashMap(entries))
                 buildAhead()
-                if (place != null) restorePlace() else landOnFirst()
+                // (A saved page has been in use for a while: whoever went up to the tabs meanwhile stays there.)
+                if (place != null) restorePlace() else if (saved == null || !usedSinceOpening()) landOnFirst()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1108,7 +1176,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         orderNote = null
         if (::buttons.isInitialized && currentFocus?.let { f -> generateSequence(f) { it.parent as? View }.none { it === buttons } && generateSequence(f) { it.parent as? View }.any { it === column } } == true) (lander ?: nameButton)?.requestFocus()
         for (i in column.childCount - 1 downTo 0) if (column.getChildAt(i) !== buttons) column.removeViewAt(i)
-        built.clear(); reasons.clear(); waiting.clear(); allLists.clear(); parked.clear()
+        built.clear(); rowOf.clear(); titleOf.clear(); later.clear(); reasons.clear(); waiting.clear(); allLists.clear(); parked.clear()
         allHeader = null; allTitleLine = null; sortPill = null; filterPill = null; allFilterUi = null
         pinned?.visibility = View.GONE
         hideLetters()
@@ -1712,7 +1780,63 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         return false
     }
 
-    private fun show(rows: List<Row>) {
+    /** What each row built shows, and its title's view. */
+    private val rowOf = HashMap<RecyclerView, Row>()
+    private val titleOf = HashMap<RecyclerView, TextView>()
+    /** Today's cards for the row the remote is in: they come once the highlight has left it. */
+    private val later = HashMap<RecyclerView, Row>()
+
+    private fun usedSinceOpening() = lastDownAt > loadStartedAt
+
+    /**
+     * Today's rows ([fresh]) take the place of a saved page's. The same rows in the same order (nearly always): each
+     * changes in place, the ones not built yet are simply today's. Otherwise the page is drawn again, the highlight on the
+     * row and card where it was.
+     */
+    private fun joinFresh(fresh: List<Row>) {
+        if (fresh.isEmpty()) return
+        val same = built.size <= fresh.size && built.indices.all { i -> rowOf[built[i]]?.let { it.key == fresh[i].key && it.kind == fresh[i].kind } == true }
+        android.util.Log.i("GlintSpeed", "catalog ${type.name} today's rows join: ${if (same) "in place" else "drawn again"}, ${built.size} built of ${fresh.size}")
+        if (!same) {
+            val here = placeOf(currentFocus)
+            val key = here?.let { rowOf[built[it.first]]?.key }
+            val to = if (usedSinceOpening() && key != null) fresh.indexOfFirst { it.key == key } else -1
+            if (here != null && to >= 0) place = to to here.second
+            show(fresh, land = here != null || !usedSinceOpening())
+            return
+        }
+        waiting.clear()
+        waiting.addAll(fresh.drop(built.size))
+        // One row at a time: ten cards drawn again in one go is a late frame on a TV.
+        built.toList().forEachIndexed { i, list -> column.postDelayed({ if (rowOf.containsKey(list)) refreshRow(list, fresh[i]) }, i * 120L) }
+        buildAhead()
+    }
+
+    private fun refreshRow(list: RecyclerView, row: Row) {
+        val old = rowOf[list] ?: return
+        fun ids(l: List<StreamItem>) = l.map { it.type to it.id }
+        val sameCards = ids(old.items) == ids(row.items)
+        val sameTiles = old.tiles.size <= row.tiles.size && old.tiles.indices.all { i -> old.tiles[i].let { a -> row.tiles[i].let { b ->
+            a.open == b.open && a.name == b.name && a.sub == b.sub && a.item.id == b.item.id && ids(a.faces) == ids(b.faces) } } }
+        // The remote is in this row: its cards do not change under the highlight.
+        if ((!sameCards || !sameTiles) && list.hasFocus() && usedSinceOpening()) { later[list] = row; return }
+        later.remove(list)
+        rowOf[list] = row
+        titleOf[list]?.let { nameRow(it, row) }
+        reasons[list] = row.name
+        if (row.key == "continue") { refreshContinue(); return }
+        when (val a = list.adapter ?: parked[list]) {
+            is ItemAdapter -> a.submit(row.items)
+            is TileAdapter -> {
+                val had = a.tiles.size
+                a.tiles = row.tiles
+                if (!sameTiles) a.notifyDataSetChanged() else if (row.tiles.size > had) a.notifyItemRangeInserted(had, row.tiles.size - had)
+            }
+            is EpisodeAdapter -> if (!sameTiles || old.tiles.size != row.tiles.size) EpisodeAdapter(row.tiles, list).let { if (list.adapter != null) list.adapter = it else parked[list] = it }
+        }
+    }
+
+    private fun show(rows: List<Row>, land: Boolean = true) {
         allTitles = rows.filter { it.all }.flatMap { it.items }
         allBase = allTitles
         allSort = 0
@@ -1735,7 +1859,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
                 column.post { settleFirstRow() }
             }
         }
-        if (place != null) restorePlace() else landOnFirst()
+        if (place != null) restorePlace() else if (land) landOnFirst()
         buildAhead()
     }
 
@@ -1781,7 +1905,8 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
 
 
 
-    private val entries = HashMap<String, WatchEntry>()
+    // (Read by the cards while the rows are worked out again behind a saved page.)
+    private val entries: MutableMap<String, WatchEntry> = java.util.concurrent.ConcurrentHashMap<String, WatchEntry>()
     private val maker by lazy { Maker(this, type, scope, prefs, entries) }
     private fun firstRows(all: List<StreamItem>, d: RatingsDb.TasteData?) = maker.firstRows(all, d)
     private fun genreRows(all: List<StreamItem>, d: RatingsDb.TasteData?) = maker.genreRows(all, d)
@@ -1812,7 +1937,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         val slot = "${type.name}:${Scope().key}"
         memo[slot]?.let { m ->
             memo[slot] = Made(pageKey(), m.rows.map { row ->
-                if (row.kind == SMALL_TILES) Row(row.name, row.count, row.more, row.items, row.kind, pinnedFirst(row.tiles) { it.open.removePrefix("more:cat:") }, row.note, row.all) else row
+                if (row.kind == SMALL_TILES) Row(row.name, row.count, row.more, row.items, row.kind, pinnedFirst(row.tiles) { it.open.removePrefix("more:cat:") }, row.note, row.all, row.key) else row
             }, m.choices.take(1) + pinnedFirst(m.choices.drop(1)) { it.id }, m.entries)
         }
         // The row of category tiles on this page, when it is built.
@@ -1847,22 +1972,29 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         })
     }
 
+    /** A row's title: its name, then its note or count, quieter. */
+    private fun nameRow(title: TextView, row: Row) {
+        val note = row.note ?: if (row.count > 0) "%,d %s".format(row.count, word) else null
+        title.text = if (note != null) android.text.SpannableStringBuilder(row.name).apply {
+            val at = length
+            append("   $note")
+            setSpan(android.text.style.ForegroundColorSpan(themeColor(R.attr.appTileCount)), at, length, 0)
+            setSpan(android.text.style.RelativeSizeSpan(0.72f), at, length, 0)
+        } else row.name
+        title.visibility = if (row.name.isEmpty()) View.GONE else View.VISIBLE
+        // The white trophy before "Award winners" (design rule b21, 29 Nov).
+        if (row.key == "awards") title.text = Glint.symbolText(this, R.drawable.ic_g_trophy, "  ", (title.textSize * 0.95f).toInt(), 0xFFFFFFFF.toInt()).let { android.text.SpannableStringBuilder(it).append(title.text) }
+    }
+
     private fun buildMore(count: Int) {
         val inflater = LayoutInflater.from(this)
         repeat(count) {
             val row = waiting.removeFirstOrNull() ?: return
             val title = inflater.inflate(R.layout.view_g_row_title, column, false) as TextView
-            val note = row.note ?: if (row.count > 0) "%,d %s".format(row.count, word) else null
-            title.text = if (note != null) android.text.SpannableStringBuilder(row.name).apply {
-                val at = length
-                append("   $note")
-                setSpan(android.text.style.ForegroundColorSpan(themeColor(R.attr.appTileCount)), at, length, 0)
-                setSpan(android.text.style.RelativeSizeSpan(0.72f), at, length, 0)
-            } else row.name
-            title.visibility = if (row.name.isEmpty()) View.GONE else View.VISIBLE
-            // The white trophy before "Award winners" (design rule b21, 29 Nov).
-            if (row.key == "awards") title.text = Glint.symbolText(this, R.drawable.ic_g_trophy, "  ", (title.textSize * 0.95f).toInt(), 0xFFFFFFFF.toInt()).let { android.text.SpannableStringBuilder(it).append(title.text) }
+            nameRow(title, row)
             val list = inflater.inflate(R.layout.view_g_row, column, false) as RecyclerView
+            rowOf[list] = row
+            titleOf[list] = title
             list.visibility = View.VISIBLE
             lockHeight(list)
             // A row of the "All of ..." section fits the screen and never slides (the last poster
@@ -2156,6 +2288,7 @@ class CatalogActivity : AppCompatActivity(), QuickMenu.Page {
         // Series, each move filled a row three screens below in the middle of the move, its ten cards at once).
         val nearFrom = scroll.scrollY - h
         val nearTo = scroll.scrollY + h * 2
+        if (later.isNotEmpty()) for ((list, row) in later.toList()) if (!list.hasFocus()) refreshRow(list, row)
         for (row in built) {
             val far = all || row.bottom < from || row.top > to
             if (!far) { if (rested || (row.bottom >= nearFrom && row.top <= nearTo)) wake(row) }

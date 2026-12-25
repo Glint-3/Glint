@@ -96,6 +96,13 @@ class SearchActivity : AppCompatActivity() {
             if (keptKey == key) return
             val made = browseData(lib, facts)
             kept = made; keptKey = key
+            keep(context, prefs.activeId, made, lib)
+        }
+
+        /** Kept for the next opening too, after a restart (step 3 piece 4). Off the screen's thread. */
+        private fun keep(context: android.content.Context, pl: String?, made: List<GenreTile>, lib: List<StreamItem>) {
+            if (pl == null || made.isEmpty() || !Ratings.loaded) return
+            PageSnapshot.saveBrowse(context, pl, PageSnapshot.Browse(made.map { PageSnapshot.Genre(it.name, it.films, it.series, it.posters) }, lib.count { it.type == ContentType.LIVE }))
         }
 
         private fun browseData(lib: List<StreamItem>, facts: Map<String, TitleFilter.Fact>): List<GenreTile> {
@@ -365,6 +372,13 @@ class SearchActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val openAt = android.os.SystemClock.elapsedRealtime()
+                // The tiles as they were last time, at once; the lists are read behind them.
+                val saved = withContext(Dispatchers.IO) { prefs.activeId?.let { PageSnapshot.browse(this@SearchActivity, it) } }
+                if (saved != null && library == null && browse == null) {
+                    browse = saved.genres.map { GenreTile(it.name, it.films, it.series, it.posters) }
+                    savedChannels = saved.channels
+                    if (query.text.isNullOrBlank() && !fromGuide) addTiles()
+                }
                 val parts = kotlinx.coroutines.coroutineScope { ContentType.values().map { type -> async { Session.all(api, type) } }.map { it.await() } }
                 val listsMs = android.os.SystemClock.elapsedRealtime() - openAt
                 library = parts.flatten()
@@ -402,15 +416,17 @@ class SearchActivity : AppCompatActivity() {
                     channelsMs = android.os.SystemClock.elapsedRealtime() - c0
                 }
                 val key = "${prefs.activeId}:${library?.size}:${facts.size}"
-                browse = kept.takeIf { keptKey == key }
+                val known = kept.takeIf { keptKey == key }
+                browse = known ?: browse
                 val d0 = android.os.SystemClock.elapsedRealtime()
-                if (query.text.toString().trim().length >= 1) scheduleSearch() else showStart()
-                if (browse == null) launch {
+                if (query.text.toString().trim().length >= 1) scheduleSearch() else if (fromGuide) showStart() else addTiles()
+                if (known == null) launch {
                     val b0 = android.os.SystemClock.elapsedRealtime()
                     val made = try { withContext(Dispatchers.Default) { browseData(library.orEmpty(), facts) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
                     browse = made; kept = made; keptKey = key
                     if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSearch", "browse ready: ${android.os.SystemClock.elapsedRealtime() - b0} ms, ${made.size} genres")
-                    if (shownText.isEmpty() && !fromGuide) { val f = currentFocus?.tag as? String; showStart(); keepFocus(f) }
+                    if (shownText.isEmpty() && !fromGuide) addTiles()
+                    withContext(Dispatchers.IO) { keep(applicationContext, prefs.activeId, made, library.orEmpty()) }
                 }
                 if (BuildConfig.GLINT_TEST) android.util.Log.i("GlintSearch", "open: lists $listsMs ms, facts $factsMs ms, channels $channelsMs ms, " +
                     "draw ${android.os.SystemClock.elapsedRealtime() - d0} ms, total ${android.os.SystemClock.elapsedRealtime() - openAt} ms")
@@ -670,15 +686,36 @@ class SearchActivity : AppCompatActivity() {
             body.addView(SearchUi.rowTitle(this, "Recently viewed"))
             body.addView(posterRow(viewed, ""))
         }
-        val lib = library ?: return
-        body.addView(SearchUi.rowTitle(this, "Browse"))
+        tilesBox = null; tilesShown = null
+        addTiles()
+    }
+
+    /** Channels counted at the last opening, until the lists are read. */
+    private var savedChannels: Int? = null
+    private var tilesBox: FlowRow? = null
+    /** What the tiles on the screen say: the same again is not drawn again. */
+    private var tilesShown: Pair<List<GenreTile>?, Int>? = null
+    private val openedAt = android.os.SystemClock.uptimeMillis()
+
+    /** The Browse tiles, the first page's last part: added, or changed where they stand; the rest of the page and the highlight stay. */
+    private fun addTiles() {
+        val channels = library?.let { l -> l.count { it.type == ContentType.LIVE } } ?: savedChannels ?: return
+        val say = browse to channels
+        if (tilesBox?.parent === body && tilesShown == say) return
+        tilesShown = say
+        val had = tilesBox?.takeIf { it.parent === body }
+        val focused = had?.takeIf { it.hasFocus() }?.let { currentFocus?.tag as? String ?: "" }
+        if (had == null) body.addView(SearchUi.rowTitle(this, "Browse"))
         // A grid that wraps, five to a line (owner, 27 Nov): Top 10, the standard genres A to Z (films and series
         // together), On TV now. Worked out once in the background and kept (it took 2 s on the screen's thread).
-        val tiles = FlowRow(this)
+        val tiles = had ?: FlowRow(this).also { tilesBox = it }
+        // (The highlight waits on the bar while its tile is made again.)
+        if (focused != null) query.requestFocus()
+        tiles.removeAllViews()
         val perLine = 5
         val edge = resources.getDimensionPixelSize(R.dimen.g_edge)
         val tileW = (resources.displayMetrics.widthPixels - edge * 2 - dp(14) * perLine) / perLine
-        tiles.addView(SearchUi.tile(this, "Top 10", "this week", 0xFF2A2253.toInt(), emptyList(), big = "10", width = tileW) { startActivity(CatalogActivity.intent(this, ContentType.MOVIE)) })
+        tiles.addView(SearchUi.tile(this, "Top 10", "this week", 0xFF2A2253.toInt(), emptyList(), big = "10", width = tileW) { startActivity(CatalogActivity.intent(this, ContentType.MOVIE)) }.apply { tag = "tile:top" })
         val tones = intArrayOf(0xFF3A1414.toInt(), 0xFF3B2A18.toInt(), 0xFF2A1830.toInt(), 0xFF14303A.toInt(), 0xFF1D2C44.toInt(), 0xFF33301A.toInt())
         val genres = browse
         if (genres == null) {
@@ -690,14 +727,16 @@ class SearchActivity : AppCompatActivity() {
             tiles.addView(SearchUi.tile(this, t.name, note, tones[i % tones.size], t.posters, width = tileW) {}.apply { tag = "genre:${t.name}"; setOnClickListener { v -> openGenre(v, t.name, t.films, t.series) } })
         }
         // On TV now (approved B): the page opened on programmes.
-        tiles.addView(SearchUi.tile(this, "On TV now", TextRules.counted(lib.count { it.type == ContentType.LIVE }, "channel"), 0xFF123631.toInt(), emptyList(), width = tileW) {
+        tiles.addView(SearchUi.tile(this, "On TV now", TextRules.counted(channels, "channel"), 0xFF123631.toInt(), emptyList(), width = tileW) {
             startActivity(intent(this, onTv = true))
-        })
-        body.addView(tiles, matchWrap().apply { topMargin = dp(8) })
+        }.apply { tag = "tile:tv" })
+        if (had == null) body.addView(tiles, matchWrap().apply { topMargin = dp(8) })
+        if (focused != null) keepFocus(focused)
+        if (BuildConfig.GLINT_TEST && genres != null) android.util.Log.i("GlintSearch", "start page drawn whole ${android.os.SystemClock.uptimeMillis() - openedAt} ms" + if (library == null) " (saved)" else "")
     }
 
     /** One genre tile: its name, how many films and series, and the posters of its three best rated titles. */
-    private class GenreTile(val name: String, val films: Int, val series: Int, val posters: List<String>)
+    private data class GenreTile(val name: String, val films: Int, val series: Int, val posters: List<String>)
 
     private var browse: List<GenreTile>? = null
 

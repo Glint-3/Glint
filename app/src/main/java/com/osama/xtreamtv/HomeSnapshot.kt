@@ -24,12 +24,12 @@ object HomeSnapshot {
 
     private fun file(context: Context, pl: String) = File(context.filesDir, "home_snapshot_${pl.filter { it.isLetterOrDigit() }}.json")
 
-    private fun enc(s: StreamItem): JSONObject = JSONObject()
+    internal fun enc(s: StreamItem): JSONObject = JSONObject()
         .put("type", s.type.name).put("id", s.id).put("name", s.name).put("image", s.image).put("cat", s.categoryId)
         .put("ext", s.ext).put("rating", s.rating).put("note", s.note).put("added", s.added).put("genre", s.genre)
         .put("year", s.year).put("tmdb", s.tmdb).put("rid", s.ratingId).put("progress", s.progress.toDouble())
 
-    private fun get(o: JSONObject): StreamItem? {
+    internal fun get(o: JSONObject): StreamItem? {
         fun str(k: String) = o.optString(k).takeIf { it.isNotEmpty() && it != "null" }
         val type = runCatching { ContentType.valueOf(o.optString("type")) }.getOrNull() ?: return null
         val id = str("id") ?: return null
@@ -72,7 +72,7 @@ object HomeSnapshot {
     }
 
     /** Test builds: forget Home's saved copy, so the next start is a first one ("Getting Home ready"). */
-    fun forget(context: Context, pl: String) { forgetCached(); file(context, pl).delete() }
+    fun forget(context: Context, pl: String) { forgetCached(); file(context, pl).delete(); PageSnapshot.forget(context, pl) }
 
     /**
      * The saved picture of [pl]'s Home, or null. Read from the file once (a read already going on, from

@@ -20,6 +20,8 @@ The walk, each line one PASS / FAIL:
   filter      the Filter panel: opens on the right, sections and choices, Back closes it
   back        Back level by level: deep in the section, its start, the page's first row, Home
   exit        on Home's first row Back says "Press Back again to exit" and stays on Home
+  saved       after a restart the page opens with last time's rows at once (before the lists are read);
+              today's rows then join, and the highlight stays on its card
 
 After every key the same three looks (the UI/UX rules):
   - the highlight is on something you can see (not nothing, not off the screen)
@@ -422,7 +424,40 @@ def main():
     report(said, "exit: on Home's first row Back says 'Press Back again to exit'")
     time.sleep(3.5)
     report(g.front() == "HomeActivity", "exit: one Back there leaves the app open, on Home (in front: %s)" % g.front())
+    saved_page()
     return finish(started)
+
+
+def saved_page():
+    """The page saved last time (PageSnapshot): opened a moment after Home is there, before anything is prepared."""
+    kind = "MOVIE" if KIND == "movies" else "SERIES"
+    log = lambda: g.adb("logcat", "-d", "-s", "GlintSpeed:I")
+    g.adb("shell", "am", "force-stop", g.PKG)
+    g.adb("logcat", "-c")
+    g.adb("shell", "am", "start", "-n", g.PKG + "/com.osama.xtreamtv.PlaylistsActivity", "--ez", "glint_open_active", "true")
+    until = time.time() + 40 * SLOW
+    while not re.search(r"GlintSpeed: home \d", log()) and time.time() < until:
+        time.sleep(0.4)
+    g.adb("shell", "am", "broadcast", "-a", g.PKG + ".OPENPAGE", "-p", g.PKG, "--es", "kind", KIND)
+    until = time.time() + 60 * SLOW
+    while "catalog %s today's rows join" % kind not in log() and time.time() < until:
+        if g.front() == "CatalogActivity" and first_row_ms() is not None and "moved" not in saved_page.__dict__:
+            saved_page.moved = True
+            g.key(g.DOWN, 0.6)
+            g.key(g.RIGHT, 0.6)
+            f = g.Screen().focused()
+            saved_page.at = f.get("bounds") if f is not None else None
+        time.sleep(0.4)
+    out = log()
+    drawn = re.findall(r"catalog %s saved rows (\d+) ms" % kind, out)
+    report(bool(drawn), "saved: the page opened with last time's rows (%s ms), the highlight on the first after %s ms" % (drawn[-1] if drawn else "none", first_row_ms()))
+    report("catalog %s today's rows join" % kind in out, "saved: today's rows joined")
+    time.sleep(3 * SLOW)
+    s = look("saved: a visible highlight after today's rows came", in_rows)
+    f = s.focused()
+    now = f.get("bounds") if f is not None else None
+    if getattr(saved_page, "at", None) and "in place" in out:
+        report(now == saved_page.at, "saved: the highlight stayed on its card (%s, then %s)" % (saved_page.at, now))
 
 
 def finish(started):

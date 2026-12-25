@@ -472,6 +472,22 @@ object DataCheck {
         if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(decoder, df, Context.RECEIVER_EXPORTED) else app.registerReceiver(decoder, df)
         val otf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.OPENTITLE")
         if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(openTitle, otf, Context.RECEIVER_EXPORTED) else app.registerReceiver(openTitle, otf)
+        // Glint test builds only: open the Movies page, the Series page or Search at once (--es kind movies|series|search);
+        // with --ez forget true their saved pages are deleted first, to time a first opening.
+        val openPage = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                if (i.getBooleanExtra("forget", false)) Prefs(app).activeId?.let { PageSnapshot.forget(app, it) }
+                val to = when (i.getStringExtra("kind")) {
+                    "movies" -> CatalogActivity.intent(app, ContentType.MOVIE)
+                    "series" -> CatalogActivity.intent(app, ContentType.SERIES)
+                    "search" -> android.content.Intent(app, SearchActivity::class.java)
+                    else -> return
+                }
+                app.startActivity(to.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        val opf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.OPENPAGE")
+        if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(openPage, opf, Context.RECEIVER_EXPORTED) else app.registerReceiver(openPage, opf)
         val vf = android.content.IntentFilter("com.osama.xtreamtv.glinttest.VERSIONS")
         if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(versionsCheck, vf, Context.RECEIVER_EXPORTED) else app.registerReceiver(versionsCheck, vf)
         val newEpFilter = android.content.IntentFilter("com.osama.xtreamtv.glinttest.NEWEP")

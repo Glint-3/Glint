@@ -43,16 +43,16 @@ object ContinueRow {
      * by name only (the library is not asked). Used by Home's row and by the player when a video is
      * finished (its other copies' entries go too, review 24 Nov).
      */
-    fun workOf(e: WatchEntry, ask: Boolean = true, names: MutableMap<String, Pair<String, Int?>> = HashMap()): Work {
+    fun workOf(e: WatchEntry, ask: Boolean = true, names: MutableMap<String, Pair<String, Int?>> = HashMap(), byName: Boolean = false): Work {
         val id = e.seriesId ?: e.id
-        val ref = ((if (ask) runCatching { Ratings.refOf(e.type, id) }.getOrNull() else null)
+        val ref = ((if (ask && !byName) runCatching { Ratings.refOf(e.type, id) }.getOrNull() else null)
             ?: (if (e.type == ContentType.SERIES) showRef(WorkKeys.of(e.key)) else null))
             ?.takeIf { !it.startsWith("local/") }
         val (name, written) = names.getOrPut(e.title) {
             val (clean, year) = Versions.cleaned(e.title, null)
             TextRules.fold(clean) to year
         }
-        val year = written ?: runCatching { Ratings.knownYear(e.type, id) }.getOrNull()
+        val year = written ?: if (byName) null else runCatching { Ratings.knownYear(e.type, id) }.getOrNull()
         return Work(e.type.name, ref?.takeIf { it.startsWith("tmdb/") }, ref, name, year, e.updated)
     }
 
