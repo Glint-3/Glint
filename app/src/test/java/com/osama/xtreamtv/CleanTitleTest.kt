@@ -50,4 +50,24 @@ class CleanTitleTest {
         assertEquals("Memento", Versions.clean("Memento (2000)", null))
         assertEquals("Wonder Woman 1984", Versions.clean("Wonder Woman 1984", null))
     }
+
+    /** The short cut for names with nothing to tidy gives what the rules give: 300,000 names put together from tags, words and signs. */
+    @Test fun theShortCutChangesNoAnswer() {
+        val words = ("the of The Dune Heat It Ali A I M HD hd Hd SD 4K UHD CAM cam c a m C.A.M ca web Web WEB-DL blu-ray Blu ray dolby vision IMAX hdr DV multi Multi " +
+            "dub Dub Dubbed Redubbed dublaj Dublin arabic Arabic sub Sub Subway subbed altyazili türkçe Türkce tr TR EN en EG AR ARA VIP HBO OSN IFRI IARI III II King's director's cut Director's " +
+            "Cut extended Extended edition version unrated Uncut theatrical dual audio amp & &amp; Café Élan ñandú straße ıssız 2 3D 1917 (2019) 2023 [EN] (EN) |EN| | - – : , ! ? . _ ★ x265 v2 remux final " +
+            "فيلم مسلسل عربي تركي مدبلج مترجم نسخة بالمصري الاصلية أصلية بيومي أفندي Война 鬼 vostfr VF vff doc proper custom").split(' ')
+        val signs = listOf(" ", " ", " ", " ", " ", " ", "  ", "-", ": ", ", ", " - ", ".", "", "'", "\t")
+        val r = java.util.Random(25); var short = 0; var tidied = 0
+        repeat(300_000) {
+            val b = StringBuilder()
+            repeat(1 + r.nextInt(5)) { i -> if (i > 0) b.append(signs[r.nextInt(signs.size)]); b.append(words[r.nextInt(words.size)]) }
+            val name = b.toString()
+            if (Versions.nothingToTidy(name)) {
+                short++
+                for (y in listOf(null, "2023")) org.junit.Assert.assertEquals("[$name] $y", name to null, Versions.cleanedNow(name, y))
+            } else tidied++
+        }
+        org.junit.Assert.assertTrue("$short short, $tidied tidied", short > 20_000 && tidied > 20_000)
+    }
 }

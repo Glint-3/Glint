@@ -288,8 +288,37 @@ object LibraryJob {
                         Format2Store.changed?.invoke()
                         android.util.Log.i("GlintLibrary", "changes layer: $r")
                     }
-                    android.util.Log.i("GlintLibrary", "changes layer: ${PackedLayer.films(db)} films, day ${PackedLayer.day(db)}, base day ${Format2Store.baseDate(db)}, fold due ${PackedLayer.foldDue(db, System.currentTimeMillis())}")
+                    android.util.Log.i("GlintLibrary", "changes layer: ${PackedLayer.films(db)} films, day ${PackedLayer.day(db)}, base day ${Format2Store.baseDate(db)}")
                 }, "layer-test").start()
+                // --es layer_feed FILE: reads that day file (in the app's files folder) into the changes layer, timed; --es layer_answers
+                // FILE: writes a fingerprint of every group's lines, the list's and the layer's together (to compare two builds).
+                if (i.hasExtra("layer_feed") || i.hasExtra("layer_answers") || i.hasExtra("day_apply")) Thread({
+                    val db = Ratings.db.writableDatabase
+                    i.getStringExtra("layer_feed")?.let { f ->
+                        val t0 = android.os.SystemClock.uptimeMillis(); val cpu = android.os.Process.getElapsedCpuTime()
+                        val r = runCatching { PackedLayer.feed(db, listOf(java.io.File(app.filesDir, f))) }
+                        Format2Store.changed?.invoke()
+                        android.util.Log.i("GlintLibrary", "layer feed: $r in ${android.os.SystemClock.uptimeMillis() - t0} ms, processor ${android.os.Process.getElapsedCpuTime() - cpu} ms; ${PackedLayer.lastFeed}; now ${PackedLayer.films(db)} films")
+                    }
+                    // --es day_apply FILE: the update's other half, that day read into the films this TV holds, timed.
+                    i.getStringExtra("day_apply")?.let { f ->
+                        val t0 = android.os.SystemClock.uptimeMillis()
+                        val r = runCatching { LibraryUpdate.applyForTests(app, java.io.File(app.filesDir, f)) }
+                        android.util.Log.i("GlintLibrary", "day applied: $r in ${android.os.SystemClock.uptimeMillis() - t0} ms")
+                    }
+                    i.getStringExtra("layer_answers")?.let { f ->
+                        val read = PackedLayer.view(db).let { l -> { part: Format2.Part, g: Int, base: String -> l?.lines(part, g, base) ?: base.split('\n') } }
+                        val t0 = android.os.SystemClock.uptimeMillis()
+                        java.io.File(app.filesDir, f).bufferedWriter().use { w ->
+                            for (part in Format2.Part.values().take(3)) for (g in 0 until Format2.GROUPS) {
+                                val z = db.rawQuery("SELECT z FROM packed WHERE id = ?", arrayOf((part.ordinal * Format2.GROUPS + g).toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
+                                val lines = read(part, g, z?.let(Format2::inflate) ?: "").filter { it.isNotEmpty() }.distinct().sorted()
+                                w.write("$part $g ${lines.size} ${lines.hashCode()}\n")
+                            }
+                        }
+                        android.util.Log.i("GlintLibrary", "layer answers written in ${android.os.SystemClock.uptimeMillis() - t0} ms")
+                    }
+                }, "layer-feed-test").start()
                 // --ez list_get true: the complete name list from the family library now (LibraryList.ensure); --ez list_forget true removes it.
                 if (i.getBooleanExtra("list_forget", false)) Thread { LibraryList.forget(app); android.util.Log.i("GlintLibrary", "name list forgotten") }.start()
                 if (i.getBooleanExtra("list_get", false)) Thread({

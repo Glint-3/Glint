@@ -100,18 +100,65 @@ class PackedLayerTest {
         assertEquals("the list's rating carried into the folded line", 78, clues().facts("m1002")!!.rating)
     }
 
-    @Test fun aFoldStoppedHalfWayAnswersTheSameAndGoesOn() {
+    /** A few pieces at a time: the same answers between them, also when a day is read in between. */
+    @Test fun aFoldInPiecesAnswersTheSameAndTakesDaysBetween() {
         val w = db.writableDatabase
-        PackedLayer.apply(w, listOf(newFilm, dune2NoV, takesCode, goneDune).map { PackedLayer.changeOf(it)!! })
+        PackedLayer.apply(w, listOf(newFilm, goneDune).map { PackedLayer.changeOf(it)!! })
         val before = answers(clues())
-        var batches = 0
-        val half = PackedLayer.fold(w, keepGoing = { batches++ < 40 }, batch = 128)
-        assertFalse(half.done)
-        assertTrue(PackedLayer.foldDue(w, System.currentTimeMillis()))
-        assertEquals("half folded, layer still there", before, answers(clues()))
-        assertTrue(PackedLayer.fold(w).done)
+        assertFalse(PackedLayer.fold(w, pieces = 2).done)
         assertEquals(before, answers(clues()))
-        assertFalse(PackedLayer.foldDue(w, System.currentTimeMillis()))
+        PackedLayer.apply(w, listOf(dune2NoV, takesCode).map { PackedLayer.changeOf(it)!! })
+        val after = answers(clues())
+        assertEquals(after, run { PackedLayer.fold(w, pieces = 3); answers(clues()) })
+        assertTrue(PackedLayer.fold(w).done)
+        assertEquals(after, answers(clues()))
+    }
+
+    /** Only the differences are kept: a card with the list's own names and posters leaves one facts line. */
+    @Test fun aNewScoreAloneLeavesOneLine() {
+        val w = db.writableDatabase
+        val id = "m1001"
+        val names = ArrayList<String>(); val codes = ArrayList<String>()
+        for (g in 0 until Format2.GROUPS) for ((part, into) in listOf(0 to names, 1 to codes))
+            w.rawQuery("SELECT z FROM packed WHERE id = ?", arrayOf((part * Format2.GROUPS + g).toString())).use { c -> if (c.moveToFirst()) Format2.inflate(c.getBlob(0)).split('\n').filter { it.split('\t')[1] == id }.let(into::addAll) }
+        assertTrue(names.isNotEmpty() && codes.isNotEmpty())
+        val card = PackedLayer.Change.Card(id, 1984, 90, 137, "0123456789abcdef", names.associate { "MOVIE|" + it.split('\t')[0] to it.split('\t')[2].toInt() }, codes.map { it.split('\t')[0] })
+        PackedLayer.apply(w, listOf(card))
+        assertEquals(1, w.rawQuery("SELECT count(*) FROM layer_diff", null).use { it.moveToFirst(); it.getInt(0) })
+        assertEquals(1, PackedLayer.films(w))
+        assertEquals(90, clues().facts(id)!!.rating)
+    }
+
+    /** The layer of an app before 25 Dec (whole lines) answers as it is, and the same once it is taken over. */
+    @Test fun anOldLayerIsTakenOver() {
+        val w = db.writableDatabase
+        val cards = listOf(newFilm, dune2NoV, takesCode).map { PackedLayer.changeOf(it) as PackedLayer.Change.Card }
+        PackedLayer.apply(w, cards + PackedLayer.changeOf(goneDune)!!)
+        val wanted = answers(clues())
+        PackedLayer.reset(w)
+        w.execSQL("CREATE TABLE layer_films (id TEXT PRIMARY KEY, slots TEXT NOT NULL, rating INTEGER, gone INTEGER NOT NULL, to_id TEXT)")
+        w.execSQL("CREATE TABLE layer_groups (id INTEGER PRIMARY KEY, txt TEXT NOT NULL)")
+        val lines = HashMap<Int, ArrayList<String>>()
+        for (c in cards) {
+            for ((k, s) in c.names) lines.getOrPut(Format2.group(k)) { ArrayList() }.add("${k.substringAfter('|')}\t${c.id}\t$s")
+            for (p in c.posters) lines.getOrPut(4096 + Format2.group(p)) { ArrayList() }.add("$p\t${c.id}")
+            lines.getOrPut(8192 + Format2.group(c.id)) { ArrayList() }.add("${c.id}\t${c.year}\t${c.rating ?: ""}\t${c.minutes}\t${c.check}")
+            w.execSQL("INSERT INTO layer_films (id, slots, rating, gone) VALUES (?, '', ?, 0)", arrayOf<Any?>(c.id, c.rating))
+        }
+        w.execSQL("INSERT INTO layer_films (id, slots, gone) VALUES ('m1001', '', 1)")
+        for ((sl, l) in lines) w.execSQL("INSERT INTO layer_groups (id, txt) VALUES (?, ?)", arrayOf<Any>(sl, l.joinToString("\n")))
+        PackedLayer.setDay(w, "2026-12-20")
+        assertEquals("before it is taken over", wanted, answers(clues()))
+        assertEquals(4, PackedLayer.films(w))
+        var steps = 0
+        assertTrue(runCatching { PackedLayer.convert(w) { steps++ < 70 } }.isFailure)
+        assertEquals("stopped half way", wanted, answers(clues()))
+        assertTrue(PackedLayer.convert(w))
+        assertEquals("taken over", wanted, answers(clues()))
+        assertEquals(4, PackedLayer.films(w)); assertEquals("2026-12-20", PackedLayer.day(w))
+        assertFalse(w.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'layer_groups'", null).use { it.moveToFirst() })
+        assertTrue(PackedLayer.fold(w).done)
+        assertEquals("folded", wanted, answers(clues()))
     }
 
     @Test fun aNewListEmptiesTheLayer() {
@@ -131,11 +178,13 @@ class PackedLayerTest {
         assertEquals(71, clues().facts("m5001")!!.rating)
     }
 
-    @Test fun foldDueAfterAWeek() {
-        val w = db.writableDatabase
-        assertFalse(PackedLayer.foldDue(w, System.currentTimeMillis()))
-        PackedLayer.apply(w, listOf(PackedLayer.changeOf(newFilm)!!))
-        assertFalse(PackedLayer.foldDue(w, System.currentTimeMillis()))
-        assertTrue(PackedLayer.foldDue(w, System.currentTimeMillis() + 8L * 24 * 60 * 60 * 1000))
+    /** The app's own SHA-1 is SHA-1 (the groups are frozen in the library's format). */
+    @Test fun theGroupsAreShaOnes() {
+        val r = java.util.Random(7)
+        for (n in (0..200).toList() + List(3000) { r.nextInt(150) }) {
+            val b = ByteArray(n).also(r::nextBytes)
+            assertEquals("$n bytes", java.nio.ByteBuffer.wrap(java.security.MessageDigest.getInstance("SHA-1").digest(b)).int, Format2.sha1Start(b))
+        }
+        assertEquals(java.security.MessageDigest.getInstance("SHA-256").digest("قطر é".toByteArray()).take(8).joinToString("") { "%02x".format(it) }, Format2.cardCheck("قطر é"))
     }
 }

@@ -378,7 +378,7 @@ object LibraryUpdate {
                 Diag.log("library", "name list failed: ${e.javaClass.simpleName}")
             }
             lap("name list")
-            // The changes layer beside the list (owner's choice A, 6 Dec): the days after its base day, folded in weekly.
+            // The changes layer beside the list (owner's choice A, 6 Dec): the days after its base day, a little folded in each day.
             if (LibraryCode.saved(app) != null) try {
                 val said = keepLayer(server, code, version, index, dir)
                 Diag.log("library", "changes layer: $said")
@@ -481,7 +481,7 @@ object LibraryUpdate {
     private val FIRST_UNREAD = Regex("""(names|seasons-popular|scores)\.[0-9a-f]{8}\.jsonl?\.gz""")
 
     /**
-     * Keeps the changes layer ([PackedLayer]) up to date: a fold that is due first (never a day read during a half fold),
+     * Keeps the changes layer ([PackedLayer]) up to date: a few of its pieces are folded into the list,
      * then every kept day after the layer's day (else after the list's base day), in order, with the catch-up first when
      * the kept days do not follow on. Day files still on the TV from the daily update are used as they are.
      */
@@ -490,12 +490,10 @@ object LibraryUpdate {
         if (!Format2Store.ready(db)) return "no list yet"
         PackedLayer.ensureTables(db)
         val said = StringBuilder()
-        if (PackedLayer.foldDue(db, System.currentTimeMillis())) {
-            val r = HeavyGate.run("library fold") { PackedLayer.fold(db, keepGoing = { waitOrStop(); !stopAsked }) }
-            Format2Store.changed?.invoke()
-            said.append(r).append("; ")
-            if (!r.done) return said.append("days wait for the fold").toString()
-        }
+        // A few pieces of what is beside the list go into it, every day (25 Dec: once a week all of it, 90 s on the owner's TV).
+        val r = HeavyGate.run("library fold") { PackedLayer.fold(db, keepGoing = { waitOrStop(); !stopAsked }, pieces = PackedLayer.FOLD_A_DAY) }
+        Format2Store.changed?.invoke()
+        said.append(r).append("; ")
         val from = PackedLayer.day(db) ?: Format2Store.baseDate(db) ?: return said.append("no base day").toString()
         var days = index.days.filter { it.day > from }
         if (days.isEmpty()) return said.append("up to date ($from), ${PackedLayer.films(db)} films").toString()
@@ -748,6 +746,10 @@ object LibraryUpdate {
             db.readableDatabase.rawQuery("SELECT DISTINCT ref FROM titles WHERE ref LIKE 'tmdb/%'", null).use { c -> while (c.moveToNext()) set.add(c.getString(0)) }
         }
     }
+
+    /** Test builds: one day file taken in with the open playlist's keys. */
+    internal fun applyForTests(app: Context, file: File): Int = applyDay(listOf(file),
+        keysFor(app, listOfNotNull(Session.streamCache["MOVIE:__all__"], Session.streamCache["SERIES:__all__"]).flatten()), filmsHere())
 
     private fun applyDay(files: List<File>, keys: LibraryImport.Keys?, here: Set<String>?): Int {
         val db = Ratings.db

@@ -185,7 +185,8 @@ object LibraryMoveOver {
     private fun markRepeated(db: SQLiteDatabase, layer: PackedLayer.Layer?, rows: PosterRows) {
         if (rows.codes.isEmpty()) return
         for (g in 0 until Format2.GROUPS) {
-            val lines = PackedLayer.merge(Format2.Part.POSTERS, blob(db, Format2.Part.POSTERS, g).orEmpty(), layer?.lines(Format2.Part.POSTERS, g)) { layer?.has(it) == true }
+            val base = blob(db, Format2.Part.POSTERS, g).orEmpty()
+            val lines = layer?.lines(Format2.Part.POSTERS, g, base) ?: base.split('\n')
             val owners = HashMap<String, HashSet<String>>()
             for (ln in lines) { val p = ln.split('\t'); if (p.size >= 2 && p[0].length == 8) owners.getOrPut(p[0]) { HashSet(2) }.add(p[1]) }
             for ((code, ids) in owners) {

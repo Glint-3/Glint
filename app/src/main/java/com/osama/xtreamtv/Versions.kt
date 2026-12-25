@@ -298,7 +298,7 @@ object Versions {
     fun cleaned(name: String, year: String? = null): Pair<String, Int?> {
         val key = if (year == null) name else "$name\u0000$year"
         cleanedSeen[key]?.let { return it }
-        val got = cleanedNow(name, year)
+        val got = if (nothingToTidy(name)) name to null else cleanedNow(name, year)
         if (cleanedSeen.size >= 60_000) cleanedSeen.clear()
         cleanedSeen[key] = got
         return got
@@ -308,7 +308,49 @@ object Versions {
     // and the rules are the same for the same name and year (TV 7 Dec: 23 s of tidying for 29,000 titles).
     private val cleanedSeen = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Int?>>()
 
-    private fun cleanedNow(name: String, year: String?): Pair<String, Int?> {
+    /** Words and codes the rules below look for (lower case); a name with one of them goes through the rules. */
+    private val TAG_WORDS = ("sub uhd fhd hd sd c ca cam hdcam hdts telesync multi hevc hdr dv dolby atmos imax blu bluray brrip bdrip web webdl " +
+        "webrip hdrip dvdrip hdtv hdlight truefrench fansub vfq vff vfi remux extended cut unrated remastered theatrical audio amp " +
+        "eg $CODES").lowercase().replace('|', ' ').split(' ').toHashSet()
+    private val TAG_PARTS = listOf("dub", "subbed", "altyaz", "vost")
+    private val TAG_PARTS_AR = listOf("مدبلج", "مترجم", "نسخ", "بالمصر", "فيلم", "مسلسل")
+
+    /**
+     * True only when no rule of [cleanedNow] can change [name]: plain words with one space between them, none of them a tag,
+     * no number, no bracket or bar. Most names are like that, and the rules are some thirty patterns, each run over the
+     * whole name (25 Dec: half the work of a library day). In doubt it says false. (CleanTitleTest compares the two.)
+     */
+    internal fun nothingToTidy(name: String): Boolean {
+        val n = name.length
+        if (n < 2) return false
+        var word = 0          // where the present run of a-z began
+        var arabic = false; var cutter = false; var letters = 0
+        for (i in 0..n) {
+            val c = if (i < n) name[i] else ' '
+            val latin = c in 'a'..'z' || c in 'A'..'Z'
+            if (latin) { letters++; continue }
+            if (i > word) {
+                val len = i - word
+                if (len <= 10 && name.substring(word, i).lowercase(java.util.Locale.ROOT) in TAG_WORDS) return false
+                // "IFRI House of the Dragon": a code between two capital I's.
+                if (word == 0 && len > 2 && name[0] == 'I' && name[i - 1] == 'I') return false
+            }
+            word = i + 1
+            if (i == n) break
+            when {
+                c == ' ' -> if (i == 0 || i == n - 1 || name[i - 1] == ' ') return false
+                c in 'À'..'ÿ' && c != 'ß' && c != '×' && c != '÷' -> letters++
+                c in 'ء'..'غ' || c in 'ف'..'ي' -> { arabic = true; letters++ }
+                c == '\'' || c == '!' || c == '?' -> {}
+                c == '-' || c == ':' || c == ',' -> { cutter = true; if (i == 0 || i == n - 1) return false }
+                else -> return false
+            }
+        }
+        if (letters < 2 || arabic && (cutter || TAG_PARTS_AR.any { it in name })) return false
+        return TAG_PARTS.none { name.contains(it, ignoreCase = true) }
+    }
+
+    internal fun cleanedNow(name: String, year: String?): Pair<String, Int?> {
         val known = year?.let { A_YEAR.find(it)?.value?.toInt() }
         var written: Int? = null
         fun ours(y: Int) = known == null || kotlin.math.abs(y - known) <= 1

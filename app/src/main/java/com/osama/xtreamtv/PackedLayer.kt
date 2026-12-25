@@ -12,19 +12,24 @@ import java.util.zip.GZIPInputStream
 /**
  * The changes layer beside the complete packed list (owner's choice A, 6 Dec night; rules in keeper/FORMAT.md "Keeping
  * format 2 fresh: the TV merges"). The keeper never rebuilds the list: this TV reads each signed day file after the
- * list's base day into three small tables, the matching reads the list and the layer together ([PackedClues] with a
- * [Layer]), and about once a week the layer is folded into the TV's own copy of the list ([fold]) and emptied.
+ * list's base day and keeps beside the list only what is DIFFERENT from it; the matching reads the two together
+ * ([PackedClues] with a [Layer]), and each day a few pieces of the layer are folded into the TV's own copy of the list.
  *
- * A film in the layer replaces the list's lines of that film (names, posters, facts); a gone film has none. The lines
- * the layer gives are those the laptop build would give from the same card (index2.build_from).
+ * Only the differences since 25 Dec: of 16,089 changed films 98% of the names and posters were the list's own (a changed
+ * card is mostly a new score), and whole lines were kept for each: 16 MB for what is 0.8 MB of differences, nearly all
+ * 12,288 rows written again every day, and a fold of the whole list once a week (90 s on the owner's TV).
+ *
+ * A changed film answers with exactly its new card's lines, as the laptop build would give them (index2.build_from); a
+ * gone film has none.
  */
 object PackedLayer {
     const val SURE_MAIN = RatingsDb.CLUE_TMDB            // 3: a key of `n`, or a non-Latin key of `nt`
     const val SURE_TRANSLATED = RatingsDb.CLUE_PROVIDER_SURE   // 2: a Latin key of `nt` only
-    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
-    /** A layer this big is folded before its week is out (rows on a small TV). */
-    const val FOLD_AT_FILMS = 60_000
-    private val PARTS = listOf(Format2.Part.NAMES, Format2.Part.POSTERS, Format2.Part.FACTS)
+    /** The layer's pieces: [WIDE] groups of one part each, one row a piece. */
+    private const val WIDE = 64
+    private const val PIECES = 3 * (Format2.GROUPS / WIDE)
+    /** Pieces folded into the list a day: each comes round in about a month, a small write a day. */
+    const val FOLD_A_DAY = 6
 
     sealed class Change {
         /** [names]: full key ("MOVIE|dune") -> sure. [rating] null: the card has no `v` (written before 7 Dec): the list's stays. */
@@ -68,18 +73,15 @@ object PackedLayer {
         return Change.Card(id, c.optInt("y").coerceAtLeast(0), rating, c.optInt("r").coerceAtLeast(0), Format2.cardCheck(line), names, posters)
     }
 
-    // ---- the tables (in titles.db, beside the list) ----
-    // layer_groups: one row per group of the list (id = part * 4096 + group) holding ONLY the layer's lines of that group,
-    // in the list's own line shapes (a facts line with an empty rating: the list's stays). layer_films: every film the
-    // layer holds (its lines replace the list's), with the slots its lines are in. Rows written per group, not per line
-    // (emulator, 6 Dec: a row per name line was over half a million rows and 149 s of writes for 10 days).
+    // ---- the table (in titles.db, beside the list) ----
+    // layer_diff: one row per piece (id = slot / WIDE, slot = part * 4096 + group), n = its films (facts pieces only), z =
+    // zlib of lines "group\t+line" (the film has this line, the list lacks it) and "group\t-line" (the list has it, the film
+    // no longer). A facts line stands for the whole film ("+id\t..."; an empty rating: the list's stays) or "-id": gone.
+    // Before 25 Dec: layer_films and layer_groups (whole lines); still read until [convert] has taken them over.
 
     fun ensureTables(db: SQLiteDatabase) {
         Format2Store.ensureTable(db)
-        // (row-per-line tables of test builds 387-389)
-        db.execSQL("DROP TABLE IF EXISTS layer_film"); db.execSQL("DROP TABLE IF EXISTS layer_name"); db.execSQL("DROP TABLE IF EXISTS layer_poster")
-        db.execSQL("CREATE TABLE IF NOT EXISTS layer_films (id TEXT PRIMARY KEY, slots TEXT NOT NULL, rating INTEGER, gone INTEGER NOT NULL, to_id TEXT)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS layer_groups (id INTEGER PRIMARY KEY, txt TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS layer_diff (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, z BLOB NOT NULL)")
     }
 
     private fun meta(db: SQLiteDatabase, k: String): String? =
@@ -91,13 +93,17 @@ object PackedLayer {
     fun day(db: SQLiteDatabase): String? = runCatching { meta(db, "layer_day") }.getOrNull()
     fun setDay(db: SQLiteDatabase, day: String) { ensureTables(db); setMeta(db, "layer_day", day) }
 
-    fun films(db: SQLiteDatabase): Int = runCatching { count(db, "SELECT count(*) FROM layer_films") }.getOrDefault(0)
+    /** The changed films the layer holds. */
+    fun films(db: SQLiteDatabase): Int = runCatching {
+        if (oldLayer(db)) count(db, "SELECT count(*) FROM layer_films") else count(db, "SELECT coalesce(sum(n), 0) FROM layer_diff")
+    }.getOrDefault(0)
 
     /** Empties the layer and forgets its day (a new list is in, or the list goes). */
     fun reset(db: SQLiteDatabase) {
         ensureTables(db)
-        db.execSQL("DELETE FROM layer_films"); db.execSQL("DELETE FROM layer_groups")
-        db.execSQL("DELETE FROM meta WHERE k IN ('layer_day', 'layer_since', 'layer_fold_next')")
+        db.execSQL("DELETE FROM layer_diff")
+        if (hasTable(db, "layer_films")) { db.execSQL("DELETE FROM layer_films"); db.execSQL("DELETE FROM layer_groups") }
+        db.execSQL("DELETE FROM meta WHERE k IN ('layer_day', 'layer_since', 'layer_fold_next', 'layer_piece')")
     }
 
     private fun slot(part: Format2.Part, g: Int) = part.ordinal * Format2.GROUPS + g
@@ -107,69 +113,172 @@ object PackedLayer {
     private fun idOf(part: Format2.Part, ln: String): String =
         if (part == Format2.Part.FACTS) ln.substringBefore('\t') else ln.substringAfter('\t').substringBefore('\t')
 
-    private fun groupText(db: SQLiteDatabase, slot: Int): String? =
-        db.rawQuery("SELECT txt FROM layer_groups WHERE id = ?", arrayOf(slot.toString())).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    /** A film id as one small number (films even, series odd), -1 for anything else. */
+    private fun num(id: String): Int {
+        val n = id.drop(1).toIntOrNull() ?: return -1
+        return if (n < 0 || n > 100_000_000) -1 else when (id[0]) { 'm' -> n * 2; 's' -> n * 2 + 1; else -> -1 }
+    }
+
+    // ---- reading and writing one piece ----
+
+    private fun blobOf(db: SQLiteDatabase, sql: String, id: Int): ByteArray? =
+        db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
+    /** The list's groups of piece [id], unpacked: slot -> its bytes. */
+    private fun baseOf(db: SQLiteDatabase, id: Int): HashMap<Int, ByteArray> {
+        val out = HashMap<Int, ByteArray>(WIDE * 2)
+        val inf = java.util.zip.Inflater()
+        try {
+            db.rawQuery("SELECT id, z FROM packed WHERE id BETWEEN ? AND ?", arrayOf((id * WIDE).toString(), (id * WIDE + WIDE - 1).toString())).use { c ->
+                while (c.moveToNext()) { inf.reset(); out[c.getInt(0)] = inflateBytes(inf, c.getBlob(1)) }
+            }
+        } finally { inf.end() }
+        return out
+    }
+
+    /** One piece: group -> its lines, each with its sign. */
+    private fun piece(db: SQLiteDatabase, id: Int): HashMap<Int, ArrayList<String>> {
+        val out = HashMap<Int, ArrayList<String>>()
+        val text = blobOf(db, "SELECT z FROM layer_diff WHERE id = ?", id)?.let(Format2::inflate) ?: return out
+        for (ln in text.split('\n')) {
+            val t = ln.indexOf('\t'); if (t <= 0) continue
+            out.getOrPut(ln.substring(0, t).toInt()) { ArrayList() }.add(ln.substring(t + 1))
+        }
+        return out
+    }
+
+    private fun putPiece(db: SQLiteDatabase, id: Int, lines: Map<Int, List<String>>) {
+        val text = StringBuilder(); var n = 0
+        for (g in lines.keys.sorted()) for (ln in lines.getValue(g)) { if (n++ > 0) text.append('\n'); text.append(g).append('\t').append(ln) }
+        if (n == 0) db.execSQL("DELETE FROM layer_diff WHERE id = ?", arrayOf<Any>(id))
+        else db.execSQL("INSERT OR REPLACE INTO layer_diff (id, n, z) VALUES (?, ?, ?)",
+            arrayOf<Any>(id, if (partOf(id * WIDE) == Format2.Part.FACTS) n else 0, deflate(text.toString())))
+    }
+
+    /** The list's lines of the [changed] films in one group of names or posters (read as bytes: most lines are of other films). */
+    private fun linesOf(base: ByteArray?, changed: java.util.BitSet): Set<String> {
+        if (base == null || base.isEmpty()) return emptySet()
+        var out: HashSet<String>? = null
+        var start = 0
+        while (start < base.size) {
+            var i = start
+            while (i < base.size && base[i] != TAB && base[i] != NL) i++
+            var film = -1
+            if (i + 1 < base.size && base[i] == TAB) {
+                val kind = base[i + 1]; i += 2
+                var n = 0
+                while (i < base.size && base[i] in ZERO..NINE && n < 100_000_000) { n = n * 10 + (base[i] - ZERO); i++ }
+                film = if (kind == FILM) n * 2 else if (kind == SHOW) n * 2 + 1 else -1
+            }
+            while (i < base.size && base[i] != NL) i++
+            if (film >= 0 && changed.get(film)) (out ?: HashSet<String>().also { out = it }).add(String(base, start, i - start, Charsets.UTF_8))
+            start = i + 1
+        }
+        return out ?: emptySet()
+    }
+    private const val TAB = 9.toByte(); private const val NL = 10.toByte(); private const val ZERO = 48.toByte(); private const val NINE = 57.toByte()
+    private const val FILM = 109.toByte(); private const val SHOW = 115.toByte()   // 'm', 's'
 
     /**
-     * Takes [changes] in (in order: a film's later change replaces its earlier one), in one transaction: each group the
-     * changes touch (new lines, or the films' earlier lines) is read once and written once.
+     * Puts the [changed] films' lines in: [wanted] gives all the lines a slot must have of them, [gone] the films that have
+     * none. Each piece is read, compared with the list and written by itself, in one short write; done twice it comes out
+     * the same, so a stop half way ([keepGoing] false) is taken up by reading the same days again.
      */
-    fun apply(db: SQLiteDatabase, changes: List<Change>) {
+    private fun put(db: SQLiteDatabase, changed: java.util.BitSet, gone: Collection<String>, wanted: (Int) -> List<String>, keepGoing: () -> Boolean) {
+        val goneAt = gone.groupBy { slot(Format2.Part.FACTS, Format2.group(it)) }
+        for (p in 0 until PIECES) {
+            if (!keepGoing()) throw Format2Store.Problem("stopped")
+            val part = partOf(p * WIDE)
+            // Read before the write is opened, so that others wait for the write alone. (Only the library's daily work writes these rows.)
+            val base = if (part == Format2.Part.FACTS) emptyMap<Int, ByteArray>() else baseOf(db, p)
+            db.beginTransaction()
+            try {
+                val old = piece(db, p)
+                val now = HashMap<Int, List<String>>()
+                var differs = false
+                for (sl in p * WIDE until (p + 1) * WIDE) {
+                    val g = sl % Format2.GROUPS
+                    val had = old[g].orEmpty()
+                    val keep = had.filter { val f = num(idOf(part, it.substring(1))); f < 0 || !changed.get(f) }
+                    val want = wanted(sl)
+                    val mine = ArrayList<String>()
+                    if (part == Format2.Part.FACTS) {
+                        for (ln in want) {
+                            // No `v` on this card: an earlier day's rating in the layer stays, else the list's (an empty rating).
+                            val v = ln.split('\t')
+                            val before = if (v.size >= 5 && v[2].isEmpty()) had.firstOrNull { it.startsWith("+${v[0]}\t") }?.split('\t')?.getOrNull(2).orEmpty() else ""
+                            mine.add(if (before.isEmpty()) "+$ln" else "+${v[0]}\t${v[1]}\t$before\t${v[3]}\t${v[4]}")
+                        }
+                        goneAt[sl]?.forEach { mine.add("-$it") }
+                    } else {
+                        val list = linesOf(base[sl], changed)
+                        val set = want.toHashSet()
+                        for (ln in set) if (ln !in list) mine.add("+$ln")
+                        for (ln in list) if (ln !in set) mine.add("-$ln")
+                        mine.sort()
+                    }
+                    val all = keep + mine
+                    if (all != had) differs = true
+                    if (all.isNotEmpty()) now[g] = all
+                }
+                if (differs) putPiece(db, p, now)
+                db.setTransactionSuccessful()
+            } finally { db.endTransaction() }
+        }
+    }
+
+    /** Takes [changes] in (in order: a film's later change replaces its earlier one). */
+    fun apply(db: SQLiteDatabase, changes: List<Change>, keepGoing: () -> Boolean = { true }) {
         if (changes.isEmpty()) return
         ensureTables(db)
+        convert(db, keepGoing)
         val last = LinkedHashMap<String, Change>()
         for (ch in changes) { val id = when (ch) { is Change.Card -> ch.id; is Change.Gone -> ch.id }; last.remove(id); last[id] = ch }
+        val changed = java.util.BitSet()
+        val gone = ArrayList<String>()
+        val add = HashMap<Int, ArrayList<String>>()
+        for ((id, ch) in last) {
+            val f = num(id); if (f < 0) continue
+            changed.set(f)
+            if (ch !is Change.Card) { gone.add(id); continue }
+            for ((k, sure) in ch.names) add.getOrPut(slot(Format2.Part.NAMES, Format2.group(k))) { ArrayList() }.add("${k.substringAfter('|')}\t$id\t$sure")
+            for (code in ch.posters) add.getOrPut(slot(Format2.Part.POSTERS, Format2.group(code))) { ArrayList() }.add("$code\t$id")
+            add.getOrPut(slot(Format2.Part.FACTS, Format2.group(id))) { ArrayList() }.add("$id\t${ch.year}\t${ch.rating ?: ""}\t${ch.minutes}\t${ch.check}")
+        }
+        put(db, changed, gone, { add[it].orEmpty() }, keepGoing)
+    }
+
+    // ---- a layer kept before 25 Dec ----
+
+    private fun hasTable(db: SQLiteDatabase, t: String) =
+        db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(t)).use { it.moveToFirst() }
+    private fun oldLayer(db: SQLiteDatabase) = hasTable(db, "layer_films") && meta(db, "layer_kind") != "diff" && count(db, "SELECT count(*) FROM (SELECT 1 FROM layer_films LIMIT 1)") > 0
+    private fun oldText(db: SQLiteDatabase, slot: Int): String? =
+        db.rawQuery("SELECT txt FROM layer_groups WHERE id = ?", arrayOf(slot.toString())).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    /** Takes an old layer over as differences, once; until all of it is in, the old one answers. Its rows go in small writes. */
+    internal fun convert(db: SQLiteDatabase, keepGoing: () -> Boolean = { true }): Boolean {
+        if (!hasTable(db, "layer_films")) return false
+        val had = oldLayer(db)
+        if (had) {
+            val changed = java.util.BitSet(); val gone = ArrayList<String>()
+            db.rawQuery("SELECT id, gone FROM layer_films", null).use { c ->
+                while (c.moveToNext()) { val f = num(c.getString(0)); if (f >= 0) { changed.set(f); if (c.getInt(1) == 1) gone.add(c.getString(0)) } }
+            }
+            put(db, changed, gone, { sl -> oldText(db, sl)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty() }, keepGoing)
+        }
+        setMeta(db, "layer_kind", "diff")
+        Format2Store.changed?.invoke()   // whoever still reads the old rows reads the new ones before those go
+        for (from in 0 until PIECES * WIDE step 512) {
+            if (!keepGoing()) throw Format2Store.Problem("stopped")
+            db.execSQL("DELETE FROM layer_groups WHERE id BETWEEN ? AND ?", arrayOf<Any>(from, from + 511))
+        }
         db.beginTransaction()
         try {
-            if (count(db, "SELECT count(*) FROM layer_films") == 0) setMeta(db, "layer_since", System.currentTimeMillis().toString())
-            // The films' earlier slots and ratings, 400 at a time (SQLite's limit on bound values).
-            val oldSlots = HashMap<String, String>()
-            val oldRating = HashMap<String, Int>()
-            for (chunk in last.keys.chunked(400)) {
-                db.rawQuery("SELECT id, slots, rating, gone FROM layer_films WHERE id IN (${chunk.joinToString(",") { "?" }})", chunk.toTypedArray()).use { c ->
-                    while (c.moveToNext()) {
-                        oldSlots[c.getString(0)] = c.getString(1)
-                        if (!c.isNull(2) && c.getInt(3) == 0) oldRating[c.getString(0)] = c.getInt(2)
-                    }
-                }
-            }
-            val add = HashMap<Int, ArrayList<String>>()
-            val slotsOf = HashMap<String, String>()
-            val ratingOf = HashMap<String, Int?>()
-            for ((id, ch) in last) {
-                if (ch !is Change.Card) { slotsOf[id] = ""; continue }
-                val mine = LinkedHashSet<Int>()
-                for ((k, sure) in ch.names) { val sl = slot(Format2.Part.NAMES, Format2.group(k)); add.getOrPut(sl) { ArrayList() }.add("${k.substringAfter('|')}\t$id\t$sure"); mine.add(sl) }
-                for (code in ch.posters) { val sl = slot(Format2.Part.POSTERS, Format2.group(code)); add.getOrPut(sl) { ArrayList() }.add("$code\t$id"); mine.add(sl) }
-                // No `v` on this card: an earlier day's rating in the layer stays, else the list's (an empty rating).
-                val rating = ch.rating ?: oldRating[id]
-                ratingOf[id] = rating
-                val fs = slot(Format2.Part.FACTS, Format2.group(id))
-                add.getOrPut(fs) { ArrayList() }.add("$id\t${ch.year}\t${rating ?: ""}\t${ch.minutes}\t${ch.check}"); mine.add(fs)
-                slotsOf[id] = mine.joinToString(",")
-            }
-            val touched = HashSet<Int>(add.keys)
-            for (v in oldSlots.values) for (x in v.split(',')) x.toIntOrNull()?.let(touched::add)
-            val ids = last.keys
-            val put = db.compileStatement("INSERT OR REPLACE INTO layer_groups (id, txt) VALUES (?, ?)")
-            for (sl in touched) {
-                val part = partOf(sl)
-                val keep = groupText(db, sl)?.split('\n')?.filter { it.isNotEmpty() && idOf(part, it) !in ids }.orEmpty()
-                val lines = keep + add[sl].orEmpty()
-                if (lines.isEmpty()) db.execSQL("DELETE FROM layer_groups WHERE id = ?", arrayOf<Any>(sl))
-                else { put.clearBindings(); put.bindLong(1, sl.toLong()); put.bindString(2, lines.joinToString("\n")); put.executeInsert() }
-            }
-            val film = db.compileStatement("INSERT OR REPLACE INTO layer_films (id, slots, rating, gone, to_id) VALUES (?, ?, ?, ?, ?)")
-            for ((id, ch) in last) {
-                film.clearBindings()
-                film.bindString(1, id); film.bindString(2, slotsOf[id] ?: "")
-                ratingOf[id]?.let { film.bindLong(3, it.toLong()) } ?: film.bindNull(3)
-                film.bindLong(4, if (ch is Change.Gone) 1 else 0)
-                (ch as? Change.Gone)?.to?.let { film.bindString(5, it) } ?: film.bindNull(5)
-                film.executeInsert()
-            }
+            db.execSQL("DROP TABLE IF EXISTS layer_groups"); db.execSQL("DROP TABLE layer_films")
+            db.execSQL("DELETE FROM meta WHERE k IN ('layer_since', 'layer_fold_next', 'layer_kind')")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        return had
     }
 
     class FeedTimes { @Volatile var lines = 0; @Volatile var films = 0; @Volatile var parse = 0L; @Volatile var write = 0L
@@ -190,7 +299,7 @@ object PackedLayer {
             if (last.isEmpty()) return
             if (!keepGoing()) throw Format2Store.Problem("stopped")
             val w0 = System.nanoTime()
-            apply(db, ArrayList(last.values)); t.films += last.size; last.clear()
+            apply(db, ArrayList(last.values), keepGoing); t.films += last.size; last.clear()
             t.write += System.nanoTime() - w0
         }
         fun drain(keep: Int) {
@@ -235,126 +344,130 @@ object PackedLayer {
 
     // ---- reading: the list and the layer together ----
 
-    /** What [PackedClues] asks the layer. */
-    interface Layer {
-        /** True when the film's lines come from the layer (the list's lines of it are left out). */
-        fun has(id: String): Boolean
-        /** The layer's lines of one group, or null. */
-        fun lines(part: Format2.Part, g: Int): String?
-    }
+    /** What [PackedClues] asks the layer: the lines of one group, the list's ([base]) and the layer's together. */
+    interface Layer { fun lines(part: Format2.Part, g: Int, base: String): List<String> }
 
-    /** The layer in [db] as it is now, or null when empty (film ids kept in memory, groups read when asked). */
+    /** The layer in [db] as it is now, or null when empty (the last pieces read are kept in memory). */
     fun view(db: SQLiteDatabase): Layer? {
         if (films(db) == 0) return null
-        val ids = HashSet<String>()
-        db.rawQuery("SELECT id FROM layer_films", null).use { c -> while (c.moveToNext()) ids.add(c.getString(0)) }
+        if (oldLayer(db)) {
+            val ids = HashSet<String>()
+            db.rawQuery("SELECT id FROM layer_films", null).use { c -> while (c.moveToNext()) ids.add(c.getString(0)) }
+            return object : Layer { override fun lines(part: Format2.Part, g: Int, base: String) = mergeOld(part, base, oldText(db, slot(part, g)), ids::contains) }
+        }
+        val pieces = object : LinkedHashMap<Int, Map<Int, List<String>>>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Map<Int, List<String>>>?) = size > 80   // all of facts, some of the others
+        }
         return object : Layer {
-            override fun has(id: String) = id in ids
-            override fun lines(part: Format2.Part, g: Int): String? = groupText(db, slot(part, g))
+            override fun lines(part: Format2.Part, g: Int, base: String): List<String> {
+                val p = slot(part, g) / WIDE
+                val mine = synchronized(pieces) { pieces[p] } ?: piece(db, p).also { synchronized(pieces) { pieces[p] = it } }
+                return merge(part, base, mine[g].orEmpty())
+            }
         }
     }
 
     /**
-     * One group's lines, the list's and the layer's together: the list's lines of the layer's films are left out, and a
-     * layer facts line with an empty rating takes the list's rating of that film. Plain; used when reading and folding.
+     * One group's lines, the list's and the layer's [signed] lines together. A facts line replaces the list's line of that
+     * film, and with an empty rating takes the list's. Plain; used when reading and folding. The same line twice (a piece
+     * folded while an earlier view still reads) comes out once.
      */
-    fun merge(part: Format2.Part, base: String, layerText: String?, has: (String) -> Boolean): List<String> {
-        val out = ArrayList<String>()
-        val baseRating = HashMap<String, String>()
-        if (base.isNotEmpty()) for (ln in base.split('\n')) {
-            if (ln.isEmpty()) continue
-            val id = idOf(part, ln)
-            if (has(id)) { if (part == Format2.Part.FACTS) ln.split('\t').getOrNull(2)?.let { baseRating[id] = it } }
-            else out.add(ln)
-        }
-        if (layerText != null) for (ln in layerText.split('\n')) {
-            if (ln.isEmpty()) continue
-            if (part == Format2.Part.FACTS) {
-                val p = ln.split('\t')
-                if (p.size >= 5 && p[2].isEmpty()) { out.add("${p[0]}\t${p[1]}\t${baseRating[p[0]] ?: "0"}\t${p[3]}\t${p[4]}"); continue }
+    internal fun merge(part: Format2.Part, base: String, signed: List<String>): List<String> {
+        val list = if (base.isEmpty()) emptyList() else base.split('\n')
+        if (signed.isEmpty()) return list
+        if (part == Format2.Part.FACTS) {
+            val now = HashMap<String, String>(signed.size * 2)
+            for (ln in signed) now[ln.substring(1).substringBefore('\t')] = ln
+            val out = ArrayList<String>(list.size + signed.size)
+            val rating = HashMap<String, String>()
+            for (ln in list) {
+                val id = ln.substringBefore('\t')
+                if (id !in now) { if (ln.isNotEmpty()) out.add(ln) } else ln.split('\t').getOrNull(2)?.let { rating[id] = it }
             }
-            out.add(ln)
+            for ((id, ln) in now) {
+                if (ln[0] != '+') continue
+                val v = ln.substring(1).split('\t')
+                out.add(if (v.size >= 5 && v[2].isEmpty()) "$id\t${v[1]}\t${rating[id] ?: "0"}\t${v[3]}\t${v[4]}" else ln.substring(1))
+            }
+            return out
         }
-        return out
+        val off = HashSet<String>(); val out = LinkedHashSet<String>(list.size + signed.size)
+        for (ln in signed) if (ln[0] == '-') off.add(ln.substring(1))
+        for (ln in list) if (ln.isNotEmpty() && ln !in off) out.add(ln)
+        for (ln in signed) if (ln[0] == '+') out.add(ln.substring(1))
+        return out.toList()
     }
 
-    // ---- the weekly fold ----
+    /** As [merge], for a layer of whole lines (before 25 Dec): the list's lines of the layer's films are left out. */
+    private fun mergeOld(part: Format2.Part, base: String, text: String?, has: (String) -> Boolean): List<String> {
+        val mine = text?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        if (part == Format2.Part.FACTS) {
+            val here = mine.map { "+$it" }
+            val given = mine.mapTo(HashSet()) { it.substringBefore('\t') }
+            return merge(part, base, here + base.split('\n').map { it.substringBefore('\t') }.filter { it.isNotEmpty() && has(it) && it !in given }.map { "-$it" })
+        }
+        return base.split('\n').filter { it.isNotEmpty() && !has(idOf(part, it)) } + mine
+    }
 
-    /** A fold left half way, a layer a week old, or a big one. */
-    fun foldDue(db: SQLiteDatabase, now: Long): Boolean = runCatching {
-        if (!Format2Store.ready(db)) return false
-        if ((meta(db, "layer_fold_next")?.toIntOrNull() ?: 0) > 0) return true
-        val n = films(db)
-        if (n == 0) return false
-        val since = meta(db, "layer_since")?.toLongOrNull() ?: now
-        n >= FOLD_AT_FILMS || now - since >= WEEK_MS
-    }.getOrDefault(false)
+    // ---- the fold: a few pieces a day ----
 
     class FoldResult(val done: Boolean, val groups: Int, val rewritten: Int, val films: Int, val ms: Long) {
-        override fun toString() = (if (done) "folded" else "stopped half way") + ": $films films, $rewritten of $groups groups written again, $ms ms"
+        override fun toString() = "folded: $rewritten of $groups groups written again, $ms ms" + (if (done) ", nothing left beside the list" else ", $films films beside the list")
     }
 
     /**
-     * Folds the layer into the TV's copy of the list, group by group, [batch] groups a transaction, then empties the layer.
-     * Each step can be done again (a group already folded comes out the same), so a stop half way ([keepGoing] false)
-     * goes on from the next group at the next fold; until then the layer still answers over the list. No day may be
-     * read into the layer while a fold is half way ([foldDue] is true then: the daily update folds first).
+     * Folds up to [pieces] of the layer's pieces into the TV's copy of the list, the next ones in turn. A piece is folded and
+     * taken out of the layer in one write, so the answers are the same before, between and after, and days can be read
+     * into the layer at any time. [FoldResult.done]: the layer is empty.
      */
-    fun fold(db: SQLiteDatabase, keepGoing: () -> Boolean = { true }, batch: Int = 128): FoldResult {
+    fun fold(db: SQLiteDatabase, keepGoing: () -> Boolean = { true }, pieces: Int = PIECES): FoldResult {
         val t0 = System.currentTimeMillis()
         ensureTables(db)
-        val total = PARTS.size * Format2.GROUPS
-        val films = films(db)
-        val ids = HashSet<String>()
-        db.rawQuery("SELECT id FROM layer_films", null).use { c -> while (c.moveToNext()) ids.add(c.getString(0)) }
-        var next = meta(db, "layer_fold_next")?.toIntOrNull()?.coerceIn(0, total) ?: 0
-        var rewritten = 0
-        while (next < total) {
-            if (!keepGoing()) return FoldResult(false, total, rewritten, films, System.currentTimeMillis() - t0)
-            val end = minOf(next + batch, total)
+        convert(db, keepGoing)
+        val held = ArrayList<Int>()
+        db.rawQuery("SELECT id FROM layer_diff ORDER BY id", null).use { c -> while (c.moveToNext()) held.add(c.getInt(0)) }
+        val from = meta(db, "layer_piece")?.toIntOrNull() ?: 0
+        val turn = (held.filter { it >= from } + held.filter { it < from }).take(pieces)
+        var rewritten = 0; var groups = 0
+        for (p in turn) {
+            if (!keepGoing()) break
+            val part = partOf(p * WIDE)
             db.beginTransaction()
             try {
-                for (sl in next until end) if (foldGroup(db, PARTS[sl / Format2.GROUPS], sl % Format2.GROUPS, ids)) rewritten++
-                setMeta(db, "layer_fold_next", end.toString())
+                val mine = piece(db, p)
+                for (g in mine.keys.sorted()) {
+                    val sl = slot(part, g)
+                    val base = blobOf(db, "SELECT z FROM packed WHERE id = ?", sl)?.let(Format2::inflate) ?: ""
+                    val lines = merge(part, base, mine.getValue(g)).distinct().sorted()
+                    if (lines.isEmpty()) db.execSQL("DELETE FROM packed WHERE id = ?", arrayOf<Any>(sl))
+                    else db.execSQL("INSERT OR REPLACE INTO packed (id, z) VALUES (?, ?)", arrayOf<Any>(sl, deflate(lines.joinToString("\n"))))
+                    rewritten++
+                }
+                groups += WIDE
+                db.execSQL("DELETE FROM layer_diff WHERE id = ?", arrayOf<Any>(p))
+                setMeta(db, "layer_piece", ((p + 1) % PIECES).toString())
                 db.setTransactionSuccessful()
             } finally { db.endTransaction() }
-            next = end
         }
-        db.beginTransaction()
-        try {
-            val day = day(db)
-            reset(db)
-            day?.let { setMeta(db, "layer_day", it) }   // the list now holds every day up to it
-            setMeta(db, "layer_folded_at", System.currentTimeMillis().toString())
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
-        return FoldResult(true, total, rewritten, films, System.currentTimeMillis() - t0)
+        val left = count(db, "SELECT count(*) FROM layer_diff")
+        if (left == 0) setMeta(db, "layer_folded_at", System.currentTimeMillis().toString())
+        return FoldResult(left == 0, groups, rewritten, films(db), System.currentTimeMillis() - t0)
     }
 
-    /** One group of one part, list and layer together; true when it was written again. */
-    private fun foldGroup(db: SQLiteDatabase, part: Format2.Part, g: Int, ids: Set<String>): Boolean {
-        val sl = slot(part, g)
-        val z = db.rawQuery("SELECT z FROM packed WHERE id = ?", arrayOf(sl.toString())).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-        val base = z?.let(Format2::inflate) ?: ""
-        val layerText = groupText(db, sl)
-        val baseLines = if (base.isEmpty()) 0 else base.split('\n').count { it.isNotEmpty() }
-        val merged = merge(part, base, layerText, ids::contains)
-        if (layerText == null && merged.size == baseLines) return false
-        var out = merged
-        if (part == Format2.Part.POSTERS) {
-            // A code two films hold answers nothing (the build drops it): dropped here too.
-            val owners = HashMap<String, HashSet<String>>()
-            for (ln in out) owners.getOrPut(ln.substringBefore('\t')) { HashSet() }.add(ln.substringAfter('\t'))
-            out = out.filter { (owners[it.substringBefore('\t')]?.size ?: 0) <= 1 }
+    private fun inflateBytes(inf: java.util.zip.Inflater, z: ByteArray): ByteArray {
+        inf.setInput(z)
+        var out = ByteArray(z.size * 3 + 64); var n = 0
+        while (!inf.finished()) {
+            if (n == out.size) out = out.copyOf(n * 2)
+            val k = inf.inflate(out, n, out.size - n)
+            if (k == 0 && (inf.needsInput() || inf.needsDictionary())) error("cut zlib data")
+            n += k
         }
-        val lines = out.distinct().sorted()
-        if (lines.isEmpty()) db.execSQL("DELETE FROM packed WHERE id = ?", arrayOf<Any>(sl))
-        else db.execSQL("INSERT OR REPLACE INTO packed (id, z) VALUES (?, ?)", arrayOf<Any>(sl, deflate(lines.joinToString("\n"))))
-        return true
+        return out.copyOf(n)
     }
 
     private fun deflate(text: String): ByteArray {
-        val d = Deflater(9)
+        val d = Deflater(6)   // 9 was no smaller (35.5 MB both on the whole list) and slower
         try {
             d.setInput(text.toByteArray(Charsets.UTF_8)); d.finish()
             val out = ByteArrayOutputStream(text.length / 3 + 64)

@@ -200,7 +200,7 @@ object StorageUse {
                     "name_clue rows src 0" to "SELECT count(*) FROM name_clue WHERE src = 0",
                     "poster_clue rows src 0" to "SELECT count(*) FROM poster_clue WHERE src = 0",
                     "packed list KB" to "SELECT coalesce(sum(length(z)),0)/1024 FROM packed",
-                    "layer films" to "SELECT count(*) FROM layer_films",
+                    "layer films" to "SELECT coalesce(sum(n),0) FROM layer_diff",
                     "auto_vacuum" to "PRAGMA auto_vacuum",
                     "free KB on the disk" to "SELECT ${file.parentFile?.usableSpace?.div(1024) ?: -1}",
                 )

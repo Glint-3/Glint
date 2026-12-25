@@ -200,6 +200,7 @@ def main():
         return 1
 
     # ---- start ----
+    began = time.time()
     cold_start()
     s = Screen()
     f = s.focused()
@@ -217,6 +218,13 @@ def main():
     if before != after and trailer:
         note("still: the trailer preview started and stepped the rows down (planned); not counted as a jump")
         after = before
+    # With no trailer to play the picture drifts instead, and the rows step down the same way, the ones below hidden
+    # (seen 25 Dec: still until 26 s after the start, then the step).
+    elif before and after and time.time() - began > 30 and after[0][0] == before[0][0] and after != before:
+        top = lambda b: int(b.split(",")[1].split("]")[0])
+        if top(after[0][1]) > top(before[0][1]):
+            note("still: the idle picture started and stepped the rows down (planned); not counted as a jump")
+            after = before
     report(bool(before) and before == after, f"still: no row moved in the 8 seconds after Home was shown ({len(before)} row titles compared)")
     if before != after:
         print(f"   rows at first: {before}\n   rows 8 seconds later: {after}")

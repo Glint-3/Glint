@@ -19,15 +19,44 @@ object Format2 {
 
     enum class Part(val letter: Char) { NAMES('N'), POSTERS('P'), FACTS('F'), PLAIN('T') }
 
-    // One per thread, made once (emulator 7 Dec: making it anew for each of 29,000 titles was a quarter of the sorting).
-    private val SHA1 = object : ThreadLocal<MessageDigest>() { override fun initialValue(): MessageDigest = MessageDigest.getInstance("SHA-1") }
+    private val WORDS = object : ThreadLocal<IntArray>() { override fun initialValue() = IntArray(80) }
+
+    /**
+     * The first 4 bytes of SHA-1 of [text]. Worked out here: a library day asks for some 300,000 of them, each a few letters
+     * long, and the system's own takes several calls out of the app for each (25 Dec).
+     */
+    internal fun sha1Start(text: ByteArray): Int {
+        val w = WORDS.get()!!
+        var h0 = 0x67452301; var h1 = 0xEFCDAB89.toInt(); var h2 = 0x98BADCFE.toInt(); var h3 = 0x10325476; var h4 = 0xC3D2E1F0.toInt()
+        val n = text.size
+        val blocks = (n + 8) / 64 + 1
+        for (b in 0 until blocks) {
+            for (i in 0 until 16) {
+                var x = 0
+                for (j in 0 until 4) {
+                    val at = b * 64 + i * 4 + j
+                    x = (x shl 8) or (if (at < n) text[at].toInt() and 0xFF else if (at == n) 0x80 else 0)
+                }
+                w[i] = x
+            }
+            if (b == blocks - 1) { w[14] = n ushr 29; w[15] = n shl 3 }
+            for (i in 16 until 80) w[i] = (w[i - 3] xor w[i - 8] xor w[i - 14] xor w[i - 16]).rotateLeft(1)
+            var a = h0; var bb = h1; var c = h2; var d = h3; var e = h4
+            for (i in 0 until 80) {
+                val f = if (i < 20) ((bb and c) or (bb.inv() and d)) + 0x5A827999
+                    else if (i < 40) (bb xor c xor d) + 0x6ED9EBA1
+                    else if (i < 60) ((bb and c) or (bb and d) or (c and d)) + 0x8F1BBCDC.toInt()
+                    else (bb xor c xor d) + 0xCA62C1D6.toInt()
+                val t = a.rotateLeft(5) + f + e + w[i]
+                e = d; d = c; c = bb.rotateLeft(30); bb = a; a = t
+            }
+            h0 += a; h1 += bb; h2 += c; h3 += d; h4 += e
+        }
+        return h0
+    }
 
     /** sha1(text), first 4 bytes big-endian unsigned, mod 4096. Text: the full name key ("MOVIE|dune"), a poster code or a film id. */
-    fun group(text: String): Int {
-        val d = SHA1.get()!!.digest(text.toByteArray(Charsets.UTF_8))
-        val v = ((d[0].toLong() and 0xFF) shl 24) or ((d[1].toLong() and 0xFF) shl 16) or ((d[2].toLong() and 0xFF) shl 8) or (d[3].toLong() and 0xFF)
-        return (v % GROUPS).toInt()
-    }
+    fun group(text: String): Int = ((sha1Start(text.toByteArray(Charsets.UTF_8)).toLong() and 0xFFFFFFFFL) % GROUPS).toInt()
 
     /** The groups of one shard file: group -> its zlib bytes. Refuses a file of another part or format. */
     fun readShard(bytes: ByteArray, part: Part): Map<Int, ByteArray> {
@@ -65,8 +94,13 @@ object Format2 {
     }
 
     /** A card's check value: the first 8 bytes of SHA-256 of the line as served, 16 hex letters. */
-    fun cardCheck(line: String): String =
-        MessageDigest.getInstance("SHA-256").digest(line.toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
+    fun cardCheck(line: String): String {
+        val d = MessageDigest.getInstance("SHA-256").digest(line.toByteArray(Charsets.UTF_8))
+        val out = CharArray(16)
+        for (i in 0 until 8) { val v = d[i].toInt() and 0xFF; out[i * 2] = HEX[v ushr 4]; out[i * 2 + 1] = HEX[v and 15] }
+        return String(out)
+    }
+    private const val HEX = "0123456789abcdef"
 
     /** "m603" -> "tmdb/movie/603", "s1399" -> "tmdb/show/1399"; null for anything else. */
     fun refOf(id: String): String? {
@@ -114,7 +148,7 @@ class PackedClues(
         val t0 = System.nanoTime()
         val base = blob(part, g)?.let(Format2::inflate) ?: ""
         val l = layer
-        val parsed = parse(if (l == null) base else PackedLayer.merge(part, base, l.lines(part, g), l::has).joinToString("\n"))
+        val parsed = parse(if (l == null) base else l.lines(part, g, base).joinToString("\n"))
         missNanos += System.nanoTime() - t0
         misses[part.ordinal]++
         synchronized(cache) { cache[key] = parsed as Any }
