@@ -331,7 +331,8 @@ object Harvest {
     fun kindOf(ref: String) = if (ref.startsWith("tmdb/movie/") || ref.startsWith("imdb/movie/")) "MOVIE" else "SERIES"
 
     /**
-     * Onto the shelves. A: the art rows and extras (so no screen asks TMDB again for this film).
+     * Onto the shelves. A: the art rows and extras (so no screen asks TMDB again for this film; the extras only of
+     * a page that was opened: any other page asks when it is opened, or when the highlight rests on it).
      * B: every poster file and every name as clues, sure (they come from TMDB itself).
      */
     fun store(ref: String, r: Read) {
@@ -347,7 +348,7 @@ object Harvest {
         }
         runCatching {
             val nextAir = r.extras.next?.airDate?.let { d -> LibraryImport.dayMs(d) }   // no java.time on Android 6-7 (library review R9, 28 Nov)
-            db.putExtras(ref, TitleExtras.toJson(r.extras), r.extras.at, r.extras.status, nextAir, r.extras.seasons.size)
+            db.putExtras(ref, TitleExtras.toJson(r.extras), r.extras.at, r.extras.status, nextAir, r.extras.seasons.size, ahead = true)
         }
         val kind = kindOf(ref)
         val names = r.names.mapNotNull { nameKey(kind, it) }.distinct()

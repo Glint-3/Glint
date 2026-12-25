@@ -85,6 +85,35 @@ class CacheExpiryTest {
         assertTrue(has("SELECT 1 FROM works WHERE ref = 'tmdb/movie/5'"))
     }
 
+    private fun page(ref: String, at: Long) = w.execSQL("INSERT OR REPLACE INTO extras (ref, data, at) VALUES (?, '{}', ?)", arrayOf<Any>(ref, at))
+
+    @Test fun aPageGoesAfterTwoWeeksUnlessItIsTheFamilysOwn() {
+        for (i in 1..4) title("MOVIE", "$i", "tmdb/movie/$i")
+        title("SERIES", "9", "tmdb/show/9")
+        page("tmdb/movie/1", now - 15 * day)        // on the playlist, opened long ago: goes
+        page("tmdb/movie/2", now - 13 * day)        // still fresh: stays
+        page("tmdb/movie/3", now - 90 * day)        // in My list: stays
+        page("tmdb/movie/4", now - 90 * day)        // a resume point: stays
+        title("MOVIE", "5", "tmdb/movie/5"); page("tmdb/movie/5", now - 90 * day)   // downloaded: stays
+        page("tmdb/show/9", now - 90 * day)         // Continue watching, by its series: stays
+        store("favorites_MOVIE", "[{\"type\":\"MOVIE\",\"id\":\"3\"}]")
+        store("pos_w:tmdb/movie/4", "1000")
+        store("continue_series", "[{\"type\":\"EPISODE\",\"id\":\"77\",\"series\":\"9\"}]")
+        assertEquals(1, CacheExpiry.run(w, now, downloaded = setOf("MOVIE:5")).pages)
+        assertFalse(has("SELECT 1 FROM extras WHERE ref = 'tmdb/movie/1'"))
+        for (r in listOf("tmdb/movie/2", "tmdb/movie/3", "tmdb/movie/4", "tmdb/movie/5", "tmdb/show/9")) assertTrue(r, has("SELECT 1 FROM extras WHERE ref = '$r'"))
+    }
+
+    @Test fun theFillerKeepsNoPageAheadButRenewsAnOpenedOne() {
+        w.execSQL("INSERT OR REPLACE INTO works (ref) VALUES ('tmdb/show/1')"); w.execSQL("INSERT OR REPLACE INTO works (ref) VALUES ('tmdb/show/2')")
+        db.putExtras("tmdb/show/1", "{\"a\":1}", 5, "Ended", null, 3, ahead = true)
+        assertNull(db.extras("tmdb/show/1"))
+        assertEquals("the status is kept all the same", "Ended", db.workStatus("tmdb/show/1"))
+        db.putExtras("tmdb/show/2", "{\"a\":1}", 5, null, null, 0)
+        db.putExtras("tmdb/show/2", "{\"a\":2}", 6, null, null, 0, ahead = true)
+        assertEquals("{\"a\":2}", db.extras("tmdb/show/2")!!.first)
+    }
+
     @Test fun onceADay() {
         CacheExpiry.runIfDue(w, now)
         assertNull(CacheExpiry.runIfDue(w, now + 1000))

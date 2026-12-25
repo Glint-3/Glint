@@ -1364,12 +1364,17 @@ internal class RatingsDb(context: Context) : SQLiteOpenHelper(context, "titles.d
         return total
     }
 
-    /** Saves a work's extras; a series' status and next episode date also go to its row in `works`. */
-    fun putExtras(ref: String, data: String, at: Long, status: String?, nextAir: Long?, seasons: Int) {
+    /**
+     * Saves a work's extras; a series' status and next episode date also go to its row in `works`. [ahead]: read by the
+     * filler, for a page nobody may open: only a page already kept is renewed (25 Dec: pages were kept for every film,
+     * 28 MB, and two weeks later asked for again anyway when opened).
+     */
+    fun putExtras(ref: String, data: String, at: Long, status: String?, nextAir: Long?, seasons: Int, ahead: Boolean = false) {
         val db = writableDatabase
+        val keep = !ahead || db.rawQuery("SELECT 1 FROM extras WHERE ref = ?", arrayOf(ref)).use { it.moveToFirst() }
         db.beginTransaction()
         try {
-            db.execSQL("INSERT OR REPLACE INTO extras (ref, data, at) VALUES (?, ?, ?)", arrayOf<Any>(ref, pack(data), at))
+            if (keep) db.execSQL("INSERT OR REPLACE INTO extras (ref, data, at) VALUES (?, ?, ?)", arrayOf<Any>(ref, pack(data), at))
             if (status != null) db.execSQL("UPDATE works SET status = ?, next_air = ?, seasons = CASE WHEN ? > 0 THEN ? ELSE seasons END WHERE ref = ?",
                 arrayOf<Any?>(status, nextAir, seasons, seasons, ref))
             db.setTransactionSuccessful()
